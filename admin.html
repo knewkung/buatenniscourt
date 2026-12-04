@@ -508,21 +508,47 @@
                 <div id="admin-only-payment-section" class="bg-white p-5 sm:p-6 rounded-2xl shadow-sm border border-slate-200">
                     <h3 class="font-bold text-base text-slate-900 mb-4 pb-3 border-b border-slate-100 flex items-center gap-2">
                         <i class="fa-solid fa-qrcode text-emerald-600"></i>
-                        <span>แก้ไขข้อมูลการชำระเงิน & QR Code</span>
+                        <span>แก้ไขโลโก้สนาม ข้อมูลการชำระเงิน & QR Code</span>
                     </h3>
 
                     <form onsubmit="savePaymentSettings(event)" class="grid grid-cols-1 md:grid-cols-12 gap-5 items-start">
-                        <!-- QR Code Upload / Preview -->
-                        <div class="md:col-span-5">
-                            <label class="block text-xs font-semibold text-slate-700 mb-1.5">รูปภาพ QR Code รับเงิน</label>
-                            <div class="bg-slate-50 border border-slate-200 rounded-xl p-3 text-center">
-                                <img id="admin-qr-preview" src="" alt="QR Preview" class="w-40 h-40 object-contain mx-auto rounded-lg bg-white p-1 border border-slate-100 mb-2">
-                                <label for="admin-qr-input" class="inline-block px-3.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-white text-xs font-medium cursor-pointer transition">
-                                    <i class="fa-solid fa-upload mr-1"></i> เปลี่ยนรูป QR Code
-                                </label>
-                                <input type="file" id="admin-qr-input" accept="image/*" class="hidden" onchange="handleAdminQrUpload(event)">
-                                <div id="admin-qr-status-msg" class="hidden mt-2 text-xs font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-lg py-1.5 px-2">
-                                    <i class="fa-solid fa-circle-check mr-1"></i> เปลี่ยนรูป QR Code สำเร็จแล้ว!
+                        <!-- Logo & QR Code Upload / Preview -->
+                        <div class="md:col-span-5 space-y-4">
+                            <!-- Brand Logo Upload -->
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-700 mb-1.5">โลโก้สนาม (แสดงหน้าลูกค้า BUA TENNIS COURT)</label>
+                                <div class="bg-slate-50 border border-slate-200 rounded-xl p-3 text-center">
+                                    <div id="admin-logo-preview-wrapper" class="w-20 h-20 mx-auto rounded-2xl bg-gradient-to-br from-emerald-600 to-teal-700 flex items-center justify-center text-white shadow-sm overflow-hidden mb-2 border border-slate-200">
+                                        <i id="admin-logo-fallback-icon" class="fa-solid fa-baseball text-3xl"></i>
+                                        <img id="admin-logo-preview" src="" alt="Logo Preview" class="hidden w-full h-full object-cover">
+                                    </div>
+                                    <div class="flex flex-wrap justify-center gap-1.5">
+                                        <label for="admin-logo-input" class="inline-block px-3 py-1.5 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-medium cursor-pointer transition">
+                                            <i class="fa-solid fa-image mr-1"></i> อัปโหลดโลโก้
+                                        </label>
+                                        <button type="button" id="admin-logo-reset-btn" onclick="resetBrandLogo()" class="hidden px-2.5 py-1.5 rounded-lg bg-slate-200 hover:bg-slate-300 text-slate-700 text-xs font-medium transition">
+                                            ใช้ไอคอนเริ่มต้น
+                                        </button>
+                                    </div>
+                                    <input type="file" id="admin-logo-input" accept="image/*" class="hidden" onchange="handleAdminLogoUpload(event)">
+                                    <div id="admin-logo-status-msg" class="hidden mt-2 text-xs font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-lg py-1 px-2">
+                                        <i class="fa-solid fa-circle-check mr-1"></i> อัปเดตโลโก้สนามสำเร็จ!
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- QR Code Upload -->
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-700 mb-1.5">รูปภาพ QR Code รับเงิน</label>
+                                <div class="bg-slate-50 border border-slate-200 rounded-xl p-3 text-center">
+                                    <img id="admin-qr-preview" src="" alt="QR Preview" class="w-40 h-40 object-contain mx-auto rounded-lg bg-white p-1 border border-slate-100 mb-2">
+                                    <label for="admin-qr-input" class="inline-block px-3.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-white text-xs font-medium cursor-pointer transition">
+                                        <i class="fa-solid fa-upload mr-1"></i> เปลี่ยนรูป QR Code
+                                    </label>
+                                    <input type="file" id="admin-qr-input" accept="image/*" class="hidden" onchange="handleAdminQrUpload(event)">
+                                    <div id="admin-qr-status-msg" class="hidden mt-2 text-xs font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-lg py-1.5 px-2">
+                                        <i class="fa-solid fa-circle-check mr-1"></i> เปลี่ยนรูป QR Code สำเร็จแล้ว!
+                                    </div>
                                 </div>
                             </div>
                         </div>
@@ -794,13 +820,15 @@
             bankName: 'ธนาคารกรุงเทพ (Bangkok Bank • Merchant Pro)',
             accountNumber: 'Merchant ID : 3349116',
             accountName: 'BUA TENNIS COURT',
-            qrCodeUrl: DEFAULT_QR
+            qrCodeUrl: DEFAULT_QR,
+            logoUrl: ''
         };
 
         const adminState = {
             isLoggedIn: false,
             loggedInUser: null,
             tempQrDataUrl: null,
+            tempLogoDataUrl: null,
             timeSlots: [...DEFAULT_SLOTS],
             systemUsers: [...DEFAULT_SYSTEM_USERS],
             paymentSettings: { ...DEFAULT_SETTINGS },
@@ -1645,146 +1673,33 @@
             document.getElementById('admin-account-number').value = s.accountNumber;
             document.getElementById('admin-account-name').value = s.accountName;
             adminState.tempQrDataUrl = s.qrCodeUrl;
+            adminState.tempLogoDataUrl = s.logoUrl || '';
+            updateAdminLogoPreview(s.logoUrl || '');
         }
 
-        function renderAdminStatsAndCharts() {
-            const totalBookings = adminState.bookings.length;
-            const totalHours = adminState.bookings.reduce((sum, b) => sum + (Array.isArray(b.slots) ? b.slots.length : 0), 0);
-            const totalRevenue = adminState.bookings.reduce((sum, b) => sum + (b.totalPrice || 0), 0);
+        function updateAdminLogoPreview(logoUrl) {
+            const imgEl = document.getElementById('admin-logo-preview');
+            const iconEl = document.getElementById('admin-logo-fallback-icon');
+            const wrapperEl = document.getElementById('admin-logo-preview-wrapper');
+            const resetBtn = document.getElementById('admin-logo-reset-btn');
+            if (!imgEl || !iconEl || !wrapperEl) return;
 
-            document.getElementById('stat-total-bookings').textContent = `${totalBookings} รายการ`;
-            document.getElementById('stat-total-hours').textContent = `${totalHours} ชม.`;
-            document.getElementById('stat-total-revenue').textContent = `${totalRevenue.toLocaleString()} บาท`;
-
-            renderRevenueChart();
-            renderAdminBookings();
-        }
-
-        window.changeChartPeriod = function(period) {
-            currentChartPeriod = period;
-            ['daily', 'monthly', 'yearly'].forEach(p => {
-                const btn = document.getElementById(`chart-btn-${p}`);
-                if (p === period) {
-                    btn.className = 'px-3 py-1.5 rounded-lg text-xs font-bold bg-emerald-600 text-white shadow-sm transition';
-                } else {
-                    btn.className = 'px-3 py-1.5 rounded-lg text-xs font-bold text-slate-600 hover:bg-white transition';
-                }
-            });
-            renderRevenueChart();
-        };
-
-        window.resetChartDateRange = function() {
-            const startInput = document.getElementById('chart-start-date');
-            const endInput = document.getElementById('chart-end-date');
-            if (startInput) startInput.value = '';
-            if (endInput) endInput.value = '';
-            renderRevenueChart();
-        };
-
-        function renderRevenueChart() {
-            const ctx = document.getElementById('revenue-chart');
-            if (!ctx) return;
-
-            const startDate = document.getElementById('chart-start-date')?.value || '';
-            const endDate = document.getElementById('chart-end-date')?.value || '';
-
-            const filteredBookings = adminState.bookings.filter(b => {
-                if (!b.date) return false;
-                if (startDate && b.date < startDate) return false;
-                if (endDate && b.date > endDate) return false;
-                return true;
-            });
-
-            const rangeTotal = filteredBookings.reduce((sum, b) => sum + (b.totalPrice || 0), 0);
-            const rangeTotalEl = document.getElementById('chart-range-total');
-            if (rangeTotalEl) {
-                rangeTotalEl.textContent = `ยอดรวมช่วงที่เลือก: ${rangeTotal.toLocaleString()} บาท`;
+            if (logoUrl) {
+                imgEl.src = logoUrl;
+                imgEl.classList.remove('hidden');
+                iconEl.classList.add('hidden');
+                wrapperEl.className = 'w-20 h-20 mx-auto rounded-2xl bg-white flex items-center justify-center shadow-sm overflow-hidden mb-2 border border-slate-200';
+                if (resetBtn) resetBtn.classList.remove('hidden');
+            } else {
+                imgEl.src = '';
+                imgEl.classList.add('hidden');
+                iconEl.classList.remove('hidden');
+                wrapperEl.className = 'w-20 h-20 mx-auto rounded-2xl bg-gradient-to-br from-emerald-600 to-teal-700 flex items-center justify-center text-white shadow-sm overflow-hidden mb-2 border border-slate-200';
+                if (resetBtn) resetBtn.classList.add('hidden');
             }
-
-            const grouped = {};
-            const thaiMonths = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
-
-            filteredBookings.forEach(b => {
-                if (!b.date) return;
-                const [y, m, d] = b.date.split('-');
-                let key = '';
-                let label = '';
-
-                if (currentChartPeriod === 'daily') {
-                    key = b.date;
-                    label = `${parseInt(d)} ${thaiMonths[parseInt(m) - 1]} ${parseInt(y) + 543}`;
-                } else if (currentChartPeriod === 'monthly') {
-                    key = `${y}-${m}`;
-                    label = `${thaiMonths[parseInt(m) - 1]} ${parseInt(y) + 543}`;
-                } else if (currentChartPeriod === 'yearly') {
-                    key = `${y}`;
-                    label = `ปี ${parseInt(y) + 543}`;
-                }
-
-                if (!grouped[key]) {
-                    grouped[key] = { label: label, total: 0 };
-                }
-                grouped[key].total += (b.totalPrice || 0);
-            });
-
-            const sortedKeys = Object.keys(grouped).sort();
-            const labels = sortedKeys.map(k => grouped[k].label);
-            const dataValues = sortedKeys.map(k => grouped[k].total);
-
-            if (revenueChartInstance) {
-                revenueChartInstance.destroy();
-            }
-
-            revenueChartInstance = new Chart(ctx, {
-                type: 'bar',
-                data: {
-                    labels: labels.length ? labels : ['ยังไม่มีข้อมูลรายได้'],
-                    datasets: [{
-                        label: 'รายได้ (บาท)',
-                        data: dataValues.length ? dataValues : [0],
-                        backgroundColor: 'rgba(16, 185, 129, 0.85)',
-                        borderColor: '#059669',
-                        borderWidth: 1,
-                        borderRadius: 8,
-                        maxBarThickness: 56
-                    }]
-                },
-                options: {
-                    responsive: true,
-                    maintainAspectRatio: false,
-                    plugins: {
-                        legend: { display: false },
-                        tooltip: {
-                            callbacks: {
-                                label: function(context) {
-                                    return ` รายได้: ${context.parsed.y.toLocaleString()} บาท`;
-                                }
-                            }
-                        }
-                    },
-                    scales: {
-                        y: {
-                            beginAtZero: true,
-                            ticks: {
-                                callback: function(value) {
-                                    return value.toLocaleString() + ' ฿';
-                                },
-                                font: { family: 'Prompt', size: 11 }
-                            },
-                            grid: { color: '#f1f5f9' }
-                        },
-                        x: {
-                            ticks: {
-                                font: { family: 'Prompt', size: 11 }
-                            },
-                            grid: { display: false }
-                        }
-                    }
-                }
-            });
         }
 
-        window.handleAdminQrUpload = function(event) {
+        window.handleAdminLogoUpload = function(event) {
             const file = event.target.files[0];
             if (!file) return;
             if (!file.type.startsWith('image/')) {
@@ -1793,67 +1708,45 @@
             }
             const reader = new FileReader();
             reader.onload = async function(e) {
-                const compressedQr = await compressImage(e.target.result, 500, 0.85);
-                adminState.tempQrDataUrl = compressedQr;
-                adminState.paymentSettings.qrCodeUrl = compressedQr;
-                document.getElementById('admin-qr-preview').src = compressedQr;
+                const compressedLogo = await compressImage(e.target.result, 300, 0.88);
+                adminState.tempLogoDataUrl = compressedLogo;
+                adminState.paymentSettings.logoUrl = compressedLogo;
+                updateAdminLogoPreview(compressedLogo);
 
-                const statusMsg = document.getElementById('admin-qr-status-msg');
-                if (statusMsg) {
-                    statusMsg.classList.remove('hidden');
-                    statusMsg.innerHTML = '<i class="fa-solid fa-circle-check mr-1"></i> เปลี่ยนรูป QR Code สำเร็จแล้ว!';
-                }
+                const statusMsg = document.getElementById('admin-logo-status-msg');
+                if (statusMsg) statusMsg.classList.remove('hidden');
 
-                // บันทึกรูป QR Code ใหม่ลงฐานข้อมูลทันทีเพื่อให้ซิงค์กับหน้าลูกค้าโดยอัตโนมัติ
                 if (db && currentUser) {
                     try {
                         const settingsRef = doc(db, 'artifacts', appId, 'public', 'data', 'settings', 'payment');
-                        await setDoc(settingsRef, { ...adminState.paymentSettings, qrCodeUrl: compressedQr });
-                        showToast('เปลี่ยนรูป QR Code และอัปเดตไปยังหน้าลูกค้าสำเร็จแล้ว!', 'success');
+                        await setDoc(settingsRef, { ...adminState.paymentSettings, logoUrl: compressedLogo });
+                        showToast('อัปโหลดโลโก้สนามและอัปเดตไปยังหน้าลูกค้าสำเร็จแล้ว!', 'success');
                     } catch (err) {
-                        console.error('Auto save QR error:', err);
-                        showToast('เปลี่ยนรูป QR Code สำเร็จแล้ว (กรุณากดปุ่มบันทึกข้อมูลด้านล่างอีกครั้ง)', 'success');
+                        console.error('Auto save logo error:', err);
+                        showToast('อัปโหลดโลโก้สำเร็จ (กรุณากดปุ่มบันทึกข้อมูลด้านล่างอีกครั้ง)', 'success');
                     }
                 } else {
-                    showToast('เปลี่ยนรูป QR Code สำเร็จแล้ว!', 'success');
+                    showToast('อัปโหลดโลโก้สำเร็จแล้ว!', 'success');
                 }
             };
             reader.readAsDataURL(file);
         };
 
-        window.savePaymentSettings = async function(event) {
-            event.preventDefault();
-            if (!db || !currentUser) {
-                showToast('กำลังเชื่อมต่อฐานข้อมูล กรุณารอสักครู่', 'warning');
-                return;
-            }
+        window.resetBrandLogo = async function() {
+            adminState.tempLogoDataUrl = '';
+            adminState.paymentSettings.logoUrl = '';
+            updateAdminLogoPreview('');
+            const inputEl = document.getElementById('admin-logo-input');
+            if (inputEl) inputEl.value = '';
 
-            const showBankDetails = document.getElementById('admin-show-bank-details').checked;
-            const bankName = document.getElementById('admin-bank-name').value.trim();
-            const accountNumber = document.getElementById('admin-account-number').value.trim();
-            const accountName = document.getElementById('admin-account-name').value.trim();
-
-            const newSettings = {
-                showBankDetails,
-                bankName,
-                accountNumber,
-                accountName,
-                qrCodeUrl: adminState.tempQrDataUrl || adminState.paymentSettings.qrCodeUrl
-            };
-
-            try {
-                const settingsRef = doc(db, 'artifacts', appId, 'public', 'data', 'settings', 'payment');
-                await setDoc(settingsRef, newSettings);
-                adminState.paymentSettings = newSettings;
-                const statusMsg = document.getElementById('admin-qr-status-msg');
-                if (statusMsg) {
-                    statusMsg.classList.remove('hidden');
-                    statusMsg.innerHTML = '<i class="fa-solid fa-circle-check mr-1"></i> บันทึกข้อมูลและรูป QR Code เรียบร้อยแล้ว!';
+            if (db && currentUser) {
+                try {
+                    const settingsRef = doc(db, 'artifacts', appId, 'public', 'data', 'settings', 'payment');
+                    await setDoc(settingsRef, { ...adminState.paymentSettings, logoUrl: '' });
+                    showToast('รีเซ็ตโลโก้เป็นไอคอนเริ่มต้นเรียบร้อยแล้ว', 'info');
+                } catch (err) {
+                    console.error('Reset logo error:', err);
                 }
-                showToast('บันทึกข้อมูลการชำระเงินและรูป QR Code สำเร็จแล้ว!', 'success');
-            } catch (e) {
-                console.error('Save settings error:', e);
-                showToast('ไม่สามารถบันทึกการตั้งค่าได้', 'error');
             }
         };
 
@@ -2108,6 +2001,193 @@
                     }
                 }
             );
+        };
+
+        window.handleAdminQrUpload = function(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+            if (!file.type.startsWith('image/')) {
+                showToast('กรุณาเลือกไฟล์รูปภาพเท่านั้น', 'error');
+                return;
+            }
+            const reader = new FileReader();
+            reader.onload = async function(e) {
+                const compressedQr = await compressImage(e.target.result, 500, 0.85);
+                adminState.tempQrDataUrl = compressedQr;
+                document.getElementById('admin-qr-preview').src = compressedQr;
+
+                const statusMsg = document.getElementById('admin-qr-status-msg');
+                if (statusMsg) statusMsg.classList.remove('hidden');
+
+                if (db && currentUser) {
+                    try {
+                        const settingsRef = doc(db, 'artifacts', appId, 'public', 'data', 'settings', 'payment');
+                        const updatedSettings = {
+                            ...adminState.paymentSettings,
+                            qrCodeUrl: compressedQr
+                        };
+                        await setDoc(settingsRef, updatedSettings);
+                        showToast('เปลี่ยนรูป QR Code และอัปเดตไปยังหน้าลูกค้าสำเร็จแล้ว!', 'success');
+                    } catch (err) {
+                        console.error('Auto save QR error:', err);
+                        showToast('เปลี่ยนรูป QR Code สำเร็จแล้ว! (กรุณากดปุ่มบันทึกข้อมูลด้านล่างอีกครั้ง)', 'success');
+                    }
+                } else {
+                    showToast('เปลี่ยนรูป QR Code สำเร็จแล้ว!', 'success');
+                }
+            };
+            reader.readAsDataURL(file);
+        };
+
+        window.savePaymentSettings = async function(event) {
+            event.preventDefault();
+            if (!isCurrentUserAdmin()) return;
+
+            const showBankDetails = document.getElementById('admin-show-bank-details').checked;
+            const bankName = document.getElementById('admin-bank-name').value.trim();
+            const accountNumber = document.getElementById('admin-account-number').value.trim();
+            const accountName = document.getElementById('admin-account-name').value.trim();
+
+            if (!db || !currentUser) {
+                showToast('กำลังเชื่อมต่อฐานข้อมูล กรุณารอสักครู่', 'warning');
+                return;
+            }
+
+            const newSettings = {
+                showBankDetails,
+                bankName,
+                accountNumber,
+                accountName,
+                qrCodeUrl: adminState.tempQrDataUrl || adminState.paymentSettings.qrCodeUrl,
+                logoUrl: adminState.tempLogoDataUrl !== null ? adminState.tempLogoDataUrl : (adminState.paymentSettings.logoUrl || '')
+            };
+
+            try {
+                const settingsRef = doc(db, 'artifacts', appId, 'public', 'data', 'settings', 'payment');
+                await setDoc(settingsRef, newSettings);
+                showToast('บันทึกข้อมูลการชำระเงินและโลโก้สำเร็จแล้ว!', 'success');
+            } catch (err) {
+                console.error('Save settings error:', err);
+                showToast('เกิดข้อผิดพลาดในการบันทึกการตั้งค่า', 'error');
+            }
+        };
+
+        window.changeChartPeriod = function(period) {
+            currentChartPeriod = period;
+            ['daily', 'monthly', 'yearly'].forEach(p => {
+                const btn = document.getElementById(`chart-btn-${p}`);
+                if (!btn) return;
+                if (p === period) {
+                    btn.className = 'px-3 py-1.5 rounded-lg text-xs font-bold bg-emerald-600 text-white shadow-sm transition';
+                } else {
+                    btn.className = 'px-3 py-1.5 rounded-lg text-xs font-bold text-slate-600 hover:bg-white transition';
+                }
+            });
+            renderRevenueChart();
+        };
+
+        window.resetChartDateRange = function() {
+            const startEl = document.getElementById('chart-start-date');
+            const endEl = document.getElementById('chart-end-date');
+            if (startEl) startEl.value = '';
+            if (endEl) endEl.value = '';
+            renderRevenueChart();
+        };
+
+        function renderAdminStatsAndCharts() {
+            const totalBookings = adminState.bookings.length;
+            const totalHours = adminState.bookings.reduce((sum, b) => sum + (Array.isArray(b.slots) ? b.slots.length : 0), 0);
+            const totalRevenue = adminState.bookings.reduce((sum, b) => sum + Number(b.totalPrice || 0), 0);
+
+            document.getElementById('stat-total-bookings').textContent = `${totalBookings.toLocaleString()} รายการ`;
+            document.getElementById('stat-total-hours').textContent = `${totalHours.toLocaleString()} ชม.`;
+            document.getElementById('stat-total-revenue').textContent = `${totalRevenue.toLocaleString()} บาท`;
+
+            renderAdminBookings();
+            renderRevenueChart();
+        }
+
+        window.renderRevenueChart = function() {
+            const canvas = document.getElementById('revenue-chart');
+            if (!canvas || typeof Chart === 'undefined') return;
+
+            const startEl = document.getElementById('chart-start-date');
+            const endEl = document.getElementById('chart-end-date');
+            const startDate = startEl ? startEl.value : '';
+            const endDate = endEl ? endEl.value : '';
+
+            let filteredBookings = [...adminState.bookings];
+            if (startDate) {
+                filteredBookings = filteredBookings.filter(b => (b.date || '') >= startDate);
+            }
+            if (endDate) {
+                filteredBookings = filteredBookings.filter(b => (b.date || '') <= endDate);
+            }
+
+            const rangeTotal = filteredBookings.reduce((sum, b) => sum + Number(b.totalPrice || 0), 0);
+            const rangeTotalEl = document.getElementById('chart-range-total');
+            if (rangeTotalEl) {
+                rangeTotalEl.textContent = `ยอดรวมช่วงที่เลือก: ${rangeTotal.toLocaleString()} บาท`;
+            }
+
+            const grouped = {};
+            filteredBookings.forEach(b => {
+                if (!b.date) return;
+                let key = b.date;
+                if (currentChartPeriod === 'monthly') {
+                    key = b.date.slice(0, 7);
+                } else if (currentChartPeriod === 'yearly') {
+                    key = b.date.slice(0, 4);
+                }
+                grouped[key] = (grouped[key] || 0) + Number(b.totalPrice || 0);
+            });
+
+            const sortedKeys = Object.keys(grouped).sort();
+            const thaiMonths = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
+
+            const labels = sortedKeys.map(k => {
+                if (currentChartPeriod === 'daily') return formatThaiDate(k);
+                if (currentChartPeriod === 'monthly') {
+                    const [y, m] = k.split('-');
+                    return `${thaiMonths[parseInt(m, 10) - 1]} ${parseInt(y, 10) + 543}`;
+                }
+                return `ปี ${parseInt(k, 10) + 543}`;
+            });
+            const dataValues = sortedKeys.map(k => grouped[k]);
+
+            if (revenueChartInstance) {
+                revenueChartInstance.destroy();
+            }
+
+            revenueChartInstance = new Chart(canvas.getContext('2d'), {
+                type: 'bar',
+                data: {
+                    labels: labels.length > 0 ? labels : ['ไม่มีข้อมูลในช่วงเวลาที่เลือก'],
+                    datasets: [{
+                        label: 'รายได้ (บาท)',
+                        data: dataValues.length > 0 ? dataValues : [0],
+                        backgroundColor: 'rgba(5, 150, 105, 0.85)',
+                        borderColor: 'rgb(4, 120, 87)',
+                        borderWidth: 1,
+                        borderRadius: 8
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { display: false }
+                    },
+                    scales: {
+                        y: {
+                            beginAtZero: true,
+                            ticks: {
+                                callback: (val) => val.toLocaleString() + ' ฿'
+                            }
+                        }
+                    }
+                }
+            });
         };
     </script>
 </body>

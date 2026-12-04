@@ -88,8 +88,9 @@
             <div class="flex justify-between items-center h-16 sm:h-20">
                 <!-- Brand Logo -->
                 <div class="flex items-center gap-3">
-                    <div class="w-10 h-10 sm:w-12 sm:h-12 rounded-2xl bg-gradient-to-br from-emerald-600 to-teal-700 flex items-center justify-center text-white shadow-md">
-                        <i class="fa-solid fa-baseball text-xl sm:text-2xl"></i>
+                    <div id="brand-logo-container" class="w-10 h-10 sm:w-12 sm:h-12 rounded-2xl bg-gradient-to-br from-emerald-600 to-teal-700 flex items-center justify-center text-white shadow-md overflow-hidden shrink-0">
+                        <i id="brand-logo-default-icon" class="fa-solid fa-baseball text-xl sm:text-2xl"></i>
+                        <img id="brand-logo-custom-img" src="" alt="BUA TENNIS COURT Logo" class="hidden w-full h-full object-cover">
                     </div>
                     <div>
                         <h1 class="font-bold text-base sm:text-xl text-slate-900 tracking-tight leading-tight">BUA TENNIS COURT</h1>
@@ -513,7 +514,8 @@
             bankName: 'ธนาคารกรุงเทพ (Bangkok Bank • Merchant Pro)',
             accountNumber: 'Merchant ID : 3349116',
             accountName: 'BUA TENNIS COURT',
-            qrCodeUrl: DEFAULT_QR
+            qrCodeUrl: DEFAULT_QR,
+            logoUrl: ''
         };
 
         const BANK_NAMES = {
@@ -1378,6 +1380,24 @@
             const s = appState.paymentSettings;
             const qrImg = document.getElementById('display-qr-img');
             qrImg.src = s.qrCodeUrl || DEFAULT_QR;
+
+            // อัปเดตโลโก้สนามด้านซ้ายของชื่อ BUA TENNIS COURT
+            const logoContainer = document.getElementById('brand-logo-container');
+            const defaultIcon = document.getElementById('brand-logo-default-icon');
+            const customImg = document.getElementById('brand-logo-custom-img');
+            if (logoContainer && defaultIcon && customImg) {
+                if (s.logoUrl) {
+                    customImg.src = s.logoUrl;
+                    customImg.classList.remove('hidden');
+                    defaultIcon.classList.add('hidden');
+                    logoContainer.className = 'w-10 h-10 sm:w-12 sm:h-12 rounded-2xl bg-white flex items-center justify-center shadow-md overflow-hidden shrink-0 border border-slate-100';
+                } else {
+                    customImg.src = '';
+                    customImg.classList.add('hidden');
+                    defaultIcon.classList.remove('hidden');
+                    logoContainer.className = 'w-10 h-10 sm:w-12 sm:h-12 rounded-2xl bg-gradient-to-br from-emerald-600 to-teal-700 flex items-center justify-center text-white shadow-md overflow-hidden shrink-0';
+                }
+            }
 
             const bankBox = document.getElementById('display-bank-info-box');
             if (s.showBankDetails === true) {
