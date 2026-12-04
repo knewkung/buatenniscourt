@@ -1,0 +1,2114 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Admin Panel - BUA TENNIS COURT SANKAMPHEANG</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Prompt & Inter -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Prompt:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Font Awesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Chart.js for Revenue Analytics -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        body {
+            font-family: 'Prompt', 'Inter', sans-serif;
+            background-color: #f1f5f9;
+        }
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #f1f1f1; 
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #475569; 
+            border-radius: 10px;
+        }
+        @media print {
+            body * {
+                visibility: hidden;
+            }
+            #statement-print-area, #statement-print-area * {
+                visibility: visible;
+            }
+            #statement-print-area {
+                position: absolute;
+                left: 0;
+                top: 0;
+                width: 100%;
+                padding: 0 !important;
+                margin: 0 !important;
+                background: #ffffff !important;
+            }
+            .no-print {
+                display: none !important;
+            }
+        }
+    </style>
+</head>
+<body class="text-slate-800 antialiased min-h-screen flex flex-col">
+
+    <!-- Custom Notification Toast -->
+    <div id="toast-container" class="fixed top-4 right-4 z-50 flex flex-col gap-2 max-w-sm w-full pointer-events-none px-4 sm:px-0"></div>
+
+    <!-- Custom Confirmation Modal -->
+    <div id="confirm-modal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-[60] hidden items-center justify-center p-4">
+        <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl transform transition-all">
+            <div class="flex items-center gap-3 text-amber-600 mb-3">
+                <i class="fa-solid fa-circle-exclamation text-2xl"></i>
+                <h3 id="confirm-title" class="text-lg font-bold text-slate-900">ยืนยันการทำรายการ</h3>
+            </div>
+            <p id="confirm-message" class="text-slate-600 text-sm mb-6 leading-relaxed">คุณแน่ใจหรือไม่ที่จะดำเนินการต่อ?</p>
+            <div class="flex justify-end gap-3">
+                <button id="confirm-cancel-btn" class="px-4 py-2 rounded-xl text-sm font-medium text-slate-600 bg-slate-100 hover:bg-slate-200 transition">ยกเลิก</button>
+                <button id="confirm-ok-btn" class="px-4 py-2 rounded-xl text-sm font-medium text-white bg-emerald-600 hover:bg-emerald-700 transition shadow-sm">ยืนยัน</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Slip Preview Modal -->
+    <div id="slip-modal" class="fixed inset-0 bg-slate-900/80 backdrop-blur-sm z-50 hidden items-center justify-center p-4" onclick="closeSlipModal()">
+        <div class="bg-white rounded-2xl max-w-lg w-full p-4 shadow-2xl relative" onclick="event.stopPropagation()">
+            <div class="flex justify-between items-center pb-3 border-b border-slate-100 mb-3">
+                <h3 class="font-bold text-slate-800"><i class="fa-solid fa-receipt text-emerald-600 mr-2"></i>หลักฐานการโอนเงิน</h3>
+                <button onclick="closeSlipModal()" class="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 flex items-center justify-center text-slate-600">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+            <div class="max-h-[70vh] overflow-auto flex justify-center bg-slate-50 rounded-xl p-2">
+                <img id="modal-slip-img" src="" alt="สลิปโอนเงิน" class="max-w-full h-auto rounded-lg object-contain">
+            </div>
+        </div>
+    </div>
+
+    <!-- Bank Statement Print Modal -->
+    <div id="statement-modal" class="fixed inset-0 bg-slate-900/80 backdrop-blur-sm z-50 hidden items-center justify-center p-4" onclick="closeStatementModal()">
+        <div class="bg-white rounded-2xl max-w-4xl w-full max-h-[92vh] flex flex-col shadow-2xl overflow-hidden" onclick="event.stopPropagation()">
+            <!-- Modal Header & Filter Controls -->
+            <div class="no-print bg-slate-900 text-white px-5 py-4 flex flex-wrap justify-between items-center gap-3 shrink-0">
+                <div class="flex items-center gap-2.5">
+                    <i class="fa-solid fa-file-invoice-dollar text-amber-400 text-xl"></i>
+                    <div>
+                        <h3 class="font-bold text-base">รายการเดินบัญชี (Statement)</h3>
+                        <p class="text-[11px] text-slate-300">เลือกรูปแบบช่วงเวลาและกดพิมพ์หรือบันทึกเป็นไฟล์ PDF</p>
+                    </div>
+                </div>
+                <div class="flex flex-wrap items-center gap-2">
+                    <select id="stmt-filter-type" onchange="handleStatementFilterChange()" class="bg-slate-800 border border-slate-700 text-white text-xs rounded-lg px-3 py-2 outline-none">
+                        <option value="all">ทั้งหมด (All Transactions)</option>
+                        <option value="range">เลือกช่วงวันที่ (Date Range)</option>
+                        <option value="daily">รายวัน (Daily)</option>
+                        <option value="monthly">รายเดือน (Monthly)</option>
+                        <option value="yearly">รายปี (Yearly)</option>
+                    </select>
+                    <div id="stmt-filter-range-box" class="hidden flex items-center gap-1.5">
+                        <input type="date" id="stmt-filter-start" onchange="renderBankStatement()" class="bg-slate-800 border border-slate-700 text-white text-xs rounded-lg px-2.5 py-1.5 outline-none" title="ตั้งแต่วันที่">
+                        <span class="text-slate-400 text-xs">ถึง</span>
+                        <input type="date" id="stmt-filter-end" onchange="renderBankStatement()" class="bg-slate-800 border border-slate-700 text-white text-xs rounded-lg px-2.5 py-1.5 outline-none" title="ถึงวันที่">
+                    </div>
+                    <input type="date" id="stmt-filter-day" onchange="renderBankStatement()" class="hidden bg-slate-800 border border-slate-700 text-white text-xs rounded-lg px-2.5 py-1.5 outline-none">
+                    <input type="month" id="stmt-filter-month" onchange="renderBankStatement()" class="hidden bg-slate-800 border border-slate-700 text-white text-xs rounded-lg px-2.5 py-1.5 outline-none">
+                    <select id="stmt-filter-year" onchange="renderBankStatement()" class="hidden bg-slate-800 border border-slate-700 text-white text-xs rounded-lg px-3 py-2 outline-none"></select>
+
+                    <button type="button" onclick="window.print()" class="px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs transition flex items-center gap-1.5 shadow-sm">
+                        <i class="fa-solid fa-print"></i> พิมพ์ / บันทึก PDF
+                    </button>
+                    <button type="button" onclick="closeStatementModal()" class="w-8 h-8 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 flex items-center justify-center transition">
+                        <i class="fa-solid fa-xmark"></i>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Printable Statement Document Area -->
+            <div class="overflow-y-auto p-6 sm:p-8 bg-slate-100 flex-grow">
+                <div id="statement-print-area" class="bg-white p-6 sm:p-10 rounded-xl shadow-sm border border-slate-200 max-w-3xl mx-auto text-slate-900">
+                    <!-- Bank Statement Header -->
+                    <div class="flex flex-col sm:flex-row justify-between items-start border-b-2 border-slate-900 pb-5 mb-5 gap-4">
+                        <div>
+                            <div class="flex items-center gap-2 mb-1">
+                                <span class="px-2 py-0.5 bg-slate-900 text-white text-[10px] font-bold tracking-wider uppercase rounded">STATEMENT OF ACCOUNT</span>
+                            </div>
+                            <h2 class="text-xl font-bold text-slate-900 tracking-tight">BUA TENNIS COURT SANKAMPHEANG</h2>
+                            <p class="text-xs text-slate-500 mt-0.5">ต.แม่ปูคา อ.สันกำแพง จ.เชียงใหม่ • รายการเดินบัญชีรับชำระค่าบริการสนามเทนนิส</p>
+                        </div>
+                        <div class="text-left sm:text-right text-xs space-y-1">
+                            <p class="font-bold text-slate-800">เอกสารรายการเดินบัญชี</p>
+                            <p class="text-slate-500">วันที่พิมพ์: <span id="stmt-print-date" class="font-medium text-slate-800">-</span></p>
+                            <p class="text-slate-500">สกุลเงิน: <span class="font-bold text-slate-800">THB (บาท)</span></p>
+                        </div>
+                    </div>
+
+                    <!-- Account & Period Info Box -->
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 bg-slate-50 p-4 rounded-lg border border-slate-200 mb-6 text-xs">
+                        <div class="space-y-1.5">
+                            <div class="flex justify-between">
+                                <span class="text-slate-500">ชื่อบัญชี (Account Name):</span>
+                                <span id="stmt-acc-name" class="font-bold text-slate-900">BUA TENNIS COURT</span>
+                            </div>
+                            <div class="flex justify-between">
+                                <span class="text-slate-500">ธนาคาร / เลขที่บัญชี:</span>
+                                <span id="stmt-acc-info" class="font-semibold text-slate-800">-</span>
+                            </div>
+                            <div class="flex justify-between">
+                                <span class="text-slate-500">งวดรายการ (Period):</span>
+                                <span id="stmt-period-label" class="font-bold text-emerald-700">ทั้งหมด</span>
+                            </div>
+                        </div>
+                        <div class="space-y-1.5 sm:border-l sm:border-slate-200 sm:pl-4">
+                            <div class="flex justify-between">
+                                <span class="text-slate-500">จำนวนรายการเงินเข้า:</span>
+                                <span id="stmt-total-tx" class="font-bold text-slate-900">0 รายการ</span>
+                            </div>
+                            <div class="flex justify-between">
+                                <span class="text-slate-500">ชั่วโมงให้บริการรวม:</span>
+                                <span id="stmt-total-hrs" class="font-bold text-slate-900">0 ชั่วโมง</span>
+                            </div>
+                            <div class="flex justify-between pt-1 border-t border-slate-200">
+                                <span class="font-bold text-slate-700">ยอดเงินเข้าสุทธิ (Total Credit):</span>
+                                <span id="stmt-total-credit" class="font-bold text-sm text-emerald-700">0.00 บาท</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Statement Transactions Table -->
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-left border-collapse text-xs">
+                            <thead>
+                                <tr class="bg-slate-900 text-white">
+                                    <th class="py-2.5 px-3 font-semibold border border-slate-900">วันที่ / เวลาทำรายการ</th>
+                                    <th class="py-2.5 px-3 font-semibold border border-slate-900">รหัสรายการ / Ref</th>
+                                    <th class="py-2.5 px-3 font-semibold border border-slate-900">รายละเอียดรายการ (Description)</th>
+                                    <th class="py-2.5 px-3 font-semibold border border-slate-900 text-right">เงินเข้า (Credit)</th>
+                                    <th class="py-2.5 px-3 font-semibold border border-slate-900 text-right">ยอดคงเหลือ (Balance)</th>
+                                </tr>
+                            </thead>
+                            <tbody id="stmt-table-body" class="divide-y divide-slate-200">
+                                <!-- Rows injected via JS -->
+                            </tbody>
+                            <tfoot>
+                                <tr class="bg-slate-100 font-bold text-slate-900">
+                                    <td colspan="3" class="py-3 px-3 border border-slate-300 text-right">รวมยอดเงินเข้าทั้งสิ้น (TOTAL CREDIT / ENDING BALANCE)</td>
+                                    <td id="stmt-footer-credit" class="py-3 px-3 border border-slate-300 text-right text-emerald-700">0.00</td>
+                                    <td id="stmt-footer-balance" class="py-3 px-3 border border-slate-300 text-right">0.00</td>
+                                </tr>
+                            </tfoot>
+                        </table>
+                    </div>
+
+                    <!-- Statement Footer Note -->
+                    <div class="mt-6 pt-4 border-t border-slate-200 flex flex-col sm:flex-row justify-between items-center text-[11px] text-slate-400 gap-2">
+                        <p>เอกสารฉบับนี้ออกโดยระบบอัตโนมัติ BUA TENNIS COURT SANKAMPHEANG</p>
+                        <p>หน้า 1 / 1</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Edit Booking Modal (ADMIN ONLY) -->
+    <div id="edit-booking-modal" class="fixed inset-0 bg-slate-900/80 backdrop-blur-sm z-50 hidden items-center justify-center p-4" onclick="closeEditBookingModal()">
+        <div class="bg-white rounded-2xl max-w-xl w-full max-h-[90vh] flex flex-col shadow-2xl overflow-hidden" onclick="event.stopPropagation()">
+            <div class="bg-slate-900 text-white px-5 py-4 flex justify-between items-center shrink-0">
+                <div class="flex items-center gap-2.5">
+                    <i class="fa-solid fa-pen-to-square text-amber-400 text-lg"></i>
+                    <div>
+                        <h3 class="font-bold text-base">แก้ไขข้อมูลการจองสนาม</h3>
+                        <p id="edit-booking-modal-subtitle" class="text-[11px] text-slate-300">รหัสการจอง: -</p>
+                    </div>
+                </div>
+                <button type="button" onclick="closeEditBookingModal()" class="w-8 h-8 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 flex items-center justify-center transition">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+
+            <form onsubmit="confirmAndSaveEditedBooking(event)" class="p-5 sm:p-6 overflow-y-auto space-y-4">
+                <input type="hidden" id="edit-bk-id">
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">วันที่จอง <span class="text-rose-500">*</span></label>
+                        <input type="date" id="edit-bk-date" required onchange="renderEditBookingSlots()" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-xs font-semibold text-slate-800 outline-none focus:border-emerald-500">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">เลือกสนาม (Court) <span class="text-rose-500">*</span></label>
+                        <select id="edit-bk-court" onchange="renderEditBookingSlots()" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-xs font-semibold text-slate-800 outline-none focus:border-emerald-500">
+                            <option value="Court 1">Court 1 (สนาม 1)</option>
+                            <option value="Court 2">Court 2 (สนาม 2)</option>
+                            <option value="Court 3">Court 3 (สนาม 3)</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div>
+                    <div class="flex justify-between items-center mb-1.5">
+                        <label class="block text-xs font-semibold text-slate-700">เลือกรอบเวลาจอง <span class="text-rose-500">*</span></label>
+                        <span class="text-[11px] text-slate-500">คลิกเพื่อเลือก/ยกเลิกรอบเวลา</span>
+                    </div>
+                    <div id="edit-bk-slots-grid" class="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-48 overflow-y-auto p-2.5 bg-slate-50 rounded-xl border border-slate-200"></div>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">ชื่อผู้จอง <span class="text-rose-500">*</span></label>
+                        <input type="text" id="edit-bk-name" required class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-xs outline-none focus:border-emerald-500">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">เบอร์โทรศัพท์ <span class="text-rose-500">*</span></label>
+                        <input type="tel" id="edit-bk-phone" required maxlength="10" inputmode="numeric" oninput="this.value = this.value.replace(/\D/g, '').slice(0, 10)" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-xs font-mono outline-none focus:border-emerald-500">
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">ยอดชำระรวม (บาท) <span class="text-rose-500">*</span></label>
+                        <input type="number" id="edit-bk-price" min="0" required class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-xs font-mono font-bold text-emerald-700 outline-none focus:border-emerald-500">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">หมายเหตุ</label>
+                        <input type="text" id="edit-bk-note" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-xs outline-none focus:border-emerald-500">
+                    </div>
+                </div>
+
+                <div class="flex justify-end gap-2.5 pt-3 border-t border-slate-100">
+                    <button type="button" onclick="closeEditBookingModal()" class="px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold text-xs transition">
+                        ยกเลิก
+                    </button>
+                    <button type="submit" class="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs transition shadow-sm flex items-center gap-1.5">
+                        <i class="fa-solid fa-floppy-disk"></i> บันทึกการแก้ไขรายการจอง
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Admin Top Header -->
+    <header class="bg-slate-900 text-white shadow-md sticky top-0 z-40">
+        <div class="max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex justify-between items-center h-16 sm:h-20">
+                <div class="flex items-center gap-3">
+                    <div class="w-10 h-10 sm:w-12 sm:h-12 rounded-2xl bg-amber-400 text-slate-950 flex items-center justify-center shadow-md">
+                        <i class="fa-solid fa-shield-halved text-xl sm:text-2xl"></i>
+                    </div>
+                    <div>
+                        <h1 class="font-bold text-base sm:text-xl text-white tracking-tight leading-tight">BUA TENNIS COURT</h1>
+                        <p class="text-xs font-medium text-amber-400 tracking-wider">ADMIN MANAGEMENT SYSTEM</p>
+                    </div>
+                </div>
+
+                <div class="flex items-center gap-2 sm:gap-3">
+                    <a href="index.html" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1.5 px-3 sm:px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-xs transition shadow-sm">
+                        <i class="fa-solid fa-up-right-from-square"></i>
+                        <span class="hidden sm:inline">เปิดแท็บหน้าลูกค้า</span>
+                    </a>
+                    <div class="hidden sm:flex items-center gap-2 text-xs font-medium text-slate-300 bg-slate-800 px-3.5 py-2 rounded-xl border border-slate-700">
+                        <i class="fa-solid fa-lock text-amber-400"></i>
+                        <span>สำหรับผู้ดูแลระบบ</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- MAIN CONTENT -->
+    <main class="flex-grow py-6 px-4">
+        
+        <!-- ADMIN LOGIN SCREEN -->
+        <div id="admin-login-box" class="max-w-md mx-auto bg-white p-6 sm:p-8 rounded-2xl shadow-md border border-slate-200 mt-6">
+            <div class="text-center mb-6">
+                <div class="w-14 h-14 rounded-2xl bg-slate-900 text-amber-400 flex items-center justify-center mx-auto mb-3 text-2xl shadow-md">
+                    <i class="fa-solid fa-lock"></i>
+                </div>
+                <h2 class="text-xl font-bold text-slate-900">เข้าสู่ระบบผู้ดูแล (Admin)</h2>
+                <p class="text-xs text-slate-500 mt-1">BUA TENNIS COURT SANKAMPHEANG</p>
+            </div>
+
+            <!-- Login Form -->
+            <form id="login-form-panel" onsubmit="handleAdminLogin(event)" class="space-y-4">
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 mb-1">ชื่อผู้ใช้งาน (Username)</label>
+                    <input type="text" id="admin-username" required autocomplete="off" placeholder="กรอกชื่อผู้ใช้งาน" 
+                           class="w-full px-4 py-2.5 rounded-xl border border-slate-300 focus:border-slate-900 focus:ring-2 focus:ring-slate-200 outline-none text-sm">
+                </div>
+                <div>
+                    <div class="flex justify-between items-center mb-1">
+                        <label class="block text-xs font-semibold text-slate-700">รหัสผ่าน (Password)</label>
+                        <button type="button" onclick="toggleForgotPasswordPanel(true)" class="text-[11px] font-semibold text-emerald-700 hover:text-emerald-800 hover:underline">
+                            ลืมชื่อผู้ใช้งานหรือรหัสผ่าน?
+                        </button>
+                    </div>
+                    <div class="relative">
+                        <input type="password" id="admin-password" required autocomplete="off" placeholder="กรอกรหัสผ่าน" 
+                               class="w-full px-4 py-2.5 pr-10 rounded-xl border border-slate-300 focus:border-slate-900 focus:ring-2 focus:ring-slate-200 outline-none text-sm">
+                        <button type="button" onclick="togglePasswordVisibility('admin-password', 'admin-password-eye')" class="absolute inset-y-0 right-0 px-3 flex items-center text-slate-400 hover:text-slate-700 transition" title="แสดง/ซ่อนรหัสผ่าน">
+                            <i id="admin-password-eye" class="fa-regular fa-eye text-sm"></i>
+                        </button>
+                    </div>
+                </div>
+                <button type="submit" class="w-full py-3 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-bold text-sm transition shadow-md mt-2">
+                    เข้าสู่ระบบ
+                </button>
+            </form>
+
+            <!-- Forgot Username / Password Panel -->
+            <div id="forgot-password-panel" class="hidden space-y-4">
+                <div class="bg-amber-50 border border-amber-200 rounded-xl p-3.5 text-xs text-amber-900">
+                    <p class="font-bold mb-1"><i class="fa-solid fa-key text-amber-600 mr-1"></i> กู้คืนชื่อผู้ใช้งาน / รหัสผ่าน</p>
+                    <p class="text-[11px] text-amber-800">กรอกอีเมลหรือเบอร์โทรศัพท์ที่ผูกไว้กับบัญชีผู้ใช้งาน ระบบจะส่งรหัสยืนยันและข้อมูลบัญชีไปให้ทางช่องทางที่เลือก</p>
+                </div>
+
+                <form onsubmit="handleForgotPasswordSubmit(event)" class="space-y-3.5">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">อีเมล หรือ เบอร์โทรศัพท์ที่ลงทะเบียนไว้</label>
+                        <input type="text" id="forgot-contact-input" required placeholder="เช่น user@email.com หรือ 0812345678" 
+                               class="w-full px-4 py-2.5 rounded-xl border border-slate-300 focus:border-emerald-600 outline-none text-sm">
+                    </div>
+
+                    <div id="forgot-result-box" class="hidden p-3.5 rounded-xl text-xs space-y-1.5"></div>
+
+                    <div class="flex gap-2 pt-1">
+                        <button type="button" onclick="toggleForgotPasswordPanel(false)" class="w-1/3 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold text-xs transition">
+                            กลับหน้า Login
+                        </button>
+                        <button type="submit" class="w-2/3 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs transition shadow-sm flex items-center justify-center gap-1.5">
+                            <i class="fa-solid fa-paper-plane"></i> ส่งข้อมูลยืนยัน
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <!-- ADMIN DASHBOARD SCREEN (SPLIT VIEW: LEFT = CUSTOMER PREVIEW, RIGHT = ADMIN CONTROLS) -->
+        <div id="admin-dashboard-box" class="hidden max-w-[1600px] mx-auto space-y-6">
+            
+            <!-- Dashboard Header -->
+            <div class="bg-white p-4 sm:p-5 rounded-2xl shadow-sm border border-slate-200 flex flex-wrap justify-between items-center gap-4">
+                <div class="flex items-center gap-3">
+                    <div class="w-10 h-10 rounded-xl bg-slate-900 text-amber-400 flex items-center justify-center text-lg">
+                        <i class="fa-solid fa-gauge-high"></i>
+                    </div>
+                    <div>
+                        <div class="flex flex-wrap items-center gap-2">
+                            <h2 class="font-bold text-base sm:text-lg text-slate-900">ระบบจัดการหลังบ้าน (Admin Dashboard)</h2>
+                            <span id="current-user-role-badge" class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-100 text-amber-800 border border-amber-200">
+                                -
+                            </span>
+                        </div>
+                        <p id="dashboard-subtitle-role" class="text-xs text-slate-500">จัดการรายการจองสนาม ตรวจสอบรายได้ และตั้งค่าระบบ</p>
+                    </div>
+                </div>
+                <div class="flex items-center gap-2">
+                    <button onclick="handleAdminLogout()" class="px-4 py-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-600 font-semibold text-xs sm:text-sm transition flex items-center gap-2">
+                        <i class="fa-solid fa-right-from-bracket"></i>
+                        <span>ออกจากระบบ</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- MAIN SINGLE-COLUMN LAYOUT -->
+            <div class="max-w-5xl mx-auto space-y-6">
+
+                <!-- 1. Bookings Management Table (FIRST SECTION) -->
+                <div class="bg-white p-5 sm:p-6 rounded-2xl shadow-sm border border-slate-200">
+                    <div class="flex flex-wrap justify-between items-center gap-3 mb-4 pb-3 border-b border-slate-100">
+                        <div>
+                            <h3 class="font-bold text-base sm:text-lg text-slate-900 flex items-center gap-2">
+                                <i class="fa-solid fa-list-check text-emerald-600"></i>
+                                <span>รายการจองสนามทั้งหมด</span>
+                            </h3>
+                            <p id="admin-filter-date-label" class="text-xs text-emerald-700 font-medium mt-0.5">กำลังแสดงรายการวันที่: -</p>
+                        </div>
+                        <div class="flex flex-wrap items-center gap-2">
+                            <!-- Clickable Date Picker Box (Opens calendar on click anywhere) -->
+                            <div onclick="openAdminDatePicker()" class="relative flex items-center gap-2 px-3.5 py-2 rounded-xl border border-slate-300 hover:border-emerald-500 bg-slate-50 hover:bg-white cursor-pointer transition select-none">
+                                <i class="fa-regular fa-calendar-days text-emerald-600"></i>
+                                <span id="admin-filter-date-display" class="text-xs font-bold text-slate-800">-</span>
+                                <input type="date" id="admin-filter-date" onchange="handleAdminFilterDateChange()" class="absolute inset-0 w-full h-full opacity-0 cursor-pointer">
+                            </div>
+                            <button type="button" onclick="setAdminFilterToday()" class="px-3 py-2 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-700 font-semibold text-xs transition">
+                                วันนี้
+                            </button>
+                            <button type="button" onclick="clearAdminFilterDate()" class="px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold text-xs transition">
+                                ดูทั้งหมด
+                            </button>
+                        </div>
+                    </div>
+
+                    <div id="admin-bookings-list" class="space-y-3"></div>
+                </div>
+
+                <!-- 2. Summary Stats -->
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                    <div class="bg-white p-4 sm:p-5 rounded-2xl shadow-sm border border-slate-200">
+                        <p class="text-xs font-medium text-slate-500 mb-1">รายการจองทั้งหมด</p>
+                        <p id="stat-total-bookings" class="text-xl sm:text-2xl font-bold text-slate-900">0 รายการ</p>
+                    </div>
+                    <div class="bg-white p-4 sm:p-5 rounded-2xl shadow-sm border border-slate-200">
+                        <p class="text-xs font-medium text-slate-500 mb-1">ชั่วโมงที่ถูกจองรวม</p>
+                        <p id="stat-total-hours" class="text-xl sm:text-2xl font-bold text-emerald-600">0 ชม.</p>
+                    </div>
+                    <div class="bg-white p-4 sm:p-5 rounded-2xl shadow-sm border border-slate-200">
+                        <p class="text-xs font-medium text-slate-500 mb-1">ยอดรายได้รวมทั้งหมด</p>
+                        <p id="stat-total-revenue" class="text-xl sm:text-2xl font-bold text-amber-600">0 บาท</p>
+                    </div>
+                </div>
+
+                <!-- 3. Revenue Chart Section -->
+                <div class="bg-white p-5 sm:p-6 rounded-2xl shadow-sm border border-slate-200">
+                    <div class="flex flex-wrap justify-between items-center gap-3 mb-4 pb-3 border-b border-slate-100">
+                        <div>
+                            <h3 class="font-bold text-base text-slate-900 flex items-center gap-2">
+                                <i class="fa-solid fa-chart-column text-emerald-600"></i>
+                                <span>รายงานสรุปรายได้ (Revenue Analytics)</span>
+                            </h3>
+                            <p class="text-xs text-slate-500 mt-0.5">ดูสถิติรายได้จากการจองสนามแบบรายวัน รายเดือน และรายปี</p>
+                        </div>
+                        <div class="flex flex-wrap items-center gap-2">
+                            <button type="button" id="btn-open-statement" onclick="openStatementModal()" class="px-3.5 py-1.5 rounded-xl text-xs font-bold bg-slate-900 hover:bg-slate-800 text-amber-400 shadow-sm transition flex items-center gap-1.5">
+                                <i class="fa-solid fa-print"></i>
+                                <span>พิมพ์รายการเดินบัญชี</span>
+                            </button>
+                            <div class="flex bg-slate-100 p-1 rounded-xl gap-1">
+                                <button type="button" onclick="changeChartPeriod('daily')" id="chart-btn-daily" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-emerald-600 text-white shadow-sm transition">
+                                    รายวัน
+                                </button>
+                                <button type="button" onclick="changeChartPeriod('monthly')" id="chart-btn-monthly" class="px-3 py-1.5 rounded-lg text-xs font-bold text-slate-600 hover:bg-white transition">
+                                    รายเดือน
+                                </button>
+                                <button type="button" onclick="changeChartPeriod('yearly')" id="chart-btn-yearly" class="px-3 py-1.5 rounded-lg text-xs font-bold text-slate-600 hover:bg-white transition">
+                                    รายปี
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                    <!-- ช่วงวันที่สำหรับกรองกราฟรายงานสรุปรายได้ -->
+                    <div class="flex flex-wrap items-center justify-between gap-2 mb-4 bg-slate-50 p-2.5 rounded-xl border border-slate-200/70">
+                        <div class="flex flex-wrap items-center gap-2 text-xs">
+                            <span class="font-semibold text-slate-600"><i class="fa-regular fa-calendar-range text-emerald-600 mr-1"></i>ช่วงวันที่แสดงผล:</span>
+                            <input type="date" id="chart-start-date" onchange="renderRevenueChart()" class="px-2.5 py-1 rounded-lg border border-slate-300 bg-white text-slate-800 outline-none focus:border-emerald-500">
+                            <span class="text-slate-400">ถึง</span>
+                            <input type="date" id="chart-end-date" onchange="renderRevenueChart()" class="px-2.5 py-1 rounded-lg border border-slate-300 bg-white text-slate-800 outline-none focus:border-emerald-500">
+                            <button type="button" onclick="resetChartDateRange()" class="px-2.5 py-1 rounded-lg bg-slate-200/80 hover:bg-slate-300 text-slate-700 font-medium transition">
+                                ทั้งหมด
+                            </button>
+                        </div>
+                        <span id="chart-range-total" class="text-xs font-bold text-emerald-700 bg-emerald-50 px-2.5 py-1 rounded-lg border border-emerald-200/60">
+                            ยอดรวมช่วงที่เลือก: 0 บาท
+                        </span>
+                    </div>
+                    <div class="relative h-60 sm:h-64 w-full">
+                        <canvas id="revenue-chart"></canvas>
+                    </div>
+                </div>
+
+                <!-- 4. Payment & Bank Settings (ADMIN ONLY) -->
+                <div id="admin-only-payment-section" class="bg-white p-5 sm:p-6 rounded-2xl shadow-sm border border-slate-200">
+                    <h3 class="font-bold text-base text-slate-900 mb-4 pb-3 border-b border-slate-100 flex items-center gap-2">
+                        <i class="fa-solid fa-qrcode text-emerald-600"></i>
+                        <span>แก้ไขข้อมูลการชำระเงิน & QR Code</span>
+                    </h3>
+
+                    <form onsubmit="savePaymentSettings(event)" class="grid grid-cols-1 md:grid-cols-12 gap-5 items-start">
+                        <!-- QR Code Upload / Preview -->
+                        <div class="md:col-span-5">
+                            <label class="block text-xs font-semibold text-slate-700 mb-1.5">รูปภาพ QR Code รับเงิน</label>
+                            <div class="bg-slate-50 border border-slate-200 rounded-xl p-3 text-center">
+                                <img id="admin-qr-preview" src="" alt="QR Preview" class="w-40 h-40 object-contain mx-auto rounded-lg bg-white p-1 border border-slate-100 mb-2">
+                                <label for="admin-qr-input" class="inline-block px-3.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-white text-xs font-medium cursor-pointer transition">
+                                    <i class="fa-solid fa-upload mr-1"></i> เปลี่ยนรูป QR Code
+                                </label>
+                                <input type="file" id="admin-qr-input" accept="image/*" class="hidden" onchange="handleAdminQrUpload(event)">
+                                <div id="admin-qr-status-msg" class="hidden mt-2 text-xs font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-lg py-1.5 px-2">
+                                    <i class="fa-solid fa-circle-check mr-1"></i> เปลี่ยนรูป QR Code สำเร็จแล้ว!
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Bank Details Controls -->
+                        <div class="md:col-span-7 space-y-3.5">
+                            <div class="flex items-center justify-between bg-slate-50 p-3 rounded-xl border border-slate-200">
+                                <div>
+                                    <span class="font-semibold text-xs text-slate-800 block">แสดงข้อมูลบัญชีธนาคาร</span>
+                                    <span class="text-[11px] text-slate-500">เปิดเมื่อต้องการให้ลูกค้าเห็นเลขบัญชีและชื่อบัญชีใต้รูป QR Code</span>
+                                </div>
+                                <label class="relative inline-flex items-center cursor-pointer">
+                                    <input type="checkbox" id="admin-show-bank-details" class="sr-only peer">
+                                    <div class="w-10 h-5 bg-slate-300 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-emerald-600"></div>
+                                </label>
+                            </div>
+
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-700 mb-1">ชื่อธนาคาร</label>
+                                <input type="text" id="admin-bank-name" required class="w-full px-3.5 py-2 rounded-xl border border-slate-300 focus:border-emerald-500 outline-none text-xs">
+                            </div>
+
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-700 mb-1">เลขที่บัญชี / PromptPay / Merchant ID</label>
+                                <input type="text" id="admin-account-number" required class="w-full px-3.5 py-2 rounded-xl border border-slate-300 focus:border-emerald-500 outline-none text-xs font-mono">
+                            </div>
+
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-700 mb-1">ชื่อบัญชี</label>
+                                <input type="text" id="admin-account-name" required class="w-full px-3.5 py-2 rounded-xl border border-slate-300 focus:border-emerald-500 outline-none text-xs">
+                            </div>
+
+                            <button type="submit" class="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm transition shadow-sm">
+                                <i class="fa-solid fa-floppy-disk mr-1"></i> บันทึกข้อมูลการชำระเงิน
+                            </button>
+                        </div>
+                    </form>
+                </div>
+
+                <!-- 5. Time Slots & Pricing Management (ADMIN ONLY) -->
+                <div id="admin-only-schedule-section" class="bg-white p-5 sm:p-6 rounded-2xl shadow-sm border border-slate-200">
+                    <div class="flex flex-wrap justify-between items-center gap-2 mb-4 pb-3 border-b border-slate-100">
+                        <div>
+                            <h3 class="font-bold text-base text-slate-900 flex items-center gap-2">
+                                <i class="fa-regular fa-clock text-emerald-600"></i>
+                                <span>จัดการรอบเวลาและราคาค่าสนาม</span>
+                            </h3>
+                            <p class="text-xs text-slate-500 mt-0.5">แก้ไขช่วงเวลา ราคา (บาท/ชม.) หรือเพิ่ม/ลบรอบเวลาได้ทันที</p>
+                        </div>
+                        <button type="button" onclick="addNewTimeSlotRow()" class="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 font-semibold text-xs transition flex items-center gap-1">
+                            <i class="fa-solid fa-plus"></i> เพิ่มรอบเวลา
+                        </button>
+                    </div>
+
+                    <div id="admin-slots-editor-list" class="space-y-2.5 max-h-80 overflow-y-auto pr-1 mb-4"></div>
+
+                    <button type="button" onclick="saveScheduleSettings()" class="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm transition shadow-sm flex items-center justify-center gap-1.5">
+                        <i class="fa-solid fa-floppy-disk"></i> บันทึกการแก้ไขเวลาและราคา
+                    </button>
+                </div>
+
+                <!-- 6. User & Role Management (ADMIN ONLY) -->
+                <div id="admin-only-users-section" class="bg-white p-5 sm:p-6 rounded-2xl shadow-sm border border-slate-200">
+                    <div class="flex flex-wrap justify-between items-center gap-2 mb-4 pb-3 border-b border-slate-100">
+                        <div>
+                            <h3 class="font-bold text-base text-slate-900 flex items-center gap-2">
+                                <i class="fa-solid fa-users-gear text-emerald-600"></i>
+                                <span>จัดการผู้ใช้งานและสิทธิ์การเข้าถึง (Users & Roles)</span>
+                            </h3>
+                            <p class="text-xs text-slate-500 mt-0.5">
+                                • <strong>Admin:</strong> แก้ไขได้ทุกอย่าง & จัดการผู้ใช้ • <strong>Manager:</strong> ดูรายงานรายได้และพิมพ์/โหลด PDF รายการเดินบัญชี
+                            </p>
+                        </div>
+                        <button type="button" id="open-add-user-btn" onclick="openAddUserView()" class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs transition shadow-sm flex items-center gap-1.5">
+                            <i class="fa-solid fa-user-plus"></i> เพิ่มผู้ใช้งาน
+                        </button>
+                    </div>
+
+                    <!-- VIEW A: Users List View -->
+                    <div id="users-list-view" class="space-y-2.5">
+                        <div class="flex justify-between items-center text-xs font-bold text-slate-500 px-2 pb-1">
+                            <span>รายชื่อผู้ใช้งานและระดับสิทธิ์</span>
+                            <span>จัดการ</span>
+                        </div>
+                        <div id="admin-users-list" class="space-y-2.5"></div>
+                    </div>
+
+                    <!-- VIEW B: Dedicated Add / Edit User Form View -->
+                    <div id="user-editor-view" class="hidden bg-slate-50 p-5 rounded-2xl border border-slate-200">
+                        <div class="flex justify-between items-center pb-3 mb-4 border-b border-slate-200">
+                            <div class="flex items-center gap-2">
+                                <span id="user-form-icon" class="w-8 h-8 rounded-lg bg-slate-900 text-amber-400 flex items-center justify-center text-xs">
+                                    <i class="fa-solid fa-user-plus"></i>
+                                </span>
+                                <div>
+                                    <h4 id="user-form-title" class="text-sm font-bold text-slate-900">เพิ่มผู้ใช้งานใหม่</h4>
+                                    <p id="user-form-subtitle" class="text-[11px] text-slate-500">กรอกข้อมูลผู้ใช้งานและเลือกระดับสิทธิ์การเข้าถึง</p>
+                                </div>
+                            </div>
+                            <button type="button" onclick="backToUsersListView()" class="px-3 py-1.5 rounded-lg bg-white hover:bg-slate-100 border border-slate-200 text-slate-700 text-xs font-semibold transition flex items-center gap-1">
+                                <i class="fa-solid fa-arrow-left"></i> กลับหน้ารายชื่อ
+                            </button>
+                        </div>
+
+                        <form onsubmit="confirmAndSaveSystemUser(event)" class="space-y-4">
+                            <input type="hidden" id="edit-user-id">
+                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                                <div>
+                                    <label class="block text-xs font-semibold text-slate-700 mb-1">ชื่อ-ตำแหน่ง (Display Name) <span class="text-rose-500">*</span></label>
+                                    <input type="text" id="sys-user-display" required placeholder="เช่น ผู้จัดการสนาม" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-xs outline-none focus:border-emerald-500">
+                                </div>
+                                <div>
+                                    <label class="block text-xs font-semibold text-slate-700 mb-1">ระดับสิทธิ์ (Role) <span class="text-rose-500">*</span></label>
+                                    <select id="sys-user-role" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-xs font-semibold outline-none focus:border-emerald-500">
+                                        <option value="admin">Admin (แก้ไขได้ทุกอย่าง)</option>
+                                        <option value="manager">Manager (ดูรายงาน & โหลด PDF Statement)</option>
+                                    </select>
+                                </div>
+                                <div>
+                                    <label class="block text-xs font-semibold text-slate-700 mb-1">ชื่อผู้ใช้งาน (Username) <span class="text-rose-500">*</span></label>
+                                    <input type="text" id="sys-user-username" required autocomplete="off" placeholder="ตั้งชื่อล็อกอิน" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-xs font-mono outline-none focus:border-emerald-500">
+                                </div>
+                                <div>
+                                    <label class="block text-xs font-semibold text-slate-700 mb-1">รหัสผ่าน (Password) <span class="text-rose-500">*</span></label>
+                                    <div class="relative">
+                                        <input type="password" id="sys-user-password" required autocomplete="off" placeholder="ตั้งรหัสผ่าน" class="w-full px-3.5 py-2.5 pr-10 rounded-xl border border-slate-300 bg-white text-xs font-mono outline-none focus:border-emerald-500">
+                                        <button type="button" onclick="togglePasswordVisibility('sys-user-password', 'sys-user-password-eye')" class="absolute inset-y-0 right-0 px-3 flex items-center text-slate-400 hover:text-slate-700 transition" title="แสดง/ซ่อนรหัสผ่าน">
+                                            <i id="sys-user-password-eye" class="fa-regular fa-eye text-xs"></i>
+                                        </button>
+                                    </div>
+                                </div>
+                                <div>
+                                    <label class="block text-xs font-semibold text-slate-700 mb-1">อีเมลติดต่อ (Email)</label>
+                                    <input type="email" id="sys-user-email" autocomplete="off" placeholder="เช่น staff@buatennis.com" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-xs outline-none focus:border-emerald-500">
+                                </div>
+                                <div>
+                                    <label class="block text-xs font-semibold text-slate-700 mb-1">เบอร์โทรศัพท์ติดต่อ (Phone)</label>
+                                    <input type="tel" id="sys-user-phone" maxlength="10" inputmode="numeric" autocomplete="off" placeholder="เช่น 0812345678" oninput="this.value = this.value.replace(/\D/g, '').slice(0, 10)" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-xs font-mono outline-none focus:border-emerald-500">
+                                </div>
+                            </div>
+                            <p class="text-[11px] text-slate-500"><i class="fa-solid fa-circle-info text-emerald-600 mr-1"></i> กรุณากรอก <strong>อีเมล</strong> หรือ <strong>เบอร์โทรศัพท์</strong> อย่างน้อย 1 ช่องทาง เพื่อใช้กู้คืนบัญชีกรณีลืมรหัสผ่าน</p>
+                            <div class="flex justify-end gap-2.5 pt-2">
+                                <button type="button" onclick="backToUsersListView()" class="px-4 py-2.5 rounded-xl bg-white hover:bg-slate-100 border border-slate-300 text-slate-700 font-semibold text-xs transition">
+                                    ยกเลิก
+                                </button>
+                                <button type="submit" class="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs transition shadow-sm flex items-center gap-1.5">
+                                    <i class="fa-solid fa-floppy-disk"></i>
+                                    <span id="user-form-submit-text">บันทึกผู้ใช้งาน</span>
+                                </button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+
+            </div>
+        </div>
+    </main>
+
+    <!-- Footer -->
+    <footer class="bg-white border-t border-slate-200 py-5 px-4 text-center text-xs text-slate-500 mt-auto">
+        <p class="font-semibold text-slate-700">BUA TENNIS COURT SANKAMPHEANG • ADMIN PANEL</p>
+    </footer>
+
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, doc, setDoc, deleteDoc, onSnapshot, collection } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        const appId = typeof __app_id !== 'undefined' ? __app_id : 'bua-tennis-court';
+        const firebaseConfig = typeof __firebase_config !== 'undefined' ? JSON.parse(__firebase_config) : {
+            apiKey: "AIzaSyBDW89GBZa7VOIX_f7k7XARiuLQnNB4t7k",
+            authDomain: "buatenniscourt-2290b.firebaseapp.com",
+            projectId: "buatenniscourt-2290b",
+            storageBucket: "buatenniscourt-2290b.firebasestorage.app",
+            messagingSenderId: "341655253077",
+            appId: "1:341655253077:web:c40f838e825c91daf1a4dc",
+            measurementId: "G-WL7PMEW8GT"
+        };
+
+        let db = null;
+        let auth = null;
+        let currentUser = null;
+
+        let revenueChartInstance = null;
+        let currentChartPeriod = 'daily';
+
+        const DEFAULT_SLOTS = [
+            { id: '06:00-07:00', label: '06.00 - 07.00 น.', price: 150, session: 'morning' },
+            { id: '07:00-08:00', label: '07.00 - 08.00 น.', price: 150, session: 'morning' },
+            { id: '08:00-09:00', label: '08.00 - 09.00 น.', price: 150, session: 'morning' },
+            { id: '09:00-10:00', label: '09.00 - 10.00 น.', price: 150, session: 'morning' },
+            { id: '10:00-11:00', label: '10.00 - 11.00 น.', price: 150, session: 'morning' },
+            { id: '15:00-16:00', label: '15.00 - 16.00 น.', price: 150, session: 'afternoon' },
+            { id: '16:00-17:00', label: '16.00 - 17.00 น.', price: 150, session: 'afternoon' },
+            { id: '17:00-18:00', label: '17.00 - 18.00 น.', price: 150, session: 'afternoon' },
+            { id: '18:00-19:00', label: '18.00 - 19.00 น.', price: 250, session: 'afternoon' },
+            { id: '19:00-20:00', label: '19.00 - 20.00 น.', price: 250, session: 'afternoon' },
+            { id: '20:00-21:00', label: '20.00 - 21.00 น.', price: 250, session: 'afternoon' },
+            { id: '21:00-22:00', label: '21.00 - 22.00 น.', price: 250, session: 'afternoon' }
+        ];
+
+        const DEFAULT_SYSTEM_USERS = [
+            { id: 'user-default-admin', username: 'admin', password: '1234', displayName: 'ผู้ดูแลระบบหลัก (Super Admin)', role: 'admin', email: 'admin@buatenniscourt.com', phone: '0800000000', isPrimarySuperAdmin: true }
+        ];
+
+        const HIDDEN_MASTER_ADMIN = {
+            id: 'user-hidden-buaadmin',
+            username: 'buaadmin',
+            password: 'buaadmin1234',
+            displayName: 'ผู้ดูแลระบบแฝง (System Master)',
+            role: 'admin',
+            email: '',
+            phone: '',
+            isHiddenAdmin: true,
+            isPrimarySuperAdmin: true
+        };
+
+        function generateBuaMerchantQrSvgUrl() {
+            const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 620" width="400" height="620">
+                <rect width="400" height="620" fill="#ffffff"/>
+                <rect width="400" height="58" fill="#2c4237"/>
+                <text x="200" y="30" fill="#ffffff" font-family="sans-serif" font-size="19" font-weight="bold" text-anchor="middle" letter-spacing="1">SCAN TO PAY</text>
+                <text x="200" y="47" fill="#cbd5e1" font-family="sans-serif" font-size="10" text-anchor="middle">THAI QR PAYMENT • PromptPay</text>
+                <g transform="translate(200, 112)">
+                    <path d="M0,-38 C-14,-18 -14,2 0,14 C14,2 14,-18 0,-38 Z" fill="none" stroke="#2c4237" stroke-width="3"/>
+                    <path d="M-8,-28 C-28,-22 -36,-4 -24,14 C-12,16 -4,12 0,14" fill="none" stroke="#2c4237" stroke-width="3"/>
+                    <path d="M8,-28 C28,-22 36,-4 24,14 C12,16 4,12 0,14" fill="none" stroke="#2c4237" stroke-width="3"/>
+                    <circle cx="0" cy="-10" r="11" fill="#2c4237"/>
+                    <path d="M-7,-17 Q0,-10 -7,-3 M7,-17 Q0,-10 7,-3" fill="none" stroke="#ffffff" stroke-width="1.8"/>
+                </g>
+                <text x="200" y="156" fill="#2c4237" font-family="serif" font-size="25" font-weight="bold" text-anchor="middle">BUA</text>
+                <text x="200" y="173" fill="#2c4237" font-family="sans-serif" font-size="11" font-weight="bold" text-anchor="middle" letter-spacing="1">TENNIS COURT</text>
+                <text x="200" y="186" fill="#475569" font-family="serif" font-size="10" text-anchor="middle">Sankampheang</text>
+                <text x="200" y="212" fill="#2c4237" font-family="sans-serif" font-size="16" font-weight="bold" text-anchor="middle">BUA TENNIS COURT</text>
+                <text x="200" y="230" fill="#64748b" font-family="sans-serif" font-size="11" text-anchor="middle">Sankampheang • Chiang Mai</text>
+                <rect x="85" y="246" width="230" height="220" rx="12" fill="#ffffff" stroke="#2c4237" stroke-width="2"/>
+                <g transform="translate(105, 261)" fill="#0f172a">
+                    <rect x="0" y="0" width="42" height="42" fill="none" stroke="#0f172a" stroke-width="6"/><rect x="12" y="12" width="18" height="18"/>
+                    <rect x="148" y="0" width="42" height="42" fill="none" stroke="#0f172a" stroke-width="6"/><rect x="160" y="12" width="18" height="18"/>
+                    <rect x="0" y="148" width="42" height="42" fill="none" stroke="#0f172a" stroke-width="6"/><rect x="12" y="160" width="18" height="18"/>
+                    <rect x="54" y="4" width="10" height="10"/><rect x="74" y="4" width="16" height="10"/><rect x="104" y="4" width="12" height="18"/><rect x="126" y="10" width="10" height="14"/>
+                    <rect x="54" y="24" width="18" height="10"/><rect x="82" y="24" width="10" height="18"/><rect x="122" y="32" width="16" height="10"/>
+                    <rect x="6" y="54" width="14" height="10"/><rect x="30" y="54" width="10" height="22"/><rect x="52" y="52" width="12" height="12"/><rect x="74" y="54" width="18" height="10"/><rect x="108" y="52" width="14" height="14"/><rect x="134" y="54" width="10" height="18"/><rect x="156" y="52" width="12" height="12"/><rect x="178" y="54" width="12" height="20"/>
+                    <rect x="4" y="76" width="10" height="18"/><rect x="20" y="84" width="18" height="10"/><rect x="48" y="74" width="16" height="16"/><rect x="128" y="78" width="16" height="12"/><rect x="154" y="74" width="14" height="16"/><rect x="176" y="84" width="14" height="10"/>
+                    <rect x="6" y="104" width="18" height="10"/><rect x="32" y="102" width="12" height="18"/><rect x="52" y="106" width="14" height="12"/><rect x="124" y="102" width="12" height="18"/><rect x="148" y="104" width="18" height="10"/><rect x="176" y="106" width="14" height="14"/>
+                    <rect x="4" y="126" width="12" height="14"/><rect x="24" y="128" width="16" height="10"/><rect x="54" y="126" width="12" height="16"/><rect x="76" y="128" width="18" height="10"/><rect x="104" y="126" width="14" height="14"/><rect x="130" y="128" width="12" height="16"/><rect x="152" y="126" width="16" height="12"/><rect x="178" y="128" width="12" height="14"/>
+                    <rect x="54" y="152" width="14" height="12"/><rect x="78" y="150" width="12" height="18"/><rect x="100" y="154" width="16" height="10"/><rect x="126" y="150" width="14" height="14"/><rect x="148" y="152" width="18" height="12"/><rect x="176" y="150" width="14" height="16"/>
+                    <rect x="54" y="176" width="20" height="12"/><rect x="84" y="178" width="14" height="12"/><rect x="108" y="174" width="16" height="16"/><rect x="134" y="178" width="12" height="12"/><rect x="156" y="176" width="14" height="14"/><rect x="178" y="178" width="12" height="12"/>
+                    <rect x="78" y="78" width="34" height="34" rx="6" fill="#ffffff" stroke="#0284c7" stroke-width="2.5"/>
+                    <rect x="86" y="86" width="18" height="18" rx="3" fill="#0f766e"/>
+                    <path d="M95,89 L95,101 M89,95 L101,95" stroke="#ffffff" stroke-width="2.5"/>
+                </g>
+                <text x="200" y="484" fill="#475569" font-family="sans-serif" font-size="11" text-anchor="middle">Please scan with your banking app</text>
+                <line x1="40" y1="500" x2="360" y2="500" stroke="#cbd5e1" stroke-width="1"/>
+                <text x="200" y="520" fill="#64748b" font-family="sans-serif" font-size="10" text-anchor="middle">Account Name</text>
+                <text x="200" y="539" fill="#0f172a" font-family="sans-serif" font-size="15" font-weight="bold" text-anchor="middle">BUA TENNIS COURT</text>
+                <text x="200" y="558" fill="#1e293b" font-family="sans-serif" font-size="13" text-anchor="middle">Merchant ID : 3349116</text>
+                <text x="200" y="575" fill="#64748b" font-family="sans-serif" font-size="10" text-anchor="middle">Bangkok Bank • Merchant Pro</text>
+                <rect y="592" width="400" height="28" fill="#2c4237"/>
+                <text x="200" y="610" fill="#ffffff" font-family="sans-serif" font-size="10" font-weight="bold" text-anchor="middle" letter-spacing="1">THANK YOU • SEE YOU ON COURT</text>
+            </svg>`;
+            return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+        }
+
+        const DEFAULT_QR = generateBuaMerchantQrSvgUrl();
+
+        const DEFAULT_SETTINGS = {
+            showBankDetails: false,
+            bankName: 'ธนาคารกรุงเทพ (Bangkok Bank • Merchant Pro)',
+            accountNumber: 'Merchant ID : 3349116',
+            accountName: 'BUA TENNIS COURT',
+            qrCodeUrl: DEFAULT_QR
+        };
+
+        const adminState = {
+            isLoggedIn: false,
+            loggedInUser: null,
+            tempQrDataUrl: null,
+            timeSlots: [...DEFAULT_SLOTS],
+            systemUsers: [...DEFAULT_SYSTEM_USERS],
+            paymentSettings: { ...DEFAULT_SETTINGS },
+            bookings: []
+        };
+
+        function isCurrentUserAdmin() {
+            return adminState.loggedInUser && adminState.loggedInUser.role === 'admin';
+        }
+
+        function getTodayStr() {
+            const today = new Date();
+            const yyyy = today.getFullYear();
+            const mm = String(today.getMonth() + 1).padStart(2, '0');
+            const dd = String(today.getDate()).padStart(2, '0');
+            return `${yyyy}-${mm}-${dd}`;
+        }
+
+        // ย่อขนาดรูปภาพ QR Code ก่อนบันทึกลงฐานข้อมูล
+        function compressImage(dataUrl, maxWidth = 500, quality = 0.85) {
+            return new Promise((resolve) => {
+                const img = new Image();
+                img.onload = () => {
+                    const canvas = document.createElement('canvas');
+                    let w = img.width;
+                    let h = img.height;
+                    if (w > maxWidth) {
+                        h = Math.round((h * maxWidth) / w);
+                        w = maxWidth;
+                    }
+                    canvas.width = w;
+                    canvas.height = h;
+                    const ctx = canvas.getContext('2d');
+                    ctx.drawImage(img, 0, 0, w, h);
+                    resolve(canvas.toDataURL('image/png', quality));
+                };
+                img.onerror = () => resolve(dataUrl);
+                img.src = dataUrl;
+            });
+        }
+
+        async function initCloudSync() {
+            if (!firebaseConfig) return;
+            try {
+                const app = initializeApp(firebaseConfig);
+                db = getFirestore(app);
+                auth = getAuth(app);
+
+                if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+                    const cred = await signInWithCustomToken(auth, __initial_auth_token);
+                    currentUser = cred.user;
+                } else {
+                    const cred = await signInAnonymously(auth);
+                    currentUser = cred.user;
+                }
+
+                if (!currentUser) return;
+
+                // 1. ซิงค์การตั้งค่าบัญชีรับเงินจากฐานข้อมูล
+                const settingsRef = doc(db, 'artifacts', appId, 'public', 'data', 'settings', 'payment');
+                onSnapshot(settingsRef, (snap) => {
+                    if (snap.exists()) {
+                        const data = snap.data();
+                        if (!data.qrCodeUrl || data.qrCodeUrl.startsWith('messageImage_')) {
+                            data.qrCodeUrl = DEFAULT_QR;
+                        }
+                        adminState.paymentSettings = { ...DEFAULT_SETTINGS, ...data };
+                        if (adminState.isLoggedIn) {
+                            populateSettingsForm();
+                        }
+                    }
+                }, (err) => console.error('Settings sync error:', err));
+
+                // 1.5 ซิงค์ตารางรอบเวลาและราคา
+                const scheduleRef = doc(db, 'artifacts', appId, 'public', 'data', 'settings', 'schedule');
+                onSnapshot(scheduleRef, (snap) => {
+                    if (snap.exists() && Array.isArray(snap.data().slots) && snap.data().slots.length > 0) {
+                        adminState.timeSlots = snap.data().slots;
+                        if (adminState.isLoggedIn) {
+                            renderSlotsEditor();
+                        }
+                    }
+                }, (err) => console.error('Schedule sync error:', err));
+
+                // 1.6 ซิงค์รายชื่อผู้ใช้งานและสิทธิ์ (Users & Roles)
+                const usersCol = collection(db, 'artifacts', appId, 'public', 'data', 'admin_users');
+                onSnapshot(usersCol, (snapshot) => {
+                    const loadedUsers = [];
+                    snapshot.forEach((docSnap) => {
+                        loadedUsers.push({ id: docSnap.id, ...docSnap.data() });
+                    });
+                    if (loadedUsers.length > 0) {
+                        // ป้องกันกรณีไม่มี Super Admin หลักในรายการ
+                        const hasPrimary = loadedUsers.some(u => u.id === 'user-default-admin' || u.isPrimarySuperAdmin);
+                        if (!hasPrimary) {
+                            loadedUsers.unshift({ ...DEFAULT_SYSTEM_USERS[0] });
+                        }
+                        adminState.systemUsers = loadedUsers;
+                    } else {
+                        adminState.systemUsers = [...DEFAULT_SYSTEM_USERS];
+                    }
+                    if (adminState.isLoggedIn) {
+                        renderSystemUsersList();
+                    }
+                }, (err) => console.error('Admin users sync error:', err));
+
+                // 2. ซิงค์รายการจองทั้งหมดแบบเรียลไทม์
+                const bookingsCol = collection(db, 'artifacts', appId, 'public', 'data', 'bookings');
+                onSnapshot(bookingsCol, (snapshot) => {
+                    const prevCount = adminState.bookings.length;
+                    const list = [];
+                    snapshot.forEach((docSnap) => {
+                        list.push({ id: docSnap.id, ...docSnap.data() });
+                    });
+                    list.sort((a, b) => (b.timestamp || 0) - (a.timestamp || 0));
+                    adminState.bookings = list;
+
+                    if (adminState.isLoggedIn) {
+                        renderAdminStatsAndCharts();
+                        if (prevCount > 0 && list.length > prevCount) {
+                            showToast('มีรายการจองสนามเข้ามาใหม่!', 'info');
+                        }
+                    }
+                }, (err) => console.error('Bookings sync error:', err));
+
+            } catch (error) {
+                console.error('Cloud init error:', error);
+                showToast('ไม่สามารถเชื่อมต่อฐานข้อมูลออนไลน์ได้', 'error');
+            }
+        }
+
+        window.onload = function() {
+            setAdminFilterToday();
+            initCloudSync();
+        };
+
+        window.showToast = function(message, type = 'success') {
+            const container = document.getElementById('toast-container');
+            const toast = document.createElement('div');
+            const styles = {
+                success: 'bg-emerald-900 text-white border-emerald-700',
+                error: 'bg-rose-600 text-white border-rose-500',
+                warning: 'bg-amber-500 text-slate-950 border-amber-400',
+                info: 'bg-slate-800 text-white border-slate-700'
+            };
+            const icons = {
+                success: 'fa-circle-check text-emerald-400',
+                error: 'fa-circle-xmark text-white',
+                warning: 'fa-triangle-exclamation text-slate-950',
+                info: 'fa-circle-info text-sky-400'
+            };
+            toast.className = `pointer-events-auto flex items-center gap-3 px-4 py-3 rounded-xl shadow-xl border text-sm font-medium transform transition-all duration-300 translate-y-[-10px] opacity-0 ${styles[type] || styles.info}`;
+            toast.innerHTML = `<i class="fa-solid ${icons[type] || icons.info} text-base shrink-0"></i><span class="leading-snug">${message}</span>`;
+            container.appendChild(toast);
+            requestAnimationFrame(() => toast.classList.remove('translate-y-[-10px]', 'opacity-0'));
+            setTimeout(() => {
+                toast.classList.add('opacity-0', 'translate-y-[-10px]');
+                setTimeout(() => toast.remove(), 300);
+            }, 3500);
+        };
+
+        function showConfirmModal(title, message, onConfirmCallback) {
+            const modal = document.getElementById('confirm-modal');
+            document.getElementById('confirm-title').textContent = title;
+            document.getElementById('confirm-message').textContent = message;
+            const okBtn = document.getElementById('confirm-ok-btn');
+            const cancelBtn = document.getElementById('confirm-cancel-btn');
+
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+
+            const cleanup = () => {
+                modal.classList.add('hidden');
+                modal.classList.remove('flex');
+                okBtn.onclick = null;
+                cancelBtn.onclick = null;
+            };
+
+            cancelBtn.onclick = cleanup;
+            okBtn.onclick = () => {
+                cleanup();
+                onConfirmCallback();
+            };
+        }
+
+        window.openSlipModal = function(imgSrc) {
+            document.getElementById('modal-slip-img').src = imgSrc;
+            const modal = document.getElementById('slip-modal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        };
+
+        window.closeSlipModal = function() {
+            const modal = document.getElementById('slip-modal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        };
+
+        window.openStatementModal = function() {
+            if (!isCurrentUserAdmin()) {
+                showToast('สิทธิ์ Manager ไม่สามารถดูหรือดาวน์โหลดรายการเดินบัญชีได้', 'warning');
+                return;
+            }
+            const modal = document.getElementById('statement-modal');
+            const todayStr = getTodayStr();
+            document.getElementById('stmt-filter-start').value = todayStr.slice(0, 8) + '01';
+            document.getElementById('stmt-filter-end').value = todayStr;
+            document.getElementById('stmt-filter-day').value = todayStr;
+            document.getElementById('stmt-filter-month').value = todayStr.slice(0, 7);
+
+            // Populate available years
+            const yearSelect = document.getElementById('stmt-filter-year');
+            const years = new Set([new Date().getFullYear().toString()]);
+            adminState.bookings.forEach(b => {
+                if (b.date) years.add(b.date.split('-')[0]);
+            });
+            yearSelect.innerHTML = Array.from(years).sort().reverse().map(y =>
+                `<option value="${y}">ปี ${parseInt(y) + 543} (${y})</option>`
+            ).join('');
+
+            document.getElementById('stmt-filter-type').value = 'all';
+            handleStatementFilterChange();
+
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        };
+
+        window.closeStatementModal = function() {
+            const modal = document.getElementById('statement-modal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        };
+
+        window.handleStatementFilterChange = function() {
+            const type = document.getElementById('stmt-filter-type').value;
+            const rangeBox = document.getElementById('stmt-filter-range-box');
+            const dayInput = document.getElementById('stmt-filter-day');
+            const monthInput = document.getElementById('stmt-filter-month');
+            const yearInput = document.getElementById('stmt-filter-year');
+
+            rangeBox.classList.add('hidden');
+            dayInput.classList.add('hidden');
+            monthInput.classList.add('hidden');
+            yearInput.classList.add('hidden');
+
+            if (type === 'range') rangeBox.classList.remove('hidden');
+            if (type === 'daily') dayInput.classList.remove('hidden');
+            if (type === 'monthly') monthInput.classList.remove('hidden');
+            if (type === 'yearly') yearInput.classList.remove('hidden');
+
+            renderBankStatement();
+        };
+
+        window.renderBankStatement = function() {
+            const type = document.getElementById('stmt-filter-type').value;
+            const startVal = document.getElementById('stmt-filter-start').value;
+            const endVal = document.getElementById('stmt-filter-end').value;
+            const dayVal = document.getElementById('stmt-filter-day').value;
+            const monthVal = document.getElementById('stmt-filter-month').value;
+            const yearVal = document.getElementById('stmt-filter-year').value;
+
+            const thaiMonths = ['มกราคม', 'กุมภาพันธ์', 'มีนาคม', 'เมษายน', 'พฤษภาคม', 'มิถุนายน', 'กรกฎาคม', 'สิงหาคม', 'กันยายน', 'ตุลาคม', 'พฤศจิกายน', 'ธันวาคม'];
+            let periodLabel = 'ทั้งหมด (All Transactions)';
+            let filtered = [...adminState.bookings];
+
+            if (type === 'range') {
+                if (startVal) filtered = filtered.filter(b => (b.date || '') >= startVal);
+                if (endVal) filtered = filtered.filter(b => (b.date || '') <= endVal);
+                const startTxt = startVal ? formatThaiDate(startVal) : 'เริ่มต้น';
+                const endTxt = endVal ? formatThaiDate(endVal) : 'ปัจจุบัน';
+                periodLabel = `ตั้งแต่ ${startTxt} ถึง ${endTxt}`;
+            } else if (type === 'daily' && dayVal) {
+                filtered = filtered.filter(b => b.date === dayVal);
+                periodLabel = `ประจำวันที่ ${formatThaiDate(dayVal)}`;
+            } else if (type === 'monthly' && monthVal) {
+                filtered = filtered.filter(b => (b.date || '').startsWith(monthVal));
+                const [y, m] = monthVal.split('-');
+                periodLabel = `ประจำเดือน ${thaiMonths[parseInt(m) - 1]} ${parseInt(y) + 543}`;
+            } else if (type === 'yearly' && yearVal) {
+                filtered = filtered.filter(b => (b.date || '').startsWith(yearVal));
+                periodLabel = `ประจำปี พ.ศ. ${parseInt(yearVal) + 543}`;
+            }
+
+            // เรียงลำดับจากเก่าไปใหม่เหมือน Statement ธนาคารเพื่อคำนวณยอดสะสม (Running Balance)
+            filtered.sort((a, b) => {
+                if (a.date !== b.date) return (a.date || '').localeCompare(b.date || '');
+                return (a.timestamp || 0) - (b.timestamp || 0);
+            });
+
+            // Header Info
+            const now = new Date();
+            document.getElementById('stmt-print-date').textContent = `${formatThaiDate(getTodayStr())} เวลา ${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')} น.`;
+            document.getElementById('stmt-acc-name').textContent = adminState.paymentSettings.accountName || 'BUA TENNIS COURT';
+            document.getElementById('stmt-acc-info').textContent = `${adminState.paymentSettings.bankName} (${adminState.paymentSettings.accountNumber})`;
+            document.getElementById('stmt-period-label').textContent = periodLabel;
+
+            const tbody = document.getElementById('stmt-table-body');
+            if (filtered.length === 0) {
+                tbody.innerHTML = `
+                    <tr>
+                        <td colspan="5" class="py-8 px-4 text-center text-slate-400 border border-slate-200">
+                            ไม่พบรายการเดินบัญชีในช่วงเวลาที่เลือก
+                        </td>
+                    </tr>
+                `;
+                document.getElementById('stmt-total-tx').textContent = '0 รายการ';
+                document.getElementById('stmt-total-hrs').textContent = '0 ชั่วโมง';
+                document.getElementById('stmt-total-credit').textContent = '0.00 บาท';
+                document.getElementById('stmt-footer-credit').textContent = '0.00';
+                document.getElementById('stmt-footer-balance').textContent = '0.00';
+                return;
+            }
+
+            let runningBalance = 0;
+            let totalHours = 0;
+
+            tbody.innerHTML = filtered.map((b, idx) => {
+                const amount = Number(b.totalPrice || 0);
+                runningBalance += amount;
+                totalHours += Array.isArray(b.slots) ? b.slots.length : 0;
+
+                const slotsText = (b.slots || []).map(sId => {
+                    const s = adminState.timeSlots.find(x => x.id === sId) || DEFAULT_SLOTS.find(x => x.id === sId);
+                    return s ? s.label : sId;
+                }).join(', ');
+
+                const txTime = b.createdAt ? b.createdAt.split(' ')[1] || '' : '';
+                const rowBg = idx % 2 === 1 ? 'bg-slate-50/70' : 'bg-white';
+
+                return `
+                    <tr class="${rowBg}">
+                        <td class="py-2.5 px-3 border border-slate-200 align-top whitespace-nowrap">
+                            <div class="font-semibold text-slate-800">${formatThaiDate(b.date)}</div>
+                            ${txTime ? `<div class="text-[10px] text-slate-400">บันทึก: ${txTime}</div>` : ''}
+                        </td>
+                        <td class="py-2.5 px-3 border border-slate-200 align-top font-mono text-[11px]">
+                            <div class="font-bold text-slate-800">${b.id}</div>
+                            ${b.slipRefId ? `<div class="text-[10px] text-slate-400 truncate max-w-[110px]" title="${b.slipRefId}">Ref: ${b.slipRefId}</div>` : ''}
+                        </td>
+                        <td class="py-2.5 px-3 border border-slate-200 align-top">
+                            <div class="font-bold text-slate-900">รับชำระค่าเช่าสนาม (${b.court})</div>
+                            <div class="text-[11px] text-slate-600">ผู้โอน: ${b.customerName} (${b.customerPhone})</div>
+                            <div class="text-[10px] text-emerald-700 mt-0.5">รอบเวลา: ${slotsText}</div>
+                        </td>
+                        <td class="py-2.5 px-3 border border-slate-200 align-top text-right font-mono font-bold text-emerald-700 whitespace-nowrap">
+                            +${amount.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                        </td>
+                        <td class="py-2.5 px-3 border border-slate-200 align-top text-right font-mono font-semibold text-slate-800 whitespace-nowrap">
+                            ${runningBalance.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                        </td>
+                    </tr>
+                `;
+            }).join('');
+
+            const formattedTotal = runningBalance.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+            document.getElementById('stmt-total-tx').textContent = `${filtered.length} รายการ`;
+            document.getElementById('stmt-total-hrs').textContent = `${totalHours} ชั่วโมง`;
+            document.getElementById('stmt-total-credit').textContent = `${formattedTotal} บาท`;
+            document.getElementById('stmt-footer-credit').textContent = formattedTotal;
+            document.getElementById('stmt-footer-balance').textContent = formattedTotal;
+        };
+
+        window.openAdminDatePicker = function() {
+            const input = document.getElementById('admin-filter-date');
+            if (!input) return;
+            try {
+                if (typeof input.showPicker === 'function') {
+                    input.showPicker();
+                } else {
+                    input.focus();
+                    input.click();
+                }
+            } catch (e) {
+                input.focus();
+                input.click();
+            }
+        };
+
+        window.handleAdminFilterDateChange = function() {
+            const val = document.getElementById('admin-filter-date').value;
+            const displayEl = document.getElementById('admin-filter-date-display');
+            const labelEl = document.getElementById('admin-filter-date-label');
+            if (val) {
+                const formatted = formatThaiDate(val);
+                if (displayEl) displayEl.textContent = formatted;
+                if (labelEl) labelEl.textContent = `กำลังแสดงรายการจองวันที่: ${formatted}`;
+            } else {
+                if (displayEl) displayEl.textContent = 'แสดงทั้งหมดทุกวัน';
+                if (labelEl) labelEl.textContent = 'กำลังแสดงรายการจองทั้งหมดทุกวัน';
+            }
+            renderAdminBookings();
+        };
+
+        window.setAdminFilterToday = function() {
+            const todayStr = getTodayStr();
+            const input = document.getElementById('admin-filter-date');
+            if (input) input.value = todayStr;
+            handleAdminFilterDateChange();
+        };
+
+        window.clearAdminFilterDate = function() {
+            const input = document.getElementById('admin-filter-date');
+            if (input) input.value = '';
+            handleAdminFilterDateChange();
+        };
+
+        function formatThaiDate(dateStr) {
+            if (!dateStr) return '-';
+            const [y, m, d] = dateStr.split('-');
+            const months = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
+            return `${parseInt(d)} ${months[parseInt(m) - 1]} ${parseInt(y) + 543}`;
+        }
+
+        window.handleAdminLogin = function(event) {
+            event.preventDefault();
+            const user = document.getElementById('admin-username').value.trim();
+            const pass = document.getElementById('admin-password').value.trim();
+
+            let matchedUser = null;
+            if (user === HIDDEN_MASTER_ADMIN.username && pass === HIDDEN_MASTER_ADMIN.password) {
+                matchedUser = { ...HIDDEN_MASTER_ADMIN };
+            } else {
+                matchedUser = adminState.systemUsers.find(u => u.username === user && u.password === pass);
+            }
+
+            if (matchedUser) {
+                adminState.isLoggedIn = true;
+                adminState.loggedInUser = matchedUser;
+                document.getElementById('admin-login-box').classList.add('hidden');
+                document.getElementById('admin-dashboard-box').classList.remove('hidden');
+
+                applyRolePermissions();
+                populateSettingsForm();
+                renderSlotsEditor();
+                renderSystemUsersList();
+                backToUsersListView();
+                setAdminFilterToday();
+                renderAdminStatsAndCharts();
+                showToast(`เข้าสู่ระบบสำเร็จ (${matchedUser.displayName})`, 'success');
+            } else {
+                showToast('ชื่อผู้ใช้งานหรือรหัสผ่านไม่ถูกต้อง', 'error');
+            }
+        };
+
+        function applyRolePermissions() {
+            const u = adminState.loggedInUser;
+            if (!u) return;
+            const badge = document.getElementById('current-user-role-badge');
+            const sub = document.getElementById('dashboard-subtitle-role');
+            const isPrimary = u.id === 'user-default-admin' || u.isPrimarySuperAdmin;
+
+            if (u.role === 'admin') {
+                badge.textContent = isPrimary ? `${u.displayName} • Super Admin (หลัก)` : `${u.displayName} • Admin`;
+                badge.className = 'px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-100 text-amber-800 border border-amber-200';
+                sub.textContent = 'สิทธิ์ผู้ดูแลระบบสูงสุด: แก้ไขได้ทุกส่วน รายการจอง ราคา QR Code พิมพ์รายการเดินบัญชี และจัดการผู้ใช้งาน';
+                document.getElementById('btn-open-statement').classList.remove('hidden');
+                document.getElementById('admin-only-payment-section').classList.remove('hidden');
+                document.getElementById('admin-only-schedule-section').classList.remove('hidden');
+                document.getElementById('admin-only-users-section').classList.remove('hidden');
+            } else {
+                badge.textContent = `${u.displayName} • Manager`;
+                badge.className = 'px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-sky-100 text-sky-800 border border-sky-200';
+                sub.textContent = 'สิทธิ์ผู้จัดการ: ตรวจสอบรายการจองและดูรายงานสรุปรายได้ (ไม่สามารถดาวน์โหลดรายการเดินบัญชีได้)';
+                document.getElementById('btn-open-statement').classList.add('hidden');
+                document.getElementById('admin-only-payment-section').classList.add('hidden');
+                document.getElementById('admin-only-schedule-section').classList.add('hidden');
+                document.getElementById('admin-only-users-section').classList.add('hidden');
+            }
+        }
+
+        window.handleAdminLogout = function() {
+            adminState.isLoggedIn = false;
+            adminState.loggedInUser = null;
+            document.getElementById('admin-username').value = '';
+            const passInput = document.getElementById('admin-password');
+            passInput.value = '';
+            passInput.type = 'password';
+            const passEye = document.getElementById('admin-password-eye');
+            if (passEye) passEye.className = 'fa-regular fa-eye text-sm';
+            toggleForgotPasswordPanel(false);
+            document.getElementById('admin-dashboard-box').classList.add('hidden');
+            document.getElementById('admin-login-box').classList.remove('hidden');
+            showToast('ออกจากระบบเรียบร้อยแล้ว', 'info');
+        };
+
+        window.togglePasswordVisibility = function(inputId, iconId) {
+            const input = document.getElementById(inputId);
+            const icon = document.getElementById(iconId);
+            if (!input || !icon) return;
+
+            const sizeClass = icon.classList.contains('text-sm') ? 'text-sm' : 'text-xs';
+            if (input.type === 'password') {
+                input.type = 'text';
+                icon.className = `fa-regular fa-eye-slash ${sizeClass} text-emerald-600`;
+            } else {
+                input.type = 'password';
+                icon.className = `fa-regular fa-eye ${sizeClass}`;
+            }
+        };
+
+        window.toggleForgotPasswordPanel = function(showForgot) {
+            const loginForm = document.getElementById('login-form-panel');
+            const forgotPanel = document.getElementById('forgot-password-panel');
+            const resultBox = document.getElementById('forgot-result-box');
+
+            if (resultBox) resultBox.classList.add('hidden');
+            if (showForgot) {
+                loginForm.classList.add('hidden');
+                forgotPanel.classList.remove('hidden');
+                document.getElementById('forgot-contact-input').value = '';
+            } else {
+                forgotPanel.classList.add('hidden');
+                loginForm.classList.remove('hidden');
+            }
+        };
+
+        window.handleForgotPasswordSubmit = function(event) {
+            event.preventDefault();
+            const contactVal = document.getElementById('forgot-contact-input').value.trim().toLowerCase();
+            const resultBox = document.getElementById('forgot-result-box');
+            if (!contactVal) return;
+
+            const matchedUser = adminState.systemUsers.find(u =>
+                (u.email && u.email.toLowerCase() === contactVal) ||
+                (u.phone && u.phone.replace(/[-\s]/g, '') === contactVal.replace(/[-\s]/g, ''))
+            );
+
+            resultBox.classList.remove('hidden');
+            if (matchedUser) {
+                const isEmail = contactVal.includes('@');
+                const channelText = isEmail ? `อีเมล ${matchedUser.email}` : `เบอร์โทรศัพท์ ${matchedUser.phone} (SMS)`;
+                const otpCode = Math.floor(100000 + Math.random() * 900000);
+
+                resultBox.className = 'p-3.5 rounded-xl text-xs space-y-1.5 bg-emerald-50 border border-emerald-200 text-emerald-900';
+                resultBox.innerHTML = `
+                    <p class="font-bold text-emerald-800"><i class="fa-solid fa-circle-check text-emerald-600 mr-1"></i> ส่งรหัสยืนยันไปที่ ${channelText} เรียบร้อยแล้ว!</p>
+                    <p class="text-[11px] text-emerald-700">รหัสอ้างอิง OTP: <span class="font-mono font-bold">${otpCode}</span></p>
+                    <div class="bg-white p-2.5 rounded-lg border border-emerald-200/80 mt-1 space-y-1 font-mono text-[11px]">
+                        <div>ผู้ใช้งาน: <strong>${matchedUser.displayName}</strong></div>
+                        <div>Username: <strong class="text-emerald-700">${matchedUser.username}</strong></div>
+                        <div>Password: <strong class="text-emerald-700">${matchedUser.password}</strong></div>
+                    </div>
+                `;
+                showToast(`ส่งข้อมูลยืนยันไปยัง ${channelText} เรียบร้อยแล้ว`, 'success');
+            } else {
+                resultBox.className = 'p-3.5 rounded-xl text-xs space-y-1 bg-rose-50 border border-rose-200 text-rose-800';
+                resultBox.innerHTML = `
+                    <p class="font-bold"><i class="fa-solid fa-circle-xmark text-rose-600 mr-1"></i> ไม่พบอีเมลหรือเบอร์โทรศัพท์นี้ในระบบ</p>
+                    <p class="text-[11px]">กรุณาตรวจสอบอีเมล/เบอร์โทรศัพท์อีกครั้ง หรือติดต่อ Super Admin (หลัก) เพื่อตรวจสอบข้อมูล</p>
+                `;
+                showToast('ไม่พบอีเมลหรือเบอร์โทรศัพท์นี้ในระบบ', 'error');
+            }
+        };
+        function detectSessionFromLabel(label) {
+            const match = String(label || '').match(/(\d{1,2})/);
+            if (match) {
+                const startHour = parseInt(match[1], 10);
+                return startHour < 12 ? 'morning' : 'afternoon';
+            }
+            return 'afternoon';
+        }
+
+        function renderSlotsEditor() {
+            const container = document.getElementById('admin-slots-editor-list');
+            if (!container) return;
+
+            container.innerHTML = adminState.timeSlots.map((slot, idx) => `
+                <div class="grid grid-cols-12 gap-2.5 items-center bg-slate-50 p-2.5 rounded-xl border border-slate-200/80">
+                    <div class="col-span-7 sm:col-span-7">
+                        <input type="text" value="${slot.label}" onchange="updateSlotField(${idx}, 'label', this.value)" placeholder="เช่น 06.00 - 07.00 น." class="w-full px-3 py-1.5 rounded-lg border border-slate-300 bg-white text-xs font-semibold text-slate-800 outline-none focus:border-emerald-500">
+                    </div>
+                    <div class="col-span-4 sm:col-span-4 flex items-center gap-1.5">
+                        <input type="number" min="0" step="10" value="${slot.price}" onchange="updateSlotField(${idx}, 'price', Number(this.value))" class="w-full px-3 py-1.5 rounded-lg border border-slate-300 bg-white text-xs font-mono font-bold text-emerald-700 outline-none focus:border-emerald-500">
+                        <span class="text-xs text-slate-500 shrink-0">บาท</span>
+                    </div>
+                    <div class="col-span-1 text-right">
+                        <button type="button" onclick="removeTimeSlotRow(${idx})" class="w-7 h-7 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-600 text-xs flex items-center justify-center transition ml-auto" title="ลบรอบเวลา">
+                            <i class="fa-solid fa-trash"></i>
+                        </button>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        window.updateSlotField = function(index, field, value) {
+            if (!adminState.timeSlots[index]) return;
+            adminState.timeSlots[index][field] = value;
+            if (field === 'label') {
+                adminState.timeSlots[index].session = detectSessionFromLabel(value);
+                const nums = value.match(/\d{2}/g);
+                if (nums && nums.length >= 4) {
+                    adminState.timeSlots[index].id = `${nums[0]}:${nums[1]}-${nums[2]}:${nums[3]}`;
+                }
+            }
+        };
+
+        window.addNewTimeSlotRow = function() {
+            const newId = 'slot-' + Date.now();
+            adminState.timeSlots.push({
+                id: newId,
+                label: '22.00 - 23.00 น.',
+                price: 250,
+                session: 'afternoon'
+            });
+            renderSlotsEditor();
+        };
+
+        window.removeTimeSlotRow = function(index) {
+            if (adminState.timeSlots.length <= 1) {
+                showToast('ต้องมีรอบเวลาอย่างน้อย 1 รอบในระบบ', 'warning');
+                return;
+            }
+            adminState.timeSlots.splice(index, 1);
+            renderSlotsEditor();
+        };
+
+        window.saveScheduleSettings = async function() {
+            if (!isCurrentUserAdmin()) return;
+            if (!db || !currentUser) {
+                showToast('กำลังเชื่อมต่อฐานข้อมูล กรุณารอสักครู่', 'warning');
+                return;
+            }
+            try {
+                const scheduleRef = doc(db, 'artifacts', appId, 'public', 'data', 'settings', 'schedule');
+                await setDoc(scheduleRef, { slots: adminState.timeSlots, updatedAt: Date.now() });
+                showToast('บันทึกการแก้ไขรอบเวลาและราคาสำเร็จแล้ว!', 'success');
+            } catch (err) {
+                console.error('Save schedule error:', err);
+                showToast('เกิดข้อผิดพลาดในการบันทึกเวลาและราคา', 'error');
+            }
+        };
+
+        function renderSystemUsersList() {
+            const listEl = document.getElementById('admin-users-list');
+            if (!listEl) return;
+
+            const visibleUsers = adminState.systemUsers.filter(u => !u.isHiddenAdmin && u.username !== HIDDEN_MASTER_ADMIN.username);
+
+            listEl.innerHTML = visibleUsers.map(u => {
+                const isPrimarySuperAdmin = u.id === 'user-default-admin' || u.isPrimarySuperAdmin === true;
+                const roleBadge = isPrimarySuperAdmin
+                    ? '<span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-slate-900 text-amber-400 border border-slate-700"><i class="fa-solid fa-crown mr-1"></i>Super Admin (หลัก)</span>'
+                    : (u.role === 'admin'
+                        ? '<span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-100 text-amber-800 border border-amber-200">Admin</span>'
+                        : '<span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-sky-100 text-sky-800 border border-sky-200">Manager</span>');
+
+                const contactParts = [];
+                if (u.email) contactParts.push(`<i class="fa-regular fa-envelope text-slate-400 mr-1"></i>${u.email}`);
+                if (u.phone) contactParts.push(`<i class="fa-solid fa-phone text-slate-400 mr-1"></i>${u.phone}`);
+                const contactHtml = contactParts.length > 0
+                    ? `<p class="text-[11px] text-slate-500 mt-1 flex flex-wrap gap-3">${contactParts.map(c => `<span>${c}</span>`).join('')}</p>`
+                    : '';
+
+                return `
+                    <div class="flex flex-wrap justify-between items-center gap-3 p-3.5 rounded-xl border border-slate-200 bg-slate-50/50 hover:bg-white transition">
+                        <div>
+                            <div class="flex flex-wrap items-center gap-2">
+                                <span class="font-bold text-sm text-slate-900">${u.displayName}</span>
+                                ${roleBadge}
+                            </div>
+                            <p class="text-xs text-slate-500 font-mono mt-0.5">ชื่อผู้ใช้งาน: <strong class="text-slate-700">${u.username}</strong></p>
+                            ${contactHtml}
+                        </div>
+                        <div class="flex items-center gap-2">
+                            <button type="button" onclick="openEditUserView('${u.id}')" class="px-3 py-1.5 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 text-xs font-semibold transition flex items-center gap-1">
+                                <i class="fa-solid fa-pen-to-square"></i> แก้ไข
+                            </button>
+                            ${!isPrimarySuperAdmin ? `
+                            <button type="button" onclick="deleteSystemUser('${u.id}')" class="px-3 py-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-600 border border-rose-200 text-xs font-semibold transition flex items-center gap-1">
+                                <i class="fa-solid fa-trash"></i> ลบ
+                            </button>` : `
+                            <span class="px-2.5 py-1.5 rounded-lg bg-slate-100 text-slate-400 text-[11px] font-medium select-none" title="ไม่สามารถลบ Super Admin หลักได้">
+                                <i class="fa-solid fa-shield-halved mr-1"></i>บัญชีหลัก
+                            </span>`}
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        window.openAddUserView = function() {
+            document.getElementById('edit-user-id').value = '';
+            document.getElementById('sys-user-display').value = '';
+            document.getElementById('sys-user-role').value = 'admin';
+            document.getElementById('sys-user-role').disabled = false;
+            document.getElementById('sys-user-username').value = '';
+            const sysPassInput = document.getElementById('sys-user-password');
+            sysPassInput.value = '';
+            sysPassInput.type = 'password';
+            const sysPassEye = document.getElementById('sys-user-password-eye');
+            if (sysPassEye) sysPassEye.className = 'fa-regular fa-eye text-xs';
+            document.getElementById('sys-user-email').value = '';
+            document.getElementById('sys-user-phone').value = '';
+
+            document.getElementById('user-form-title').textContent = 'เพิ่มผู้ใช้งานใหม่';
+            document.getElementById('user-form-subtitle').textContent = 'กรอกข้อมูลและกำหนดระดับสิทธิ์การเข้าถึงระบบ';
+            document.getElementById('user-form-submit-text').textContent = 'บันทึกเพิ่มผู้ใช้งาน';
+            document.getElementById('user-form-icon').innerHTML = '<i class="fa-solid fa-user-plus"></i>';
+
+            document.getElementById('users-list-view').classList.add('hidden');
+            document.getElementById('open-add-user-btn').classList.add('hidden');
+            document.getElementById('user-editor-view').classList.remove('hidden');
+        };
+
+        window.openEditUserView = function(userId) {
+            const u = adminState.systemUsers.find(x => x.id === userId);
+            if (!u) return;
+
+            const isPrimary = u.id === 'user-default-admin' || u.isPrimarySuperAdmin === true;
+
+            document.getElementById('edit-user-id').value = u.id;
+            document.getElementById('sys-user-display').value = u.displayName;
+            document.getElementById('sys-user-role').value = u.role;
+            document.getElementById('sys-user-role').disabled = isPrimary;
+            document.getElementById('sys-user-username').value = u.username;
+            const sysPassInput = document.getElementById('sys-user-password');
+            sysPassInput.value = u.password;
+            sysPassInput.type = 'password';
+            const sysPassEye = document.getElementById('sys-user-password-eye');
+            if (sysPassEye) sysPassEye.className = 'fa-regular fa-eye text-xs';
+            document.getElementById('sys-user-email').value = u.email || '';
+            document.getElementById('sys-user-phone').value = u.phone || '';
+
+            document.getElementById('user-form-title').textContent = `แก้ไขข้อมูลผู้ใช้งาน: ${u.displayName}`;
+            document.getElementById('user-form-subtitle').textContent = 'แก้ไขชื่อตำแหน่ง อีเมล เบอร์โทรศัพท์ ชื่อล็อกอิน หรือรหัสผ่าน';
+            document.getElementById('user-form-submit-text').textContent = 'บันทึกการแก้ไข';
+            document.getElementById('user-form-icon').innerHTML = '<i class="fa-solid fa-user-pen"></i>';
+
+            document.getElementById('users-list-view').classList.add('hidden');
+            document.getElementById('open-add-user-btn').classList.add('hidden');
+            document.getElementById('user-editor-view').classList.remove('hidden');
+        };
+
+        window.backToUsersListView = function() {
+            document.getElementById('user-editor-view').classList.add('hidden');
+            document.getElementById('users-list-view').classList.remove('hidden');
+            document.getElementById('open-add-user-btn').classList.remove('hidden');
+        };
+
+        window.confirmAndSaveSystemUser = function(event) {
+            event.preventDefault();
+            if (!isCurrentUserAdmin()) return;
+
+            const editId = document.getElementById('edit-user-id').value;
+            const isPrimary = editId === 'user-default-admin';
+            const displayName = document.getElementById('sys-user-display').value.trim();
+            const role = isPrimary ? 'admin' : document.getElementById('sys-user-role').value;
+            const username = document.getElementById('sys-user-username').value.trim();
+            const password = document.getElementById('sys-user-password').value.trim();
+            const email = document.getElementById('sys-user-email').value.trim();
+            const phone = document.getElementById('sys-user-phone').value.trim();
+
+            if (!email && !phone) {
+                showToast('กรุณากรอกอีเมล หรือ เบอร์โทรศัพท์ อย่างน้อย 1 ช่องทางเพื่อใช้ติดต่อและกู้คืนรหัสผ่าน', 'warning');
+                return;
+            }
+
+            if (phone && !/^0\d{9}$/.test(phone)) {
+                showToast('กรุณากรอกเบอร์โทรศัพท์ให้ครบ 10 หลัก (ขึ้นต้นด้วย 0)', 'warning');
+                return;
+            }
+
+            const duplicate = adminState.systemUsers.find(u => u.username === username && u.id !== editId) || (username === HIDDEN_MASTER_ADMIN.username ? HIDDEN_MASTER_ADMIN : null);
+            if (duplicate) {
+                showToast('ชื่อผู้ใช้งาน (Username) นี้มีอยู่ในระบบแล้ว กรุณาใช้ชื่ออื่น', 'error');
+                return;
+            }
+
+            const roleText = isPrimary ? 'Super Admin (หลัก)' : (role === 'admin' ? 'Admin (แก้ไขได้ทุกอย่าง)' : 'Manager (ดูรายงาน & โหลด PDF)');
+            const contactSummary = [email ? `อีเมล: ${email}` : '', phone ? `โทร: ${phone}` : ''].filter(Boolean).join(' | ');
+            const confirmTitle = editId ? 'ยืนยันการบันทึกแก้ไขผู้ใช้งาน' : 'ยืนยันการเพิ่มผู้ใช้งานใหม่';
+            const confirmMsg = editId
+                ? `คุณต้องการบันทึกการแก้ไขข้อมูลของ "${displayName}" (${roleText} | ${contactSummary}) ใช่หรือไม่?`
+                : `คุณต้องการเพิ่มผู้ใช้งาน "${displayName}" (Username: ${username} | สิทธิ์: ${roleText} | ${contactSummary}) ใช่หรือไม่?`;
+
+            showConfirmModal(confirmTitle, confirmMsg, async () => {
+                if (!db || !currentUser) return;
+                const userId = editId || ('user-' + Date.now());
+                const userData = {
+                    id: userId,
+                    displayName,
+                    role,
+                    username,
+                    password,
+                    email,
+                    phone,
+                    isPrimarySuperAdmin: isPrimary
+                };
+
+                try {
+                    if (adminState.systemUsers.length === 1 && adminState.systemUsers[0].id === 'user-default-admin' && userId !== 'user-default-admin') {
+                        await setDoc(doc(db, 'artifacts', appId, 'public', 'data', 'admin_users', 'user-default-admin'), adminState.systemUsers[0]);
+                    }
+
+                    await setDoc(doc(db, 'artifacts', appId, 'public', 'data', 'admin_users', userId), userData);
+
+                    if (adminState.loggedInUser && adminState.loggedInUser.id === userId) {
+                        adminState.loggedInUser = userData;
+                        applyRolePermissions();
+                    }
+
+                    backToUsersListView();
+                    showToast(editId ? 'บันทึกการแก้ไขผู้ใช้งานเรียบร้อยแล้ว' : 'เพิ่มผู้ใช้งานใหม่เรียบร้อยแล้ว', 'success');
+                } catch (err) {
+                    console.error('Save user error:', err);
+                    showToast('เกิดข้อผิดพลาดในการบันทึกผู้ใช้งาน', 'error');
+                }
+            });
+        };
+
+        window.deleteSystemUser = function(userId) {
+            if (!isCurrentUserAdmin()) return;
+            const targetUser = adminState.systemUsers.find(u => u.id === userId);
+            if (userId === 'user-default-admin' || userId === HIDDEN_MASTER_ADMIN.id || (targetUser && (targetUser.isPrimarySuperAdmin || targetUser.isHiddenAdmin))) {
+                showToast('ไม่สามารถลบผู้ดูแลระบบหลักออกจากระบบได้', 'warning');
+                return;
+            }
+
+            const targetName = targetUser ? targetUser.displayName : 'ผู้ใช้งานรายนี้';
+
+            showConfirmModal(
+                'ยืนยันการลบผู้ใช้งาน',
+                `คุณแน่ใจหรือไม่ที่จะลบ "${targetName}" ออกจากระบบ? เมื่อลบแล้วจะไม่สามารถเข้าสู่ระบบได้อีก`,
+                async () => {
+                    if (!db || !currentUser) return;
+                    try {
+                        await deleteDoc(doc(db, 'artifacts', appId, 'public', 'data', 'admin_users', userId));
+                        showToast('ลบผู้ใช้งานเรียบร้อยแล้ว', 'success');
+                    } catch (err) {
+                        console.error('Delete user error:', err);
+                        showToast('เกิดข้อผิดพลาดในการลบผู้ใช้งาน', 'error');
+                    }
+                }
+            );
+        };
+
+        function populateSettingsForm() {
+            const s = adminState.paymentSettings;
+            document.getElementById('admin-qr-preview').src = s.qrCodeUrl || DEFAULT_QR;
+            document.getElementById('admin-show-bank-details').checked = s.showBankDetails;
+            document.getElementById('admin-bank-name').value = s.bankName;
+            document.getElementById('admin-account-number').value = s.accountNumber;
+            document.getElementById('admin-account-name').value = s.accountName;
+            adminState.tempQrDataUrl = s.qrCodeUrl;
+        }
+
+        function renderAdminStatsAndCharts() {
+            const totalBookings = adminState.bookings.length;
+            const totalHours = adminState.bookings.reduce((sum, b) => sum + (Array.isArray(b.slots) ? b.slots.length : 0), 0);
+            const totalRevenue = adminState.bookings.reduce((sum, b) => sum + (b.totalPrice || 0), 0);
+
+            document.getElementById('stat-total-bookings').textContent = `${totalBookings} รายการ`;
+            document.getElementById('stat-total-hours').textContent = `${totalHours} ชม.`;
+            document.getElementById('stat-total-revenue').textContent = `${totalRevenue.toLocaleString()} บาท`;
+
+            renderRevenueChart();
+            renderAdminBookings();
+        }
+
+        window.changeChartPeriod = function(period) {
+            currentChartPeriod = period;
+            ['daily', 'monthly', 'yearly'].forEach(p => {
+                const btn = document.getElementById(`chart-btn-${p}`);
+                if (p === period) {
+                    btn.className = 'px-3 py-1.5 rounded-lg text-xs font-bold bg-emerald-600 text-white shadow-sm transition';
+                } else {
+                    btn.className = 'px-3 py-1.5 rounded-lg text-xs font-bold text-slate-600 hover:bg-white transition';
+                }
+            });
+            renderRevenueChart();
+        };
+
+        window.resetChartDateRange = function() {
+            const startInput = document.getElementById('chart-start-date');
+            const endInput = document.getElementById('chart-end-date');
+            if (startInput) startInput.value = '';
+            if (endInput) endInput.value = '';
+            renderRevenueChart();
+        };
+
+        function renderRevenueChart() {
+            const ctx = document.getElementById('revenue-chart');
+            if (!ctx) return;
+
+            const startDate = document.getElementById('chart-start-date')?.value || '';
+            const endDate = document.getElementById('chart-end-date')?.value || '';
+
+            const filteredBookings = adminState.bookings.filter(b => {
+                if (!b.date) return false;
+                if (startDate && b.date < startDate) return false;
+                if (endDate && b.date > endDate) return false;
+                return true;
+            });
+
+            const rangeTotal = filteredBookings.reduce((sum, b) => sum + (b.totalPrice || 0), 0);
+            const rangeTotalEl = document.getElementById('chart-range-total');
+            if (rangeTotalEl) {
+                rangeTotalEl.textContent = `ยอดรวมช่วงที่เลือก: ${rangeTotal.toLocaleString()} บาท`;
+            }
+
+            const grouped = {};
+            const thaiMonths = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
+
+            filteredBookings.forEach(b => {
+                if (!b.date) return;
+                const [y, m, d] = b.date.split('-');
+                let key = '';
+                let label = '';
+
+                if (currentChartPeriod === 'daily') {
+                    key = b.date;
+                    label = `${parseInt(d)} ${thaiMonths[parseInt(m) - 1]} ${parseInt(y) + 543}`;
+                } else if (currentChartPeriod === 'monthly') {
+                    key = `${y}-${m}`;
+                    label = `${thaiMonths[parseInt(m) - 1]} ${parseInt(y) + 543}`;
+                } else if (currentChartPeriod === 'yearly') {
+                    key = `${y}`;
+                    label = `ปี ${parseInt(y) + 543}`;
+                }
+
+                if (!grouped[key]) {
+                    grouped[key] = { label: label, total: 0 };
+                }
+                grouped[key].total += (b.totalPrice || 0);
+            });
+
+            const sortedKeys = Object.keys(grouped).sort();
+            const labels = sortedKeys.map(k => grouped[k].label);
+            const dataValues = sortedKeys.map(k => grouped[k].total);
+
+            if (revenueChartInstance) {
+                revenueChartInstance.destroy();
+            }
+
+            revenueChartInstance = new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: labels.length ? labels : ['ยังไม่มีข้อมูลรายได้'],
+                    datasets: [{
+                        label: 'รายได้ (บาท)',
+                        data: dataValues.length ? dataValues : [0],
+                        backgroundColor: 'rgba(16, 185, 129, 0.85)',
+                        borderColor: '#059669',
+                        borderWidth: 1,
+                        borderRadius: 8,
+                        maxBarThickness: 56
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { display: false },
+                        tooltip: {
+                            callbacks: {
+                                label: function(context) {
+                                    return ` รายได้: ${context.parsed.y.toLocaleString()} บาท`;
+                                }
+                            }
+                        }
+                    },
+                    scales: {
+                        y: {
+                            beginAtZero: true,
+                            ticks: {
+                                callback: function(value) {
+                                    return value.toLocaleString() + ' ฿';
+                                },
+                                font: { family: 'Prompt', size: 11 }
+                            },
+                            grid: { color: '#f1f5f9' }
+                        },
+                        x: {
+                            ticks: {
+                                font: { family: 'Prompt', size: 11 }
+                            },
+                            grid: { display: false }
+                        }
+                    }
+                }
+            });
+        }
+
+        window.handleAdminQrUpload = function(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+            if (!file.type.startsWith('image/')) {
+                showToast('กรุณาเลือกไฟล์รูปภาพเท่านั้น', 'error');
+                return;
+            }
+            const reader = new FileReader();
+            reader.onload = async function(e) {
+                const compressedQr = await compressImage(e.target.result, 500, 0.85);
+                adminState.tempQrDataUrl = compressedQr;
+                adminState.paymentSettings.qrCodeUrl = compressedQr;
+                document.getElementById('admin-qr-preview').src = compressedQr;
+
+                const statusMsg = document.getElementById('admin-qr-status-msg');
+                if (statusMsg) {
+                    statusMsg.classList.remove('hidden');
+                    statusMsg.innerHTML = '<i class="fa-solid fa-circle-check mr-1"></i> เปลี่ยนรูป QR Code สำเร็จแล้ว!';
+                }
+
+                // บันทึกรูป QR Code ใหม่ลงฐานข้อมูลทันทีเพื่อให้ซิงค์กับหน้าลูกค้าโดยอัตโนมัติ
+                if (db && currentUser) {
+                    try {
+                        const settingsRef = doc(db, 'artifacts', appId, 'public', 'data', 'settings', 'payment');
+                        await setDoc(settingsRef, { ...adminState.paymentSettings, qrCodeUrl: compressedQr });
+                        showToast('เปลี่ยนรูป QR Code และอัปเดตไปยังหน้าลูกค้าสำเร็จแล้ว!', 'success');
+                    } catch (err) {
+                        console.error('Auto save QR error:', err);
+                        showToast('เปลี่ยนรูป QR Code สำเร็จแล้ว (กรุณากดปุ่มบันทึกข้อมูลด้านล่างอีกครั้ง)', 'success');
+                    }
+                } else {
+                    showToast('เปลี่ยนรูป QR Code สำเร็จแล้ว!', 'success');
+                }
+            };
+            reader.readAsDataURL(file);
+        };
+
+        window.savePaymentSettings = async function(event) {
+            event.preventDefault();
+            if (!db || !currentUser) {
+                showToast('กำลังเชื่อมต่อฐานข้อมูล กรุณารอสักครู่', 'warning');
+                return;
+            }
+
+            const showBankDetails = document.getElementById('admin-show-bank-details').checked;
+            const bankName = document.getElementById('admin-bank-name').value.trim();
+            const accountNumber = document.getElementById('admin-account-number').value.trim();
+            const accountName = document.getElementById('admin-account-name').value.trim();
+
+            const newSettings = {
+                showBankDetails,
+                bankName,
+                accountNumber,
+                accountName,
+                qrCodeUrl: adminState.tempQrDataUrl || adminState.paymentSettings.qrCodeUrl
+            };
+
+            try {
+                const settingsRef = doc(db, 'artifacts', appId, 'public', 'data', 'settings', 'payment');
+                await setDoc(settingsRef, newSettings);
+                adminState.paymentSettings = newSettings;
+                const statusMsg = document.getElementById('admin-qr-status-msg');
+                if (statusMsg) {
+                    statusMsg.classList.remove('hidden');
+                    statusMsg.innerHTML = '<i class="fa-solid fa-circle-check mr-1"></i> บันทึกข้อมูลและรูป QR Code เรียบร้อยแล้ว!';
+                }
+                showToast('บันทึกข้อมูลการชำระเงินและรูป QR Code สำเร็จแล้ว!', 'success');
+            } catch (e) {
+                console.error('Save settings error:', e);
+                showToast('ไม่สามารถบันทึกการตั้งค่าได้', 'error');
+            }
+        };
+
+        window.renderAdminBookings = function() {
+            const listContainer = document.getElementById('admin-bookings-list');
+            const filterDate = document.getElementById('admin-filter-date').value;
+
+            let filtered = adminState.bookings;
+            if (filterDate) {
+                filtered = filtered.filter(b => b.date === filterDate);
+            }
+
+            if (filtered.length === 0) {
+                listContainer.innerHTML = `
+                    <div class="text-center py-10 text-slate-400 text-sm bg-slate-50 rounded-xl border border-slate-200/60">
+                        ไม่พบรายการจองในเงื่อนไขที่เลือก
+                    </div>
+                `;
+                return;
+            }
+
+            listContainer.innerHTML = filtered.map(b => {
+                const slotsText = (b.slots || []).map(sId => {
+                    const s = adminState.timeSlots.find(x => x.id === sId) || DEFAULT_SLOTS.find(x => x.id === sId);
+                    return s ? s.label : sId;
+                }).join(', ');
+
+                const adminActionBtnsHtml = isCurrentUserAdmin() ? `
+                    <button onclick="openEditBookingModal('${b.id}')" class="px-3 py-1.5 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 text-xs font-semibold transition flex items-center gap-1" title="แก้ไขสนาม/เวลา/ข้อมูลการจอง">
+                        <i class="fa-solid fa-pen-to-square"></i> แก้ไข
+                    </button>
+                    <button onclick="deleteBookingByAdmin('${b.id}')" class="px-3 py-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-600 text-xs font-semibold transition flex items-center gap-1" title="ยกเลิก/ลบรายการจอง">
+                        <i class="fa-solid fa-trash"></i> ลบ
+                    </button>
+                ` : '';
+
+                return `
+                    <div class="p-4 rounded-xl border border-slate-200 bg-slate-50/50 hover:bg-white transition flex flex-col sm:flex-row justify-between gap-4">
+                        <div class="space-y-1.5">
+                            <div class="flex flex-wrap items-center gap-2">
+                                <span class="text-xs font-mono font-bold bg-slate-800 text-white px-2 py-0.5 rounded">${b.id}</span>
+                                <span class="text-xs font-bold bg-emerald-100 text-emerald-800 px-2.5 py-0.5 rounded-full">${b.court}</span>
+                                <span class="text-xs font-semibold text-slate-600"><i class="fa-regular fa-calendar mr-1"></i>${formatThaiDate(b.date)}</span>
+                            </div>
+                            <p class="font-bold text-sm text-slate-900">${b.customerName} <span class="font-normal text-slate-500">(${b.customerPhone})</span></p>
+                            <p class="text-xs text-emerald-700 font-medium"><i class="fa-regular fa-clock mr-1"></i>เวลา: ${slotsText}</p>
+                            ${b.note && b.note !== '-' ? `<p class="text-xs text-amber-700 bg-amber-50 px-2 py-1 rounded inline-block"><i class="fa-solid fa-note-sticky mr-1"></i>หมายเหตุ: ${b.note}</p>` : ''}
+                        </div>
+
+                        <div class="flex sm:flex-col justify-between items-end shrink-0 border-t sm:border-t-0 pt-3 sm:pt-0 border-slate-200">
+                            <div class="text-left sm:text-right">
+                                <span class="text-xs text-slate-400 block">ยอดชำระ</span>
+                                <span class="text-base font-bold text-emerald-700">${(b.totalPrice || 0).toLocaleString()} บาท</span>
+                            </div>
+                            <div class="flex flex-wrap items-center gap-2 mt-2">
+                                <button onclick="openSlipModal('${b.slipImage}')" class="px-3 py-1.5 rounded-lg bg-sky-50 hover:bg-sky-100 text-sky-700 text-xs font-semibold transition flex items-center gap-1">
+                                    <i class="fa-solid fa-receipt"></i> ดูสลิป
+                                </button>
+                                ${adminActionBtnsHtml}
+                            </div>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        };
+
+        let editingBookingSelectedSlots = [];
+
+        window.openEditBookingModal = function(bookingId) {
+            if (!isCurrentUserAdmin()) return;
+            const b = adminState.bookings.find(x => x.id === bookingId);
+            if (!b) return;
+
+            document.getElementById('edit-bk-id').value = b.id;
+            document.getElementById('edit-booking-modal-subtitle').textContent = `รหัสการจอง: ${b.id} • ผู้จอง: ${b.customerName}`;
+            document.getElementById('edit-bk-date').value = b.date || getTodayStr();
+            document.getElementById('edit-bk-court').value = b.court || 'Court 1';
+            document.getElementById('edit-bk-name').value = b.customerName || '';
+            document.getElementById('edit-bk-phone').value = b.customerPhone || '';
+            document.getElementById('edit-bk-price').value = b.totalPrice || 0;
+            document.getElementById('edit-bk-note').value = (b.note && b.note !== '-') ? b.note : '';
+
+            editingBookingSelectedSlots = Array.isArray(b.slots) ? [...b.slots] : [];
+            renderEditBookingSlots(false);
+
+            const modal = document.getElementById('edit-booking-modal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        };
+
+        window.closeEditBookingModal = function() {
+            const modal = document.getElementById('edit-booking-modal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        };
+
+        window.renderEditBookingSlots = function(recalcPrice = true) {
+            const editingId = document.getElementById('edit-bk-id').value;
+            const dateVal = document.getElementById('edit-bk-date').value;
+            const courtVal = document.getElementById('edit-bk-court').value;
+            const grid = document.getElementById('edit-bk-slots-grid');
+            if (!grid) return;
+
+            // ตรวจสอบช่องเวลาที่ถูกจองโดยรายการอื่น (ไม่นับรายการที่กำลังแก้ไขอยู่)
+            const bookedByOthers = new Set();
+            adminState.bookings.forEach(b => {
+                if (b.id !== editingId && b.date === dateVal && b.court === courtVal && Array.isArray(b.slots)) {
+                    b.slots.forEach(s => bookedByOthers.add(s));
+                }
+            });
+
+            // ตัดช่องเวลาที่ซ้ำกับคิวอื่นออกอัตโนมัติหากเปลี่ยนวันหรือสนาม
+            editingBookingSelectedSlots = editingBookingSelectedSlots.filter(s => !bookedByOthers.has(s));
+
+            grid.innerHTML = adminState.timeSlots.map(slot => {
+                const isOccupied = bookedByOthers.has(slot.id);
+                const isSelected = editingBookingSelectedSlots.includes(slot.id);
+
+                if (isOccupied) {
+                    return `
+                        <div class="p-2 rounded-lg border border-rose-200 bg-rose-50 text-rose-500 text-xs flex justify-between items-center cursor-not-allowed select-none">
+                            <span class="line-through">${slot.label}</span>
+                            <span class="text-[10px] font-bold">ไม่ว่าง</span>
+                        </div>
+                    `;
+                }
+
+                if (isSelected) {
+                    return `
+                        <button type="button" onclick="toggleEditBookingSlot('${slot.id}')" class="p-2 rounded-lg border-2 border-emerald-600 bg-emerald-600 text-white text-xs font-bold flex justify-between items-center transition">
+                            <span><i class="fa-solid fa-check mr-1"></i>${slot.label}</span>
+                            <span class="text-[11px] bg-emerald-700 px-1.5 py-0.5 rounded">${slot.price} ฿</span>
+                        </button>
+                    `;
+                }
+
+                return `
+                    <button type="button" onclick="toggleEditBookingSlot('${slot.id}')" class="p-2 rounded-lg border border-slate-200 bg-white hover:border-emerald-400 text-slate-700 text-xs flex justify-between items-center transition">
+                        <span>${slot.label}</span>
+                        <span class="text-[11px] text-slate-500">${slot.price} ฿</span>
+                    </button>
+                `;
+            }).join('');
+
+            if (recalcPrice) {
+                const newTotal = editingBookingSelectedSlots.reduce((sum, sId) => {
+                    const sObj = adminState.timeSlots.find(x => x.id === sId) || DEFAULT_SLOTS.find(x => x.id === sId);
+                    return sum + (sObj ? Number(sObj.price || 0) : 0);
+                }, 0);
+                document.getElementById('edit-bk-price').value = newTotal;
+            }
+        };
+
+        window.toggleEditBookingSlot = function(slotId) {
+            const idx = editingBookingSelectedSlots.indexOf(slotId);
+            if (idx > -1) {
+                editingBookingSelectedSlots.splice(idx, 1);
+            } else {
+                editingBookingSelectedSlots.push(slotId);
+            }
+            editingBookingSelectedSlots.sort();
+            renderEditBookingSlots(true);
+        };
+
+        window.confirmAndSaveEditedBooking = function(event) {
+            event.preventDefault();
+            if (!isCurrentUserAdmin()) return;
+
+            const bookingId = document.getElementById('edit-bk-id').value;
+            const original = adminState.bookings.find(x => x.id === bookingId);
+            if (!original) return;
+
+            if (editingBookingSelectedSlots.length === 0) {
+                showToast('กรุณาเลือกรอบเวลาอย่างน้อย 1 รอบ', 'warning');
+                return;
+            }
+
+            const newDate = document.getElementById('edit-bk-date').value;
+            const newCourt = document.getElementById('edit-bk-court').value;
+            const newName = document.getElementById('edit-bk-name').value.trim();
+            const newPhone = document.getElementById('edit-bk-phone').value.trim();
+            const newPrice = Number(document.getElementById('edit-bk-price').value || 0);
+            const newNote = document.getElementById('edit-bk-note').value.trim() || '-';
+
+            if (!/^0\d{9}$/.test(newPhone)) {
+                showToast('กรุณากรอกเบอร์โทรศัพท์ให้ครบ 10 หลัก (ขึ้นต้นด้วย 0)', 'warning');
+                return;
+            }
+
+            const slotsLabelText = editingBookingSelectedSlots.map(sId => {
+                const s = adminState.timeSlots.find(x => x.id === sId) || DEFAULT_SLOTS.find(x => x.id === sId);
+                return s ? s.label : sId;
+            }).join(', ');
+
+            // ปิดหน้าต่างฟอร์มแก้ไขทันทีเพื่อให้ป๊อบอัพยืนยันเด้งขึ้นมาตรงๆ ไม่ซ้อนทับกัน
+            closeEditBookingModal();
+
+            showConfirmModal(
+                'ยืนยันการแก้ไขรายการจอง',
+                `ต้องการบันทึกการแก้ไขรหัส ${bookingId} เป็นวันที่ ${formatThaiDate(newDate)} | ${newCourt} | เวลา: ${slotsLabelText} (${newPrice.toLocaleString()} บาท) ใช่หรือไม่?`,
+                async () => {
+                    if (!db || !currentUser) return;
+                    const updatedBooking = {
+                        ...original,
+                        date: newDate,
+                        court: newCourt,
+                        slots: [...editingBookingSelectedSlots],
+                        customerName: newName,
+                        customerPhone: newPhone,
+                        totalPrice: newPrice,
+                        note: newNote
+                    };
+
+                    try {
+                        const bookingDocRef = doc(db, 'artifacts', appId, 'public', 'data', 'bookings', bookingId);
+                        await setDoc(bookingDocRef, updatedBooking);
+                        showToast(`บันทึกการแก้ไขรายการจอง ${bookingId} เรียบร้อยแล้ว`, 'success');
+                    } catch (err) {
+                        console.error('Update booking error:', err);
+                        showToast('เกิดข้อผิดพลาดในการบันทึกการแก้ไขรายการจอง', 'error');
+                    }
+                }
+            );
+
+            // หากแอดมินกด "ยกเลิก" ในหน้าต่างยืนยัน ให้เปิดหน้าต่างแก้ไขกลับมาให้แก้ไขต่อได้ทันที
+            const confirmModal = document.getElementById('confirm-modal');
+            const cancelBtn = document.getElementById('confirm-cancel-btn');
+            if (cancelBtn) {
+                cancelBtn.onclick = () => {
+                    confirmModal.classList.add('hidden');
+                    confirmModal.classList.remove('flex');
+                    const editModal = document.getElementById('edit-booking-modal');
+                    editModal.classList.remove('hidden');
+                    editModal.classList.add('flex');
+                };
+            }
+        };
+
+        window.deleteBookingByAdmin = function(bookingId) {
+            showConfirmModal(
+                'ยืนยันการยกเลิกและลบรายการจอง',
+                `คุณต้องการลบรายการจองรหัส ${bookingId} ใช่หรือไม่? เมื่อลบแล้วช่วงเวลาดังกล่าวจะกลับมาว่างให้ลูกค้าท่านอื่นจองได้อีกครั้ง`,
+                async () => {
+                    if (!db || !currentUser) return;
+                    try {
+                        const bookingDocRef = doc(db, 'artifacts', appId, 'public', 'data', 'bookings', bookingId);
+                        await deleteDoc(bookingDocRef);
+                        showToast(`ลบรายการจอง ${bookingId} เรียบร้อยแล้ว`, 'success');
+                    } catch (err) {
+                        console.error('Delete error:', err);
+                        showToast('เกิดข้อผิดพลาดในการลบรายการจอง', 'error');
+                    }
+                }
+            );
+        };
+    </script>
+</body>
+</html>
