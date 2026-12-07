@@ -285,6 +285,120 @@
         </div>
     </div>
 
+    <!-- Add Time Slot Modal (ADMIN ONLY) -->
+    <div id="add-slot-modal" class="fixed inset-0 bg-slate-900/80 backdrop-blur-sm z-50 hidden items-center justify-center p-4" onclick="closeAddTimeSlotModal()">
+        <div class="bg-white rounded-2xl max-w-md w-full shadow-2xl overflow-hidden" onclick="event.stopPropagation()">
+            <div class="bg-slate-900 text-white px-5 py-4 flex justify-between items-center">
+                <div class="flex items-center gap-2.5">
+                    <i id="slot-modal-icon" class="fa-regular fa-clock text-amber-400 text-lg"></i>
+                    <div>
+                        <h3 id="slot-modal-title" class="font-bold text-base">เพิ่มรอบเวลาใหม่</h3>
+                        <p id="slot-modal-subtitle" class="text-[11px] text-slate-300">ระบบจะจัดเรียงลำดับตามช่วงเวลาให้อัตโนมัติ</p>
+                    </div>
+                </div>
+                <button type="button" onclick="closeAddTimeSlotModal()" class="w-8 h-8 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 flex items-center justify-center transition">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+
+            <form onsubmit="submitNewTimeSlotModal(event)" class="p-5 sm:p-6 space-y-4">
+                <input type="hidden" id="edit-slot-index" value="-1">
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 mb-1">ช่วงเวลา <span class="text-rose-500">*</span></label>
+                    <input type="text" id="new-slot-label-input" required placeholder="เช่น 12.00 - 13.00 น." class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm font-medium text-slate-800 outline-none focus:border-emerald-500">
+                    <p class="text-[11px] text-slate-400 mt-1">ตัวอย่าง: 11.00 - 12.00 น. หรือ 12.00 - 13.00 น.</p>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 mb-1">ราคาค่าสนาม (บาท/ชม.) <span class="text-rose-500">*</span></label>
+                    <input type="number" id="new-slot-price-input" required min="0" value="150" placeholder="ระบุราคา เช่น 150" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm font-bold text-emerald-700 outline-none focus:border-emerald-500">
+                </div>
+
+                <div class="flex justify-end gap-2.5 pt-3 border-t border-slate-100">
+                    <button type="button" onclick="closeAddTimeSlotModal()" class="px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold text-xs transition">
+                        ยกเลิก
+                    </button>
+                    <button type="submit" id="slot-modal-submit-btn" class="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs transition shadow-sm flex items-center gap-1.5">
+                        <i id="slot-modal-submit-icon" class="fa-solid fa-plus"></i>
+                        <span id="slot-modal-submit-text">เพิ่มรอบเวลา</span>
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- User Editor Modal (ADMIN ONLY) -->
+    <div id="user-editor-modal" class="fixed inset-0 bg-slate-900/80 backdrop-blur-sm z-50 hidden items-center justify-center p-4" onclick="closeUserEditorModal()">
+        <div class="bg-white rounded-2xl max-w-lg w-full shadow-2xl overflow-hidden" onclick="event.stopPropagation()">
+            <div class="bg-slate-900 text-white px-5 py-4 flex justify-between items-center">
+                <div class="flex items-center gap-2.5">
+                    <span id="user-form-icon" class="w-8 h-8 rounded-lg bg-amber-400 text-slate-950 flex items-center justify-center text-xs shrink-0">
+                        <i class="fa-solid fa-user-plus"></i>
+                    </span>
+                    <div>
+                        <h4 id="user-form-title" class="text-base font-bold text-white">เพิ่มผู้ใช้งานใหม่</h4>
+                        <p id="user-form-subtitle" class="text-[11px] text-slate-300">กรอกข้อมูลผู้ใช้งานและเลือกระดับสิทธิ์การเข้าถึง</p>
+                    </div>
+                </div>
+                <button type="button" onclick="closeUserEditorModal()" class="w-8 h-8 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 flex items-center justify-center transition">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+
+            <form onsubmit="confirmAndSaveSystemUser(event)" class="p-5 sm:p-6 space-y-4">
+                <input type="hidden" id="edit-user-id">
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">ชื่อ-ตำแหน่ง (Display Name) <span class="text-rose-500">*</span></label>
+                        <input type="text" id="sys-user-display" required placeholder="เช่น ผู้จัดการสนาม" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-xs outline-none focus:border-emerald-500">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">ระดับสิทธิ์ (Role) <span class="text-rose-500">*</span></label>
+                        <select id="sys-user-role" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-xs font-semibold outline-none focus:border-emerald-500">
+                            <option value="admin">Admin (แก้ไขได้ทุกอย่าง)</option>
+                            <option value="manager">Manager (ดูรายงานรายได้อย่างเดียว)</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">ชื่อผู้ใช้งาน (Username) <span class="text-rose-500">*</span></label>
+                        <input type="text" id="sys-user-username" required autocomplete="off" placeholder="ตั้งชื่อล็อกอิน" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-xs font-mono outline-none focus:border-emerald-500">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">รหัสผ่าน (Password) <span class="text-rose-500">*</span></label>
+                        <div class="relative">
+                            <input type="password" id="sys-user-password" required autocomplete="off" placeholder="ตั้งรหัสผ่าน" class="w-full px-3.5 py-2.5 pr-10 rounded-xl border border-slate-300 bg-white text-xs font-mono outline-none focus:border-emerald-500">
+                            <button type="button" onclick="togglePasswordVisibility('sys-user-password', 'sys-user-password-eye')" class="absolute inset-y-0 right-0 px-3 flex items-center text-slate-400 hover:text-slate-700 transition" title="แสดง/ซ่อนรหัสผ่าน">
+                                <i id="sys-user-password-eye" class="fa-regular fa-eye text-xs"></i>
+                            </button>
+                        </div>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">ยืนยันชื่อผู้ใช้งาน (Confirm Username) <span class="text-rose-500">*</span></label>
+                        <input type="text" id="sys-user-username-confirm" required autocomplete="off" placeholder="กรอกชื่อล็อกอินอีกครั้ง" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-xs font-mono outline-none focus:border-emerald-500">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">ยืนยันรหัสผ่าน (Confirm Password) <span class="text-rose-500">*</span></label>
+                        <div class="relative">
+                            <input type="password" id="sys-user-password-confirm" required autocomplete="off" placeholder="กรอกรหัสผ่านอีกครั้ง" class="w-full px-3.5 py-2.5 pr-10 rounded-xl border border-slate-300 bg-white text-xs font-mono outline-none focus:border-emerald-500">
+                            <button type="button" onclick="togglePasswordVisibility('sys-user-password-confirm', 'sys-user-password-confirm-eye')" class="absolute inset-y-0 right-0 px-3 flex items-center text-slate-400 hover:text-slate-700 transition" title="แสดง/ซ่อนรหัสผ่าน">
+                                <i id="sys-user-password-confirm-eye" class="fa-regular fa-eye text-xs"></i>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+                <div class="flex justify-end gap-2.5 pt-3 border-t border-slate-100">
+                    <button type="button" onclick="closeUserEditorModal()" class="px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold text-xs transition">
+                        ยกเลิก
+                    </button>
+                    <button type="submit" class="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs transition shadow-sm flex items-center gap-1.5">
+                        <i class="fa-solid fa-floppy-disk"></i>
+                        <span id="user-form-submit-text">บันทึกผู้ใช้งาน</span>
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
     <!-- Admin Top Header -->
     <header class="bg-slate-900 text-white shadow-md sticky top-0 z-40">
         <div class="max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8">
@@ -334,12 +448,7 @@
                            class="w-full px-4 py-2.5 rounded-xl border border-slate-300 focus:border-slate-900 focus:ring-2 focus:ring-slate-200 outline-none text-sm">
                 </div>
                 <div>
-                    <div class="flex justify-between items-center mb-1">
-                        <label class="block text-xs font-semibold text-slate-700">รหัสผ่าน (Password)</label>
-                        <button type="button" onclick="toggleForgotPasswordPanel(true)" class="text-[11px] font-semibold text-emerald-700 hover:text-emerald-800 hover:underline">
-                            ลืมชื่อผู้ใช้งานหรือรหัสผ่าน?
-                        </button>
-                    </div>
+                    <label class="block text-xs font-semibold text-slate-700 mb-1">รหัสผ่าน (Password)</label>
                     <div class="relative">
                         <input type="password" id="admin-password" required autocomplete="off" placeholder="กรอกรหัสผ่าน" 
                                class="w-full px-4 py-2.5 pr-10 rounded-xl border border-slate-300 focus:border-slate-900 focus:ring-2 focus:ring-slate-200 outline-none text-sm">
@@ -352,33 +461,6 @@
                     เข้าสู่ระบบ
                 </button>
             </form>
-
-            <!-- Forgot Username / Password Panel -->
-            <div id="forgot-password-panel" class="hidden space-y-4">
-                <div class="bg-amber-50 border border-amber-200 rounded-xl p-3.5 text-xs text-amber-900">
-                    <p class="font-bold mb-1"><i class="fa-solid fa-key text-amber-600 mr-1"></i> กู้คืนชื่อผู้ใช้งาน / รหัสผ่าน</p>
-                    <p class="text-[11px] text-amber-800">กรอกอีเมลหรือเบอร์โทรศัพท์ที่ผูกไว้กับบัญชีผู้ใช้งาน ระบบจะส่งรหัสยืนยันและข้อมูลบัญชีไปให้ทางช่องทางที่เลือก</p>
-                </div>
-
-                <form onsubmit="handleForgotPasswordSubmit(event)" class="space-y-3.5">
-                    <div>
-                        <label class="block text-xs font-semibold text-slate-700 mb-1">อีเมล หรือ เบอร์โทรศัพท์ที่ลงทะเบียนไว้</label>
-                        <input type="text" id="forgot-contact-input" required placeholder="เช่น user@email.com หรือ 0812345678" 
-                               class="w-full px-4 py-2.5 rounded-xl border border-slate-300 focus:border-emerald-600 outline-none text-sm">
-                    </div>
-
-                    <div id="forgot-result-box" class="hidden p-3.5 rounded-xl text-xs space-y-1.5"></div>
-
-                    <div class="flex gap-2 pt-1">
-                        <button type="button" onclick="toggleForgotPasswordPanel(false)" class="w-1/3 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold text-xs transition">
-                            กลับหน้า Login
-                        </button>
-                        <button type="submit" class="w-2/3 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs transition shadow-sm flex items-center justify-center gap-1.5">
-                            <i class="fa-solid fa-paper-plane"></i> ส่งข้อมูลยืนยัน
-                        </button>
-                    </div>
-                </form>
-            </div>
         </div>
 
         <!-- ADMIN DASHBOARD SCREEN (SPLIT VIEW: LEFT = CUSTOMER PREVIEW, RIGHT = ADMIN CONTROLS) -->
@@ -421,17 +503,35 @@
                             </h3>
                             <p id="admin-filter-date-label" class="text-xs text-emerald-700 font-medium mt-0.5">กำลังแสดงรายการวันที่: -</p>
                         </div>
-                        <div class="flex flex-wrap items-center gap-2">
-                            <!-- Clickable Date Picker Box (Opens calendar on click anywhere) -->
-                            <div onclick="openAdminDatePicker()" class="relative flex items-center gap-2 px-3.5 py-2 rounded-xl border border-slate-300 hover:border-emerald-500 bg-slate-50 hover:bg-white cursor-pointer transition select-none">
-                                <i class="fa-regular fa-calendar-days text-emerald-600"></i>
-                                <span id="admin-filter-date-display" class="text-xs font-bold text-slate-800">-</span>
-                                <input type="date" id="admin-filter-date" onchange="handleAdminFilterDateChange()" class="absolute inset-0 w-full h-full opacity-0 cursor-pointer">
+                        <div class="flex flex-wrap items-center gap-2 text-xs">
+                            <span class="font-semibold text-slate-600"><i class="fa-regular fa-calendar-range text-emerald-600 mr-1"></i>ช่วงวันที่แสดงผล:</span>
+                            
+                            <!-- Bookings Start Date Custom Picker -->
+                            <div class="relative" id="bookings-start-picker-wrapper">
+                                <button type="button" onclick="toggleBookingsCustomCalendar('start', event)" class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-300 hover:border-emerald-500 bg-white cursor-pointer transition select-none shadow-2xs">
+                                    <i class="fa-regular fa-calendar text-emerald-600"></i>
+                                    <span id="bookings-start-date-display" class="font-semibold text-slate-700">-</span>
+                                </button>
+                                <input type="hidden" id="bookings-start-date">
+                                <div id="bookings-start-calendar-dropdown" class="hidden absolute left-0 mt-1.5 w-72 bg-white rounded-2xl shadow-2xl border border-slate-200 p-3.5 z-40"></div>
                             </div>
-                            <button type="button" onclick="setAdminFilterToday()" class="px-3 py-2 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-700 font-semibold text-xs transition">
+
+                            <span class="text-slate-400">ถึง</span>
+
+                            <!-- Bookings End Date Custom Picker -->
+                            <div class="relative" id="bookings-end-picker-wrapper">
+                                <button type="button" onclick="toggleBookingsCustomCalendar('end', event)" class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-300 hover:border-emerald-500 bg-white cursor-pointer transition select-none shadow-2xs">
+                                    <i class="fa-regular fa-calendar text-emerald-600"></i>
+                                    <span id="bookings-end-date-display" class="font-semibold text-slate-700">-</span>
+                                </button>
+                                <input type="hidden" id="bookings-end-date">
+                                <div id="bookings-end-calendar-dropdown" class="hidden absolute left-0 sm:left-auto sm:right-0 mt-1.5 w-72 bg-white rounded-2xl shadow-2xl border border-slate-200 p-3.5 z-40"></div>
+                            </div>
+
+                            <button type="button" onclick="setAdminFilterToday()" class="px-3 py-1.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 font-semibold transition">
                                 วันนี้
                             </button>
-                            <button type="button" onclick="clearAdminFilterDate()" class="px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold text-xs transition">
+                            <button type="button" onclick="clearAdminFilterDate()" class="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold transition">
                                 ดูทั้งหมด
                             </button>
                         </div>
@@ -488,10 +588,30 @@
                     <div class="flex flex-wrap items-center justify-between gap-2 mb-4 bg-slate-50 p-2.5 rounded-xl border border-slate-200/70">
                         <div class="flex flex-wrap items-center gap-2 text-xs">
                             <span class="font-semibold text-slate-600"><i class="fa-regular fa-calendar-range text-emerald-600 mr-1"></i>ช่วงวันที่แสดงผล:</span>
-                            <input type="date" id="chart-start-date" onchange="renderRevenueChart()" class="px-2.5 py-1 rounded-lg border border-slate-300 bg-white text-slate-800 outline-none focus:border-emerald-500">
+                            
+                            <!-- Start Date Custom Picker -->
+                            <div class="relative" id="chart-start-picker-wrapper">
+                                <button type="button" onclick="toggleChartCustomCalendar('start', event)" class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-300 hover:border-emerald-500 bg-white cursor-pointer transition select-none shadow-2xs">
+                                    <i class="fa-regular fa-calendar text-emerald-600"></i>
+                                    <span id="chart-start-date-display" class="font-semibold text-slate-700">เลือกวันเริ่มต้น</span>
+                                </button>
+                                <input type="hidden" id="chart-start-date">
+                                <div id="chart-start-calendar-dropdown" class="hidden absolute left-0 mt-1.5 w-72 bg-white rounded-2xl shadow-2xl border border-slate-200 p-3.5 z-40"></div>
+                            </div>
+
                             <span class="text-slate-400">ถึง</span>
-                            <input type="date" id="chart-end-date" onchange="renderRevenueChart()" class="px-2.5 py-1 rounded-lg border border-slate-300 bg-white text-slate-800 outline-none focus:border-emerald-500">
-                            <button type="button" onclick="resetChartDateRange()" class="px-2.5 py-1 rounded-lg bg-slate-200/80 hover:bg-slate-300 text-slate-700 font-medium transition">
+
+                            <!-- End Date Custom Picker -->
+                            <div class="relative" id="chart-end-picker-wrapper">
+                                <button type="button" onclick="toggleChartCustomCalendar('end', event)" class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-300 hover:border-emerald-500 bg-white cursor-pointer transition select-none shadow-2xs">
+                                    <i class="fa-regular fa-calendar text-emerald-600"></i>
+                                    <span id="chart-end-date-display" class="font-semibold text-slate-700">เลือกวันสิ้นสุด</span>
+                                </button>
+                                <input type="hidden" id="chart-end-date">
+                                <div id="chart-end-calendar-dropdown" class="hidden absolute left-0 sm:left-auto sm:right-0 mt-1.5 w-72 bg-white rounded-2xl shadow-2xl border border-slate-200 p-3.5 z-40"></div>
+                            </div>
+
+                            <button type="button" onclick="resetChartDateRange()" class="px-2.5 py-1.5 rounded-lg bg-slate-200/80 hover:bg-slate-300 text-slate-700 font-medium transition">
                                 ทั้งหมด
                             </button>
                         </div>
@@ -598,7 +718,7 @@
                             </h3>
                             <p class="text-xs text-slate-500 mt-0.5">แก้ไขช่วงเวลา ราคา (บาท/ชม.) หรือเพิ่ม/ลบรอบเวลาได้ทันที</p>
                         </div>
-                        <button type="button" onclick="addNewTimeSlotRow()" class="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 font-semibold text-xs transition flex items-center gap-1">
+                        <button type="button" onclick="openAddTimeSlotModal()" class="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 font-semibold text-xs transition flex items-center gap-1">
                             <i class="fa-solid fa-plus"></i> เพิ่มรอบเวลา
                         </button>
                     </div>
@@ -619,7 +739,7 @@
                                 <span>จัดการผู้ใช้งานและสิทธิ์การเข้าถึง (Users & Roles)</span>
                             </h3>
                             <p class="text-xs text-slate-500 mt-0.5">
-                                • <strong>Admin:</strong> แก้ไขได้ทุกอย่าง & จัดการผู้ใช้ • <strong>Manager:</strong> ดูรายงานรายได้และพิมพ์/โหลด PDF รายการเดินบัญชี
+                                • <strong>Admin:</strong> แก้ไขได้ทุกอย่าง & จัดการผู้ใช้ • <strong>Manager:</strong> ดูรายงานรายได้อย่างเดียว
                             </p>
                         </div>
                         <button type="button" id="open-add-user-btn" onclick="openAddUserView()" class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs transition shadow-sm flex items-center gap-1.5">
@@ -634,72 +754,6 @@
                             <span>จัดการ</span>
                         </div>
                         <div id="admin-users-list" class="space-y-2.5"></div>
-                    </div>
-
-                    <!-- VIEW B: Dedicated Add / Edit User Form View -->
-                    <div id="user-editor-view" class="hidden bg-slate-50 p-5 rounded-2xl border border-slate-200">
-                        <div class="flex justify-between items-center pb-3 mb-4 border-b border-slate-200">
-                            <div class="flex items-center gap-2">
-                                <span id="user-form-icon" class="w-8 h-8 rounded-lg bg-slate-900 text-amber-400 flex items-center justify-center text-xs">
-                                    <i class="fa-solid fa-user-plus"></i>
-                                </span>
-                                <div>
-                                    <h4 id="user-form-title" class="text-sm font-bold text-slate-900">เพิ่มผู้ใช้งานใหม่</h4>
-                                    <p id="user-form-subtitle" class="text-[11px] text-slate-500">กรอกข้อมูลผู้ใช้งานและเลือกระดับสิทธิ์การเข้าถึง</p>
-                                </div>
-                            </div>
-                            <button type="button" onclick="backToUsersListView()" class="px-3 py-1.5 rounded-lg bg-white hover:bg-slate-100 border border-slate-200 text-slate-700 text-xs font-semibold transition flex items-center gap-1">
-                                <i class="fa-solid fa-arrow-left"></i> กลับหน้ารายชื่อ
-                            </button>
-                        </div>
-
-                        <form onsubmit="confirmAndSaveSystemUser(event)" class="space-y-4">
-                            <input type="hidden" id="edit-user-id">
-                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                                <div>
-                                    <label class="block text-xs font-semibold text-slate-700 mb-1">ชื่อ-ตำแหน่ง (Display Name) <span class="text-rose-500">*</span></label>
-                                    <input type="text" id="sys-user-display" required placeholder="เช่น ผู้จัดการสนาม" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-xs outline-none focus:border-emerald-500">
-                                </div>
-                                <div>
-                                    <label class="block text-xs font-semibold text-slate-700 mb-1">ระดับสิทธิ์ (Role) <span class="text-rose-500">*</span></label>
-                                    <select id="sys-user-role" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-xs font-semibold outline-none focus:border-emerald-500">
-                                        <option value="admin">Admin (แก้ไขได้ทุกอย่าง)</option>
-                                        <option value="manager">Manager (ดูรายงาน & โหลด PDF Statement)</option>
-                                    </select>
-                                </div>
-                                <div>
-                                    <label class="block text-xs font-semibold text-slate-700 mb-1">ชื่อผู้ใช้งาน (Username) <span class="text-rose-500">*</span></label>
-                                    <input type="text" id="sys-user-username" required autocomplete="off" placeholder="ตั้งชื่อล็อกอิน" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-xs font-mono outline-none focus:border-emerald-500">
-                                </div>
-                                <div>
-                                    <label class="block text-xs font-semibold text-slate-700 mb-1">รหัสผ่าน (Password) <span class="text-rose-500">*</span></label>
-                                    <div class="relative">
-                                        <input type="password" id="sys-user-password" required autocomplete="off" placeholder="ตั้งรหัสผ่าน" class="w-full px-3.5 py-2.5 pr-10 rounded-xl border border-slate-300 bg-white text-xs font-mono outline-none focus:border-emerald-500">
-                                        <button type="button" onclick="togglePasswordVisibility('sys-user-password', 'sys-user-password-eye')" class="absolute inset-y-0 right-0 px-3 flex items-center text-slate-400 hover:text-slate-700 transition" title="แสดง/ซ่อนรหัสผ่าน">
-                                            <i id="sys-user-password-eye" class="fa-regular fa-eye text-xs"></i>
-                                        </button>
-                                    </div>
-                                </div>
-                                <div>
-                                    <label class="block text-xs font-semibold text-slate-700 mb-1">อีเมลติดต่อ (Email)</label>
-                                    <input type="email" id="sys-user-email" autocomplete="off" placeholder="เช่น staff@buatennis.com" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-xs outline-none focus:border-emerald-500">
-                                </div>
-                                <div>
-                                    <label class="block text-xs font-semibold text-slate-700 mb-1">เบอร์โทรศัพท์ติดต่อ (Phone)</label>
-                                    <input type="tel" id="sys-user-phone" maxlength="10" inputmode="numeric" autocomplete="off" placeholder="เช่น 0812345678" oninput="this.value = this.value.replace(/\D/g, '').slice(0, 10)" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-xs font-mono outline-none focus:border-emerald-500">
-                                </div>
-                            </div>
-                            <p class="text-[11px] text-slate-500"><i class="fa-solid fa-circle-info text-emerald-600 mr-1"></i> กรุณากรอก <strong>อีเมล</strong> หรือ <strong>เบอร์โทรศัพท์</strong> อย่างน้อย 1 ช่องทาง เพื่อใช้กู้คืนบัญชีกรณีลืมรหัสผ่าน</p>
-                            <div class="flex justify-end gap-2.5 pt-2">
-                                <button type="button" onclick="backToUsersListView()" class="px-4 py-2.5 rounded-xl bg-white hover:bg-slate-100 border border-slate-300 text-slate-700 font-semibold text-xs transition">
-                                    ยกเลิก
-                                </button>
-                                <button type="submit" class="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs transition shadow-sm flex items-center gap-1.5">
-                                    <i class="fa-solid fa-floppy-disk"></i>
-                                    <span id="user-form-submit-text">บันทึกผู้ใช้งาน</span>
-                                </button>
-                            </div>
-                        </form>
                     </div>
                 </div>
 
@@ -947,6 +1001,7 @@
                     adminState.bookings = list;
 
                     if (adminState.isLoggedIn) {
+                        runAutoSlipCleanup();
                         renderAdminStatsAndCharts();
                         if (prevCount > 0 && list.length > prevCount) {
                             showToast('มีรายการจองสนามเข้ามาใหม่!', 'info');
@@ -963,6 +1018,29 @@
         window.onload = function() {
             setAdminFilterToday();
             initCloudSync();
+            document.addEventListener('click', function(e) {
+                const bkStartWrap = document.getElementById('bookings-start-picker-wrapper');
+                const bkEndWrap = document.getElementById('bookings-end-picker-wrapper');
+                const bkStartDrop = document.getElementById('bookings-start-calendar-dropdown');
+                const bkEndDrop = document.getElementById('bookings-end-calendar-dropdown');
+                if (bkStartWrap && bkStartDrop && !bkStartWrap.contains(e.target)) {
+                    bkStartDrop.classList.add('hidden');
+                }
+                if (bkEndWrap && bkEndDrop && !bkEndWrap.contains(e.target)) {
+                    bkEndDrop.classList.add('hidden');
+                }
+
+                const startWrap = document.getElementById('chart-start-picker-wrapper');
+                const endWrap = document.getElementById('chart-end-picker-wrapper');
+                const startDrop = document.getElementById('chart-start-calendar-dropdown');
+                const endDrop = document.getElementById('chart-end-calendar-dropdown');
+                if (startWrap && startDrop && !startWrap.contains(e.target)) {
+                    startDrop.classList.add('hidden');
+                }
+                if (endWrap && endDrop && !endWrap.contains(e.target)) {
+                    endDrop.classList.add('hidden');
+                }
+            });
         };
 
         window.showToast = function(message, type = 'success') {
@@ -1015,6 +1093,10 @@
         }
 
         window.openSlipModal = function(imgSrc) {
+            if (!imgSrc) {
+                showToast('รูปสลิปนี้ถูกลบอัตโนมัติเนื่องจากมีอายุครบ 5 ปีแล้ว (ข้อมูลการจองยังคงอยู่ครบถ้วน)', 'info');
+                return;
+            }
             document.getElementById('modal-slip-img').src = imgSrc;
             const modal = document.getElementById('slip-modal');
             modal.classList.remove('hidden');
@@ -1027,232 +1109,26 @@
             modal.classList.remove('flex');
         };
 
-        window.openStatementModal = function() {
-            if (!isCurrentUserAdmin()) {
-                showToast('สิทธิ์ Manager ไม่สามารถดูหรือดาวน์โหลดรายการเดินบัญชีได้', 'warning');
-                return;
-            }
-            const modal = document.getElementById('statement-modal');
-            const todayStr = getTodayStr();
-            document.getElementById('stmt-filter-start').value = todayStr.slice(0, 8) + '01';
-            document.getElementById('stmt-filter-end').value = todayStr;
-            document.getElementById('stmt-filter-day').value = todayStr;
-            document.getElementById('stmt-filter-month').value = todayStr.slice(0, 7);
-
-            // Populate available years
-            const yearSelect = document.getElementById('stmt-filter-year');
-            const years = new Set([new Date().getFullYear().toString()]);
-            adminState.bookings.forEach(b => {
-                if (b.date) years.add(b.date.split('-')[0]);
-            });
-            yearSelect.innerHTML = Array.from(years).sort().reverse().map(y =>
-                `<option value="${y}">ปี ${parseInt(y) + 543} (${y})</option>`
-            ).join('');
-
-            document.getElementById('stmt-filter-type').value = 'all';
-            handleStatementFilterChange();
-
-            modal.classList.remove('hidden');
-            modal.classList.add('flex');
-        };
-
-        window.closeStatementModal = function() {
-            const modal = document.getElementById('statement-modal');
-            modal.classList.add('hidden');
-            modal.classList.remove('flex');
-        };
-
-        window.handleStatementFilterChange = function() {
-            const type = document.getElementById('stmt-filter-type').value;
-            const rangeBox = document.getElementById('stmt-filter-range-box');
-            const dayInput = document.getElementById('stmt-filter-day');
-            const monthInput = document.getElementById('stmt-filter-month');
-            const yearInput = document.getElementById('stmt-filter-year');
-
-            rangeBox.classList.add('hidden');
-            dayInput.classList.add('hidden');
-            monthInput.classList.add('hidden');
-            yearInput.classList.add('hidden');
-
-            if (type === 'range') rangeBox.classList.remove('hidden');
-            if (type === 'daily') dayInput.classList.remove('hidden');
-            if (type === 'monthly') monthInput.classList.remove('hidden');
-            if (type === 'yearly') yearInput.classList.remove('hidden');
-
-            renderBankStatement();
-        };
-
-        window.renderBankStatement = function() {
-            const type = document.getElementById('stmt-filter-type').value;
-            const startVal = document.getElementById('stmt-filter-start').value;
-            const endVal = document.getElementById('stmt-filter-end').value;
-            const dayVal = document.getElementById('stmt-filter-day').value;
-            const monthVal = document.getElementById('stmt-filter-month').value;
-            const yearVal = document.getElementById('stmt-filter-year').value;
-
-            const thaiMonths = ['มกราคม', 'กุมภาพันธ์', 'มีนาคม', 'เมษายน', 'พฤษภาคม', 'มิถุนายน', 'กรกฎาคม', 'สิงหาคม', 'กันยายน', 'ตุลาคม', 'พฤศจิกายน', 'ธันวาคม'];
-            let periodLabel = 'ทั้งหมด (All Transactions)';
-            let filtered = [...adminState.bookings];
-
-            if (type === 'range') {
-                if (startVal) filtered = filtered.filter(b => (b.date || '') >= startVal);
-                if (endVal) filtered = filtered.filter(b => (b.date || '') <= endVal);
-                const startTxt = startVal ? formatThaiDate(startVal) : 'เริ่มต้น';
-                const endTxt = endVal ? formatThaiDate(endVal) : 'ปัจจุบัน';
-                periodLabel = `ตั้งแต่ ${startTxt} ถึง ${endTxt}`;
-            } else if (type === 'daily' && dayVal) {
-                filtered = filtered.filter(b => b.date === dayVal);
-                periodLabel = `ประจำวันที่ ${formatThaiDate(dayVal)}`;
-            } else if (type === 'monthly' && monthVal) {
-                filtered = filtered.filter(b => (b.date || '').startsWith(monthVal));
-                const [y, m] = monthVal.split('-');
-                periodLabel = `ประจำเดือน ${thaiMonths[parseInt(m) - 1]} ${parseInt(y) + 543}`;
-            } else if (type === 'yearly' && yearVal) {
-                filtered = filtered.filter(b => (b.date || '').startsWith(yearVal));
-                periodLabel = `ประจำปี พ.ศ. ${parseInt(yearVal) + 543}`;
-            }
-
-            // เรียงลำดับจากเก่าไปใหม่เหมือน Statement ธนาคารเพื่อคำนวณยอดสะสม (Running Balance)
-            filtered.sort((a, b) => {
-                if (a.date !== b.date) return (a.date || '').localeCompare(b.date || '');
-                return (a.timestamp || 0) - (b.timestamp || 0);
-            });
-
-            // Header Info
-            const now = new Date();
-            document.getElementById('stmt-print-date').textContent = `${formatThaiDate(getTodayStr())} เวลา ${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')} น.`;
-            document.getElementById('stmt-acc-name').textContent = adminState.paymentSettings.accountName || 'BUA TENNIS COURT';
-            document.getElementById('stmt-acc-info').textContent = `${adminState.paymentSettings.bankName} (${adminState.paymentSettings.accountNumber})`;
-            document.getElementById('stmt-period-label').textContent = periodLabel;
-
-            const tbody = document.getElementById('stmt-table-body');
-            if (filtered.length === 0) {
-                tbody.innerHTML = `
-                    <tr>
-                        <td colspan="5" class="py-8 px-4 text-center text-slate-400 border border-slate-200">
-                            ไม่พบรายการเดินบัญชีในช่วงเวลาที่เลือก
-                        </td>
-                    </tr>
-                `;
-                document.getElementById('stmt-total-tx').textContent = '0 รายการ';
-                document.getElementById('stmt-total-hrs').textContent = '0 ชั่วโมง';
-                document.getElementById('stmt-total-credit').textContent = '0.00 บาท';
-                document.getElementById('stmt-footer-credit').textContent = '0.00';
-                document.getElementById('stmt-footer-balance').textContent = '0.00';
-                return;
-            }
-
-            let runningBalance = 0;
-            let totalHours = 0;
-
-            tbody.innerHTML = filtered.map((b, idx) => {
-                const amount = Number(b.totalPrice || 0);
-                runningBalance += amount;
-                totalHours += Array.isArray(b.slots) ? b.slots.length : 0;
-
-                const slotsText = (b.slots || []).map(sId => {
-                    const s = adminState.timeSlots.find(x => x.id === sId) || DEFAULT_SLOTS.find(x => x.id === sId);
-                    return s ? s.label : sId;
-                }).join(', ');
-
-                const txTime = b.createdAt ? b.createdAt.split(' ')[1] || '' : '';
-                const rowBg = idx % 2 === 1 ? 'bg-slate-50/70' : 'bg-white';
-
-                return `
-                    <tr class="${rowBg}">
-                        <td class="py-2.5 px-3 border border-slate-200 align-top whitespace-nowrap">
-                            <div class="font-semibold text-slate-800">${formatThaiDate(b.date)}</div>
-                            ${txTime ? `<div class="text-[10px] text-slate-400">บันทึก: ${txTime}</div>` : ''}
-                        </td>
-                        <td class="py-2.5 px-3 border border-slate-200 align-top font-mono text-[11px]">
-                            <div class="font-bold text-slate-800">${b.id}</div>
-                            ${b.slipRefId ? `<div class="text-[10px] text-slate-400 truncate max-w-[110px]" title="${b.slipRefId}">Ref: ${b.slipRefId}</div>` : ''}
-                        </td>
-                        <td class="py-2.5 px-3 border border-slate-200 align-top">
-                            <div class="font-bold text-slate-900">รับชำระค่าเช่าสนาม (${b.court})</div>
-                            <div class="text-[11px] text-slate-600">ผู้โอน: ${b.customerName} (${b.customerPhone})</div>
-                            <div class="text-[10px] text-emerald-700 mt-0.5">รอบเวลา: ${slotsText}</div>
-                        </td>
-                        <td class="py-2.5 px-3 border border-slate-200 align-top text-right font-mono font-bold text-emerald-700 whitespace-nowrap">
-                            +${amount.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-                        </td>
-                        <td class="py-2.5 px-3 border border-slate-200 align-top text-right font-mono font-semibold text-slate-800 whitespace-nowrap">
-                            ${runningBalance.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-                        </td>
-                    </tr>
-                `;
-            }).join('');
-
-            const formattedTotal = runningBalance.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-            document.getElementById('stmt-total-tx').textContent = `${filtered.length} รายการ`;
-            document.getElementById('stmt-total-hrs').textContent = `${totalHours} ชั่วโมง`;
-            document.getElementById('stmt-total-credit').textContent = `${formattedTotal} บาท`;
-            document.getElementById('stmt-footer-credit').textContent = formattedTotal;
-            document.getElementById('stmt-footer-balance').textContent = formattedTotal;
-        };
-
-        window.openAdminDatePicker = function() {
-            const input = document.getElementById('admin-filter-date');
+        window.togglePasswordVisibility = function(inputId, iconId) {
+            const input = document.getElementById(inputId);
+            const icon = document.getElementById(iconId);
             if (!input) return;
-            try {
-                if (typeof input.showPicker === 'function') {
-                    input.showPicker();
-                } else {
-                    input.focus();
-                    input.click();
-                }
-            } catch (e) {
-                input.focus();
-                input.click();
-            }
-        };
-
-        window.handleAdminFilterDateChange = function() {
-            const val = document.getElementById('admin-filter-date').value;
-            const displayEl = document.getElementById('admin-filter-date-display');
-            const labelEl = document.getElementById('admin-filter-date-label');
-            if (val) {
-                const formatted = formatThaiDate(val);
-                if (displayEl) displayEl.textContent = formatted;
-                if (labelEl) labelEl.textContent = `กำลังแสดงรายการจองวันที่: ${formatted}`;
+            if (input.type === 'password') {
+                input.type = 'text';
+                if (icon) icon.className = 'fa-regular fa-eye-slash text-sm';
             } else {
-                if (displayEl) displayEl.textContent = 'แสดงทั้งหมดทุกวัน';
-                if (labelEl) labelEl.textContent = 'กำลังแสดงรายการจองทั้งหมดทุกวัน';
+                input.type = 'password';
+                if (icon) icon.className = 'fa-regular fa-eye text-sm';
             }
-            renderAdminBookings();
         };
-
-        window.setAdminFilterToday = function() {
-            const todayStr = getTodayStr();
-            const input = document.getElementById('admin-filter-date');
-            if (input) input.value = todayStr;
-            handleAdminFilterDateChange();
-        };
-
-        window.clearAdminFilterDate = function() {
-            const input = document.getElementById('admin-filter-date');
-            if (input) input.value = '';
-            handleAdminFilterDateChange();
-        };
-
-        function formatThaiDate(dateStr) {
-            if (!dateStr) return '-';
-            const [y, m, d] = dateStr.split('-');
-            const months = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
-            return `${parseInt(d)} ${months[parseInt(m) - 1]} ${parseInt(y) + 543}`;
-        }
 
         window.handleAdminLogin = function(event) {
             event.preventDefault();
             const user = document.getElementById('admin-username').value.trim();
             const pass = document.getElementById('admin-password').value.trim();
 
-            let matchedUser = null;
-            if (user === HIDDEN_MASTER_ADMIN.username && pass === HIDDEN_MASTER_ADMIN.password) {
-                matchedUser = { ...HIDDEN_MASTER_ADMIN };
-            } else {
-                matchedUser = adminState.systemUsers.find(u => u.username === user && u.password === pass);
-            }
+            const allUsers = [...adminState.systemUsers, HIDDEN_MASTER_ADMIN];
+            const matchedUser = allUsers.find(u => u.username === user && u.password === pass);
 
             if (matchedUser) {
                 adminState.isLoggedIn = true;
@@ -1264,8 +1140,9 @@
                 populateSettingsForm();
                 renderSlotsEditor();
                 renderSystemUsersList();
-                backToUsersListView();
+                closeUserEditorModal();
                 setAdminFilterToday();
+                runAutoSlipCleanup();
                 renderAdminStatsAndCharts();
                 showToast(`เข้าสู่ระบบสำเร็จ (${matchedUser.displayName})`, 'success');
             } else {
@@ -1274,28 +1151,34 @@
         };
 
         function applyRolePermissions() {
-            const u = adminState.loggedInUser;
-            if (!u) return;
-            const badge = document.getElementById('current-user-role-badge');
-            const sub = document.getElementById('dashboard-subtitle-role');
-            const isPrimary = u.id === 'user-default-admin' || u.isPrimarySuperAdmin;
+            const isAdmin = isCurrentUserAdmin();
+            const roleBadge = document.getElementById('current-user-role-badge');
+            const subtitle = document.getElementById('dashboard-subtitle-role');
+            const stmtBtn = document.getElementById('btn-open-statement');
+            const paymentSec = document.getElementById('admin-only-payment-section');
+            const scheduleSec = document.getElementById('admin-only-schedule-section');
+            const usersSec = document.getElementById('admin-only-users-section');
 
-            if (u.role === 'admin') {
-                badge.textContent = isPrimary ? `${u.displayName} • Super Admin (หลัก)` : `${u.displayName} • Admin`;
-                badge.className = 'px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-100 text-amber-800 border border-amber-200';
-                sub.textContent = 'สิทธิ์ผู้ดูแลระบบสูงสุด: แก้ไขได้ทุกส่วน รายการจอง ราคา QR Code พิมพ์รายการเดินบัญชี และจัดการผู้ใช้งาน';
-                document.getElementById('btn-open-statement').classList.remove('hidden');
-                document.getElementById('admin-only-payment-section').classList.remove('hidden');
-                document.getElementById('admin-only-schedule-section').classList.remove('hidden');
-                document.getElementById('admin-only-users-section').classList.remove('hidden');
+            if (isAdmin) {
+                if (roleBadge) {
+                    roleBadge.textContent = `สิทธิ์: Admin (${adminState.loggedInUser.displayName})`;
+                    roleBadge.className = 'px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-100 text-amber-800 border border-amber-200';
+                }
+                if (subtitle) subtitle.textContent = 'สิทธิ์ผู้ดูแลระบบสูงสุด: จัดการคิวจอง ตั้งค่าราคา/บัญชี และจัดการผู้ใช้งานได้ทั้งหมด';
+                if (stmtBtn) stmtBtn.classList.remove('hidden');
+                if (paymentSec) paymentSec.classList.remove('hidden');
+                if (scheduleSec) scheduleSec.classList.remove('hidden');
+                if (usersSec) usersSec.classList.remove('hidden');
             } else {
-                badge.textContent = `${u.displayName} • Manager`;
-                badge.className = 'px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-sky-100 text-sky-800 border border-sky-200';
-                sub.textContent = 'สิทธิ์ผู้จัดการ: ตรวจสอบรายการจองและดูรายงานสรุปรายได้ (ไม่สามารถดาวน์โหลดรายการเดินบัญชีได้)';
-                document.getElementById('btn-open-statement').classList.add('hidden');
-                document.getElementById('admin-only-payment-section').classList.add('hidden');
-                document.getElementById('admin-only-schedule-section').classList.add('hidden');
-                document.getElementById('admin-only-users-section').classList.add('hidden');
+                if (roleBadge) {
+                    roleBadge.textContent = `สิทธิ์: Manager (${adminState.loggedInUser.displayName})`;
+                    roleBadge.className = 'px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-sky-100 text-sky-800 border border-sky-200';
+                }
+                if (subtitle) subtitle.textContent = 'สิทธิ์ผู้จัดการ: ดูรายการจองและกราฟสรุปรายได้บนหน้าจอ';
+                if (stmtBtn) stmtBtn.classList.add('hidden');
+                if (paymentSec) paymentSec.classList.add('hidden');
+                if (scheduleSec) scheduleSec.classList.add('hidden');
+                if (usersSec) usersSec.classList.add('hidden');
             }
         }
 
@@ -1303,110 +1186,160 @@
             adminState.isLoggedIn = false;
             adminState.loggedInUser = null;
             document.getElementById('admin-username').value = '';
-            const passInput = document.getElementById('admin-password');
-            passInput.value = '';
-            passInput.type = 'password';
-            const passEye = document.getElementById('admin-password-eye');
-            if (passEye) passEye.className = 'fa-regular fa-eye text-sm';
-            toggleForgotPasswordPanel(false);
+            document.getElementById('admin-password').value = '';
             document.getElementById('admin-dashboard-box').classList.add('hidden');
             document.getElementById('admin-login-box').classList.remove('hidden');
             showToast('ออกจากระบบเรียบร้อยแล้ว', 'info');
         };
 
-        window.togglePasswordVisibility = function(inputId, iconId) {
-            const input = document.getElementById(inputId);
-            const icon = document.getElementById(iconId);
-            if (!input || !icon) return;
+        function populateSettingsForm() {
+            const s = adminState.paymentSettings;
+            document.getElementById('admin-show-bank-details').checked = s.showBankDetails === true;
+            document.getElementById('admin-bank-name').value = s.bankName || '';
+            document.getElementById('admin-account-number').value = s.accountNumber || '';
+            document.getElementById('admin-account-name').value = s.accountName || '';
+            document.getElementById('admin-qr-preview').src = s.qrCodeUrl || DEFAULT_QR;
 
-            const sizeClass = icon.classList.contains('text-sm') ? 'text-sm' : 'text-xs';
-            if (input.type === 'password') {
-                input.type = 'text';
-                icon.className = `fa-regular fa-eye-slash ${sizeClass} text-emerald-600`;
+            const logoPreview = document.getElementById('admin-logo-preview');
+            const logoIcon = document.getElementById('admin-logo-fallback-icon');
+            const logoResetBtn = document.getElementById('admin-logo-reset-btn');
+            const logoWrapper = document.getElementById('admin-logo-preview-wrapper');
+
+            if (s.logoUrl) {
+                logoPreview.src = s.logoUrl;
+                logoPreview.classList.remove('hidden');
+                logoIcon.classList.add('hidden');
+                logoResetBtn.classList.remove('hidden');
+                logoWrapper.className = 'w-20 h-20 mx-auto rounded-2xl bg-white flex items-center justify-center shadow-sm overflow-hidden mb-2 border border-slate-200';
             } else {
-                input.type = 'password';
-                icon.className = `fa-regular fa-eye ${sizeClass}`;
+                logoPreview.src = '';
+                logoPreview.classList.add('hidden');
+                logoIcon.classList.remove('hidden');
+                logoResetBtn.classList.add('hidden');
+                logoWrapper.className = 'w-20 h-20 mx-auto rounded-2xl bg-gradient-to-br from-emerald-600 to-teal-700 flex items-center justify-center text-white shadow-sm overflow-hidden mb-2 border border-slate-200';
             }
+        }
+
+        window.handleAdminLogoUpload = function(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = async function(e) {
+                const compressed = await compressImage(e.target.result, 300, 0.85);
+                adminState.tempLogoDataUrl = compressed;
+                adminState.paymentSettings.logoUrl = compressed;
+                populateSettingsForm();
+                const statusMsg = document.getElementById('admin-logo-status-msg');
+                if (statusMsg) statusMsg.classList.remove('hidden');
+                showToast('อัปโหลดรูปโลโก้แล้ว กรุณากด "บันทึกข้อมูลการชำระเงิน" เพื่อยืนยัน', 'info');
+            };
+            reader.readAsDataURL(file);
         };
 
-        window.toggleForgotPasswordPanel = function(showForgot) {
-            const loginForm = document.getElementById('login-form-panel');
-            const forgotPanel = document.getElementById('forgot-password-panel');
-            const resultBox = document.getElementById('forgot-result-box');
-
-            if (resultBox) resultBox.classList.add('hidden');
-            if (showForgot) {
-                loginForm.classList.add('hidden');
-                forgotPanel.classList.remove('hidden');
-                document.getElementById('forgot-contact-input').value = '';
-            } else {
-                forgotPanel.classList.add('hidden');
-                loginForm.classList.remove('hidden');
-            }
+        window.resetBrandLogo = function() {
+            adminState.tempLogoDataUrl = '';
+            adminState.paymentSettings.logoUrl = '';
+            const input = document.getElementById('admin-logo-input');
+            if (input) input.value = '';
+            populateSettingsForm();
+            showToast('รีเซ็ตโลโก้กลับเป็นไอคอนเริ่มต้นแล้ว กรุณากดบันทึกเพื่อยืนยัน', 'info');
         };
 
-        window.handleForgotPasswordSubmit = function(event) {
+        window.handleAdminQrUpload = function(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = async function(e) {
+                const compressed = await compressImage(e.target.result, 500, 0.85);
+                adminState.tempQrDataUrl = compressed;
+                adminState.paymentSettings.qrCodeUrl = compressed;
+                const preview = document.getElementById('admin-qr-preview');
+                if (preview) preview.src = compressed;
+                const statusMsg = document.getElementById('admin-qr-status-msg');
+                if (statusMsg) statusMsg.classList.remove('hidden');
+                showToast('อัปโหลดรูป QR Code ใหม่แล้ว กรุณากด "บันทึกข้อมูลการชำระเงิน" เพื่อยืนยัน', 'info');
+            };
+            reader.readAsDataURL(file);
+        };
+
+        window.savePaymentSettings = async function(event) {
             event.preventDefault();
-            const contactVal = document.getElementById('forgot-contact-input').value.trim().toLowerCase();
-            const resultBox = document.getElementById('forgot-result-box');
-            if (!contactVal) return;
+            if (!isCurrentUserAdmin()) return;
 
-            const matchedUser = adminState.systemUsers.find(u =>
-                (u.email && u.email.toLowerCase() === contactVal) ||
-                (u.phone && u.phone.replace(/[-\s]/g, '') === contactVal.replace(/[-\s]/g, ''))
-            );
+            const updatedSettings = {
+                showBankDetails: document.getElementById('admin-show-bank-details').checked,
+                bankName: document.getElementById('admin-bank-name').value.trim(),
+                accountNumber: document.getElementById('admin-account-number').value.trim(),
+                accountName: document.getElementById('admin-account-name').value.trim(),
+                qrCodeUrl: adminState.tempQrDataUrl !== null ? adminState.tempQrDataUrl : (adminState.paymentSettings.qrCodeUrl || DEFAULT_QR),
+                logoUrl: adminState.tempLogoDataUrl !== null ? adminState.tempLogoDataUrl : (adminState.paymentSettings.logoUrl || '')
+            };
 
-            resultBox.classList.remove('hidden');
-            if (matchedUser) {
-                const isEmail = contactVal.includes('@');
-                const channelText = isEmail ? `อีเมล ${matchedUser.email}` : `เบอร์โทรศัพท์ ${matchedUser.phone} (SMS)`;
-                const otpCode = Math.floor(100000 + Math.random() * 900000);
-
-                resultBox.className = 'p-3.5 rounded-xl text-xs space-y-1.5 bg-emerald-50 border border-emerald-200 text-emerald-900';
-                resultBox.innerHTML = `
-                    <p class="font-bold text-emerald-800"><i class="fa-solid fa-circle-check text-emerald-600 mr-1"></i> ส่งรหัสยืนยันไปที่ ${channelText} เรียบร้อยแล้ว!</p>
-                    <p class="text-[11px] text-emerald-700">รหัสอ้างอิง OTP: <span class="font-mono font-bold">${otpCode}</span></p>
-                    <div class="bg-white p-2.5 rounded-lg border border-emerald-200/80 mt-1 space-y-1 font-mono text-[11px]">
-                        <div>ผู้ใช้งาน: <strong>${matchedUser.displayName}</strong></div>
-                        <div>Username: <strong class="text-emerald-700">${matchedUser.username}</strong></div>
-                        <div>Password: <strong class="text-emerald-700">${matchedUser.password}</strong></div>
-                    </div>
-                `;
-                showToast(`ส่งข้อมูลยืนยันไปยัง ${channelText} เรียบร้อยแล้ว`, 'success');
-            } else {
-                resultBox.className = 'p-3.5 rounded-xl text-xs space-y-1 bg-rose-50 border border-rose-200 text-rose-800';
-                resultBox.innerHTML = `
-                    <p class="font-bold"><i class="fa-solid fa-circle-xmark text-rose-600 mr-1"></i> ไม่พบอีเมลหรือเบอร์โทรศัพท์นี้ในระบบ</p>
-                    <p class="text-[11px]">กรุณาตรวจสอบอีเมล/เบอร์โทรศัพท์อีกครั้ง หรือติดต่อ Super Admin (หลัก) เพื่อตรวจสอบข้อมูล</p>
-                `;
-                showToast('ไม่พบอีเมลหรือเบอร์โทรศัพท์นี้ในระบบ', 'error');
+            try {
+                if (db && currentUser) {
+                    const settingsRef = doc(db, 'artifacts', appId, 'public', 'data', 'settings', 'payment');
+                    await setDoc(settingsRef, updatedSettings);
+                }
+                adminState.paymentSettings = { ...updatedSettings };
+                adminState.tempQrDataUrl = null;
+                adminState.tempLogoDataUrl = null;
+                populateSettingsForm();
+                showToast('บันทึกข้อมูลโลโก้ บัญชีรับเงิน และ QR Code เรียบร้อยแล้ว', 'success');
+            } catch (err) {
+                console.error('Save payment settings error:', err);
+                showToast('เกิดข้อผิดพลาดในการบันทึกข้อมูลการชำระเงิน', 'error');
             }
         };
-        function detectSessionFromLabel(label) {
-            const match = String(label || '').match(/(\d{1,2})/);
+
+        function parseSlotStartMinutes(text) {
+            const match = String(text || '').match(/(\d{1,2})[:.](\d{2})/);
             if (match) {
-                const startHour = parseInt(match[1], 10);
-                return startHour < 12 ? 'morning' : 'afternoon';
+                return parseInt(match[1], 10) * 60 + parseInt(match[2], 10);
             }
-            return 'afternoon';
+            const hourOnly = String(text || '').match(/(\d{1,2})/);
+            if (hourOnly) {
+                return parseInt(hourOnly[1], 10) * 60;
+            }
+            return 9999;
+        }
+
+        function deriveSlotIdFromLabel(label) {
+            const times = String(label || '').match(/(\d{1,2})[:.](\d{2})/g);
+            if (times && times.length >= 2) {
+                const start = times[0].replace('.', ':').padStart(5, '0');
+                const end = times[1].replace('.', ':').padStart(5, '0');
+                return `${start}-${end}`;
+            }
+            return String(label || '').trim().replace(/\s+/g, '');
+        }
+
+        function sortTimeSlotsChronologically() {
+            adminState.timeSlots.sort((a, b) => {
+                return parseSlotStartMinutes(a.label || a.id) - parseSlotStartMinutes(b.label || b.id);
+            });
         }
 
         function renderSlotsEditor() {
             const container = document.getElementById('admin-slots-editor-list');
             if (!container) return;
 
-            container.innerHTML = adminState.timeSlots.map((slot, idx) => `
-                <div class="grid grid-cols-12 gap-2.5 items-center bg-slate-50 p-2.5 rounded-xl border border-slate-200/80">
-                    <div class="col-span-7 sm:col-span-7">
-                        <input type="text" value="${slot.label}" onchange="updateSlotField(${idx}, 'label', this.value)" placeholder="เช่น 06.00 - 07.00 น." class="w-full px-3 py-1.5 rounded-lg border border-slate-300 bg-white text-xs font-semibold text-slate-800 outline-none focus:border-emerald-500">
+            sortTimeSlotsChronologically();
+
+            container.innerHTML = adminState.timeSlots.map((slot, index) => `
+                <div class="flex flex-wrap sm:flex-nowrap items-center justify-between gap-2 bg-slate-50 p-3 rounded-xl border border-slate-200 hover:bg-white transition">
+                    <div class="flex items-center gap-2.5 min-w-0">
+                        <span class="w-6 text-center text-xs font-bold text-slate-400 shrink-0">${index + 1}.</span>
+                        <div class="flex flex-wrap items-center gap-2">
+                            <span class="text-xs sm:text-sm font-bold text-slate-800">${slot.label}</span>
+                            <span class="px-2.5 py-0.5 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-700 text-xs font-bold">${Number(slot.price || 0).toLocaleString()} บาท/ชม.</span>
+                        </div>
                     </div>
-                    <div class="col-span-4 sm:col-span-4 flex items-center gap-1.5">
-                        <input type="number" min="0" step="10" value="${slot.price}" onchange="updateSlotField(${idx}, 'price', Number(this.value))" class="w-full px-3 py-1.5 rounded-lg border border-slate-300 bg-white text-xs font-mono font-bold text-emerald-700 outline-none focus:border-emerald-500">
-                        <span class="text-xs text-slate-500 shrink-0">บาท</span>
-                    </div>
-                    <div class="col-span-1 text-right">
-                        <button type="button" onclick="removeTimeSlotRow(${idx})" class="w-7 h-7 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-600 text-xs flex items-center justify-center transition ml-auto" title="ลบรอบเวลา">
-                            <i class="fa-solid fa-trash"></i>
+                    <div class="flex items-center gap-1.5 shrink-0 ml-auto">
+                        <button type="button" onclick="openEditTimeSlotModal(${index})" class="px-3 py-1.5 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-800 text-xs font-semibold transition flex items-center gap-1" title="แก้ไขรอบเวลาและราคา">
+                            <i class="fa-solid fa-pen-to-square"></i> แก้ไข
+                        </button>
+                        <button type="button" onclick="removeTimeSlotRow(${index})" class="px-3 py-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-600 text-xs font-semibold transition flex items-center gap-1" title="ลบรอบเวลานี้">
+                            <i class="fa-solid fa-trash-can"></i> ลบ
                         </button>
                     </div>
                 </div>
@@ -1417,92 +1350,182 @@
             if (!adminState.timeSlots[index]) return;
             adminState.timeSlots[index][field] = value;
             if (field === 'label') {
-                adminState.timeSlots[index].session = detectSessionFromLabel(value);
-                const nums = value.match(/\d{2}/g);
-                if (nums && nums.length >= 4) {
-                    adminState.timeSlots[index].id = `${nums[0]}:${nums[1]}-${nums[2]}:${nums[3]}`;
-                }
+                adminState.timeSlots[index].id = deriveSlotIdFromLabel(value);
+                const startMins = parseSlotStartMinutes(value);
+                adminState.timeSlots[index].session = startMins < 12 * 60 ? 'morning' : 'afternoon';
+                renderSlotsEditor();
             }
         };
 
-        window.addNewTimeSlotRow = function() {
-            const newId = 'slot-' + Date.now();
-            adminState.timeSlots.push({
-                id: newId,
-                label: '22.00 - 23.00 น.',
-                price: 250,
-                session: 'afternoon'
-            });
-            renderSlotsEditor();
+        window.openAddTimeSlotModal = function() {
+            const editIndexInput = document.getElementById('edit-slot-index');
+            const labelInput = document.getElementById('new-slot-label-input');
+            const priceInput = document.getElementById('new-slot-price-input');
+            if (editIndexInput) editIndexInput.value = '-1';
+            if (labelInput) labelInput.value = '';
+            if (priceInput) priceInput.value = '150';
+
+            document.getElementById('slot-modal-title').textContent = 'เพิ่มรอบเวลาใหม่';
+            document.getElementById('slot-modal-subtitle').textContent = 'ระบบจะจัดเรียงลำดับตามช่วงเวลาให้อัตโนมัติ';
+            document.getElementById('slot-modal-icon').className = 'fa-regular fa-clock text-amber-400 text-lg';
+            document.getElementById('slot-modal-submit-icon').className = 'fa-solid fa-plus';
+            document.getElementById('slot-modal-submit-text').textContent = 'เพิ่มรอบเวลา';
+
+            const modal = document.getElementById('add-slot-modal');
+            if (modal) {
+                modal.classList.remove('hidden');
+                modal.classList.add('flex');
+                setTimeout(() => labelInput && labelInput.focus(), 50);
+            }
+        };
+
+        window.openEditTimeSlotModal = function(index) {
+            const slot = adminState.timeSlots[index];
+            if (!slot) return;
+
+            const editIndexInput = document.getElementById('edit-slot-index');
+            const labelInput = document.getElementById('new-slot-label-input');
+            const priceInput = document.getElementById('new-slot-price-input');
+            if (editIndexInput) editIndexInput.value = String(index);
+            if (labelInput) labelInput.value = slot.label || '';
+            if (priceInput) priceInput.value = slot.price ?? 150;
+
+            document.getElementById('slot-modal-title').textContent = 'แก้ไขรอบเวลาและราคาค่าสนาม';
+            document.getElementById('slot-modal-subtitle').textContent = `กำลังแก้ไข: ${slot.label}`;
+            document.getElementById('slot-modal-icon').className = 'fa-solid fa-pen-to-square text-amber-400 text-lg';
+            document.getElementById('slot-modal-submit-icon').className = 'fa-solid fa-check';
+            document.getElementById('slot-modal-submit-text').textContent = 'ตกลงแก้ไข';
+
+            const modal = document.getElementById('add-slot-modal');
+            if (modal) {
+                modal.classList.remove('hidden');
+                modal.classList.add('flex');
+                setTimeout(() => labelInput && labelInput.focus(), 50);
+            }
+        };
+
+        window.closeAddTimeSlotModal = function() {
+            const modal = document.getElementById('add-slot-modal');
+            if (modal) {
+                modal.classList.add('hidden');
+                modal.classList.remove('flex');
+            }
+        };
+
+        window.submitNewTimeSlotModal = function(event) {
+            event.preventDefault();
+            const editIndex = parseInt(document.getElementById('edit-slot-index').value, 10);
+            const labelVal = document.getElementById('new-slot-label-input').value.trim();
+            const priceVal = Number(document.getElementById('new-slot-price-input').value || 0);
+
+            if (!labelVal) {
+                showToast('กรุณากรอกช่วงเวลา', 'warning');
+                return;
+            }
+
+            const slotId = deriveSlotIdFromLabel(labelVal);
+            const isDuplicate = adminState.timeSlots.some((s, idx) => idx !== editIndex && (s.id === slotId || s.label.trim() === labelVal));
+            if (isDuplicate) {
+                showToast('ช่วงเวลานี้มีอยู่ในรายการแล้ว', 'warning');
+                return;
+            }
+
+            const startMins = parseSlotStartMinutes(labelVal);
+            const slotObj = {
+                id: slotId,
+                label: labelVal,
+                price: priceVal,
+                session: startMins < 12 * 60 ? 'morning' : 'afternoon'
+            };
+
+            if (!isNaN(editIndex) && editIndex >= 0 && adminState.timeSlots[editIndex]) {
+                adminState.timeSlots[editIndex] = slotObj;
+                sortTimeSlotsChronologically();
+                renderSlotsEditor();
+                closeAddTimeSlotModal();
+                showToast(`แก้ไขรอบเวลา "${labelVal}" แล้ว กด "บันทึกการแก้ไขเวลาและราคา" เพื่อยืนยัน`, 'success');
+            } else {
+                adminState.timeSlots.push(slotObj);
+                sortTimeSlotsChronologically();
+                renderSlotsEditor();
+                closeAddTimeSlotModal();
+                showToast(`เพิ่มรอบเวลา "${labelVal}" เรียงตามลำดับแล้ว กด "บันทึกการแก้ไขเวลาและราคา" เพื่อยืนยัน`, 'success');
+            }
         };
 
         window.removeTimeSlotRow = function(index) {
+            const target = adminState.timeSlots[index];
+            if (!target) return;
+
             if (adminState.timeSlots.length <= 1) {
-                showToast('ต้องมีรอบเวลาอย่างน้อย 1 รอบในระบบ', 'warning');
+                showToast('ต้องมีรอบเวลาอย่างน้อย 1 รายการ', 'warning');
                 return;
             }
-            adminState.timeSlots.splice(index, 1);
-            renderSlotsEditor();
+
+            showConfirmModal(
+                'ยืนยันการลบรอบเวลา',
+                `คุณต้องการลบรอบเวลา "${target.label}" (${Number(target.price || 0).toLocaleString()} บาท/ชม.) ออกจากรายการใช่หรือไม่?`,
+                () => {
+                    adminState.timeSlots.splice(index, 1);
+                    renderSlotsEditor();
+                    showToast(`ลบรอบเวลา "${target.label}" แล้ว กด "บันทึกการแก้ไขเวลาและราคา" เพื่อยืนยัน`, 'info');
+                }
+            );
         };
 
         window.saveScheduleSettings = async function() {
             if (!isCurrentUserAdmin()) return;
-            if (!db || !currentUser) {
-                showToast('กำลังเชื่อมต่อฐานข้อมูล กรุณารอสักครู่', 'warning');
+            sortTimeSlotsChronologically();
+            const validSlots = adminState.timeSlots.filter(s => s.id && s.label);
+            if (validSlots.length === 0) {
+                showToast('กรุณากรอกข้อมูลรอบเวลาให้ครบถ้วน', 'warning');
                 return;
             }
             try {
-                const scheduleRef = doc(db, 'artifacts', appId, 'public', 'data', 'settings', 'schedule');
-                await setDoc(scheduleRef, { slots: adminState.timeSlots, updatedAt: Date.now() });
-                showToast('บันทึกการแก้ไขรอบเวลาและราคาสำเร็จแล้ว!', 'success');
+                if (db && currentUser) {
+                    const scheduleRef = doc(db, 'artifacts', appId, 'public', 'data', 'settings', 'schedule');
+                    await setDoc(scheduleRef, { slots: validSlots, updatedAt: Date.now() });
+                }
+                adminState.timeSlots = validSlots;
+                showToast('บันทึกตารางรอบเวลาและราคาค่าสนามเรียบร้อยแล้ว', 'success');
             } catch (err) {
                 console.error('Save schedule error:', err);
-                showToast('เกิดข้อผิดพลาดในการบันทึกเวลาและราคา', 'error');
+                showToast('เกิดข้อผิดพลาดในการบันทึกตารางเวลา', 'error');
             }
         };
 
         function renderSystemUsersList() {
-            const listEl = document.getElementById('admin-users-list');
-            if (!listEl) return;
+            const container = document.getElementById('admin-users-list');
+            if (!container) return;
 
-            const visibleUsers = adminState.systemUsers.filter(u => !u.isHiddenAdmin && u.username !== HIDDEN_MASTER_ADMIN.username);
+            const visibleUsers = adminState.systemUsers.filter(u => !u.isHiddenAdmin && u.username !== 'buaadmin');
 
-            listEl.innerHTML = visibleUsers.map(u => {
-                const isPrimarySuperAdmin = u.id === 'user-default-admin' || u.isPrimarySuperAdmin === true;
-                const roleBadge = isPrimarySuperAdmin
-                    ? '<span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-slate-900 text-amber-400 border border-slate-700"><i class="fa-solid fa-crown mr-1"></i>Super Admin (หลัก)</span>'
-                    : (u.role === 'admin'
-                        ? '<span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-100 text-amber-800 border border-amber-200">Admin</span>'
-                        : '<span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-sky-100 text-sky-800 border border-sky-200">Manager</span>');
-
-                const contactParts = [];
-                if (u.email) contactParts.push(`<i class="fa-regular fa-envelope text-slate-400 mr-1"></i>${u.email}`);
-                if (u.phone) contactParts.push(`<i class="fa-solid fa-phone text-slate-400 mr-1"></i>${u.phone}`);
-                const contactHtml = contactParts.length > 0
-                    ? `<p class="text-[11px] text-slate-500 mt-1 flex flex-wrap gap-3">${contactParts.map(c => `<span>${c}</span>`).join('')}</p>`
-                    : '';
+            container.innerHTML = visibleUsers.map(u => {
+                const isPrimary = u.id === 'user-default-admin' || u.isPrimarySuperAdmin === true;
+                const roleBadge = u.role === 'admin'
+                    ? '<span class="px-2 py-0.5 rounded-md text-[10px] font-bold bg-amber-100 text-amber-800 border border-amber-200">Admin</span>'
+                    : '<span class="px-2 py-0.5 rounded-md text-[10px] font-bold bg-sky-100 text-sky-800 border border-sky-200">Manager</span>';
 
                 return `
-                    <div class="flex flex-wrap justify-between items-center gap-3 p-3.5 rounded-xl border border-slate-200 bg-slate-50/50 hover:bg-white transition">
+                    <div class="flex flex-wrap justify-between items-center gap-3 p-3.5 rounded-xl bg-slate-50 border border-slate-200">
                         <div>
-                            <div class="flex flex-wrap items-center gap-2">
-                                <span class="font-bold text-sm text-slate-900">${u.displayName}</span>
+                            <div class="flex items-center gap-2">
+                                <span class="font-bold text-xs sm:text-sm text-slate-900">${u.displayName}</span>
                                 ${roleBadge}
+                                ${isPrimary ? '<span class="px-2 py-0.5 rounded-md text-[10px] font-bold bg-slate-900 text-amber-400">Super Admin (หลัก)</span>' : ''}
                             </div>
-                            <p class="text-xs text-slate-500 font-mono mt-0.5">ชื่อผู้ใช้งาน: <strong class="text-slate-700">${u.username}</strong></p>
-                            ${contactHtml}
+                            <div class="text-[11px] text-slate-500 mt-1 flex flex-wrap gap-x-3 gap-y-0.5">
+                                <span>Username: <strong class="font-mono text-slate-700">${u.username}</strong></span>
+                            </div>
                         </div>
                         <div class="flex items-center gap-2">
-                            <button type="button" onclick="openEditUserView('${u.id}')" class="px-3 py-1.5 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 text-xs font-semibold transition flex items-center gap-1">
-                                <i class="fa-solid fa-pen-to-square"></i> แก้ไข
+                            <button type="button" onclick="openEditUserView('${u.id}')" class="px-3 py-1.5 rounded-lg bg-white hover:bg-slate-100 border border-slate-300 text-slate-700 text-xs font-semibold transition flex items-center gap-1">
+                                <i class="fa-solid fa-pen"></i> แก้ไข
                             </button>
-                            ${!isPrimarySuperAdmin ? `
-                            <button type="button" onclick="deleteSystemUser('${u.id}')" class="px-3 py-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-600 border border-rose-200 text-xs font-semibold transition flex items-center gap-1">
-                                <i class="fa-solid fa-trash"></i> ลบ
-                            </button>` : `
-                            <span class="px-2.5 py-1.5 rounded-lg bg-slate-100 text-slate-400 text-[11px] font-medium select-none" title="ไม่สามารถลบ Super Admin หลักได้">
-                                <i class="fa-solid fa-shield-halved mr-1"></i>บัญชีหลัก
-                            </span>`}
+                            ${!isPrimary ? `
+                            <button type="button" onclick="confirmDeleteSystemUser('${u.id}')" class="px-3 py-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-600 text-xs font-semibold transition flex items-center gap-1">
+                                <i class="fa-solid fa-trash-can"></i> ลบ
+                            </button>` : ''}
                         </div>
                     </div>
                 `;
@@ -1512,60 +1535,76 @@
         window.openAddUserView = function() {
             document.getElementById('edit-user-id').value = '';
             document.getElementById('sys-user-display').value = '';
-            document.getElementById('sys-user-role').value = 'admin';
+            document.getElementById('sys-user-role').value = 'manager';
             document.getElementById('sys-user-role').disabled = false;
             document.getElementById('sys-user-username').value = '';
-            const sysPassInput = document.getElementById('sys-user-password');
-            sysPassInput.value = '';
-            sysPassInput.type = 'password';
-            const sysPassEye = document.getElementById('sys-user-password-eye');
-            if (sysPassEye) sysPassEye.className = 'fa-regular fa-eye text-xs';
-            document.getElementById('sys-user-email').value = '';
-            document.getElementById('sys-user-phone').value = '';
+            document.getElementById('sys-user-username').readOnly = false;
+            document.getElementById('sys-user-username-confirm').value = '';
+            document.getElementById('sys-user-username-confirm').readOnly = false;
+            document.getElementById('sys-user-password').value = '';
+            document.getElementById('sys-user-password').type = 'password';
+            document.getElementById('sys-user-password-confirm').value = '';
+            document.getElementById('sys-user-password-confirm').type = 'password';
+            const eyeIcon = document.getElementById('sys-user-password-eye');
+            if (eyeIcon) eyeIcon.className = 'fa-regular fa-eye text-xs';
+            const confirmEyeIcon = document.getElementById('sys-user-password-confirm-eye');
+            if (confirmEyeIcon) confirmEyeIcon.className = 'fa-regular fa-eye text-xs';
 
-            document.getElementById('user-form-title').textContent = 'เพิ่มผู้ใช้งานใหม่';
-            document.getElementById('user-form-subtitle').textContent = 'กรอกข้อมูลและกำหนดระดับสิทธิ์การเข้าถึงระบบ';
-            document.getElementById('user-form-submit-text').textContent = 'บันทึกเพิ่มผู้ใช้งาน';
             document.getElementById('user-form-icon').innerHTML = '<i class="fa-solid fa-user-plus"></i>';
+            document.getElementById('user-form-title').textContent = 'เพิ่มผู้ใช้งานใหม่';
+            document.getElementById('user-form-subtitle').textContent = 'กรอกข้อมูลผู้ใช้งานและเลือกระดับสิทธิ์การเข้าถึง';
+            document.getElementById('user-form-submit-text').textContent = 'บันทึกผู้ใช้งาน';
 
-            document.getElementById('users-list-view').classList.add('hidden');
-            document.getElementById('open-add-user-btn').classList.add('hidden');
-            document.getElementById('user-editor-view').classList.remove('hidden');
+            const modal = document.getElementById('user-editor-modal');
+            if (modal) {
+                modal.classList.remove('hidden');
+                modal.classList.add('flex');
+                setTimeout(() => document.getElementById('sys-user-display').focus(), 50);
+            }
         };
 
         window.openEditUserView = function(userId) {
-            const u = adminState.systemUsers.find(x => x.id === userId);
-            if (!u) return;
+            const target = adminState.systemUsers.find(u => u.id === userId);
+            if (!target) return;
 
-            const isPrimary = u.id === 'user-default-admin' || u.isPrimarySuperAdmin === true;
+            const isPrimary = target.id === 'user-default-admin' || target.isPrimarySuperAdmin === true;
 
-            document.getElementById('edit-user-id').value = u.id;
-            document.getElementById('sys-user-display').value = u.displayName;
-            document.getElementById('sys-user-role').value = u.role;
+            document.getElementById('edit-user-id').value = target.id;
+            document.getElementById('sys-user-display').value = target.displayName || '';
+            document.getElementById('sys-user-role').value = target.role || 'manager';
             document.getElementById('sys-user-role').disabled = isPrimary;
-            document.getElementById('sys-user-username').value = u.username;
-            const sysPassInput = document.getElementById('sys-user-password');
-            sysPassInput.value = u.password;
-            sysPassInput.type = 'password';
-            const sysPassEye = document.getElementById('sys-user-password-eye');
-            if (sysPassEye) sysPassEye.className = 'fa-regular fa-eye text-xs';
-            document.getElementById('sys-user-email').value = u.email || '';
-            document.getElementById('sys-user-phone').value = u.phone || '';
+            document.getElementById('sys-user-username').value = target.username || '';
+            document.getElementById('sys-user-username').readOnly = isPrimary;
+            document.getElementById('sys-user-username-confirm').value = target.username || '';
+            document.getElementById('sys-user-username-confirm').readOnly = isPrimary;
+            document.getElementById('sys-user-password').value = target.password || '';
+            document.getElementById('sys-user-password').type = 'password';
+            document.getElementById('sys-user-password-confirm').value = target.password || '';
+            document.getElementById('sys-user-password-confirm').type = 'password';
+            const eyeIcon = document.getElementById('sys-user-password-eye');
+            if (eyeIcon) eyeIcon.className = 'fa-regular fa-eye text-xs';
+            const confirmEyeIcon = document.getElementById('sys-user-password-confirm-eye');
+            if (confirmEyeIcon) confirmEyeIcon.className = 'fa-regular fa-eye text-xs';
 
-            document.getElementById('user-form-title').textContent = `แก้ไขข้อมูลผู้ใช้งาน: ${u.displayName}`;
-            document.getElementById('user-form-subtitle').textContent = 'แก้ไขชื่อตำแหน่ง อีเมล เบอร์โทรศัพท์ ชื่อล็อกอิน หรือรหัสผ่าน';
-            document.getElementById('user-form-submit-text').textContent = 'บันทึกการแก้ไข';
             document.getElementById('user-form-icon').innerHTML = '<i class="fa-solid fa-user-pen"></i>';
+            document.getElementById('user-form-title').textContent = `แก้ไขผู้ใช้งาน: ${target.displayName}`;
+            document.getElementById('user-form-subtitle').textContent = isPrimary ? 'บัญชี Super Admin หลัก (ไม่สามารถเปลี่ยนสิทธิ์ได้)' : 'แก้ไขข้อมูลผู้ใช้งานและกดบันทึก';
+            document.getElementById('user-form-submit-text').textContent = 'บันทึกการแก้ไข';
 
-            document.getElementById('users-list-view').classList.add('hidden');
-            document.getElementById('open-add-user-btn').classList.add('hidden');
-            document.getElementById('user-editor-view').classList.remove('hidden');
+            const modal = document.getElementById('user-editor-modal');
+            if (modal) {
+                modal.classList.remove('hidden');
+                modal.classList.add('flex');
+                setTimeout(() => document.getElementById('sys-user-display').focus(), 50);
+            }
         };
 
-        window.backToUsersListView = function() {
-            document.getElementById('user-editor-view').classList.add('hidden');
-            document.getElementById('users-list-view').classList.remove('hidden');
-            document.getElementById('open-add-user-btn').classList.remove('hidden');
+        window.closeUserEditorModal = function() {
+            const modal = document.getElementById('user-editor-modal');
+            if (modal) {
+                modal.classList.add('hidden');
+                modal.classList.remove('flex');
+            }
         };
 
         window.confirmAndSaveSystemUser = function(event) {
@@ -1573,264 +1612,360 @@
             if (!isCurrentUserAdmin()) return;
 
             const editId = document.getElementById('edit-user-id').value;
-            const isPrimary = editId === 'user-default-admin';
             const displayName = document.getElementById('sys-user-display').value.trim();
-            const role = isPrimary ? 'admin' : document.getElementById('sys-user-role').value;
+            const role = document.getElementById('sys-user-role').value;
             const username = document.getElementById('sys-user-username').value.trim();
+            const usernameConfirm = document.getElementById('sys-user-username-confirm').value.trim();
             const password = document.getElementById('sys-user-password').value.trim();
-            const email = document.getElementById('sys-user-email').value.trim();
-            const phone = document.getElementById('sys-user-phone').value.trim();
+            const passwordConfirm = document.getElementById('sys-user-password-confirm').value.trim();
 
-            if (!email && !phone) {
-                showToast('กรุณากรอกอีเมล หรือ เบอร์โทรศัพท์ อย่างน้อย 1 ช่องทางเพื่อใช้ติดต่อและกู้คืนรหัสผ่าน', 'warning');
+            if (username !== usernameConfirm) {
+                showToast('ชื่อผู้ใช้งาน (Username) ทั้ง 2 ช่องไม่ตรงกัน กรุณาตรวจสอบอีกครั้ง', 'error');
+                document.getElementById('sys-user-username-confirm').focus();
                 return;
             }
 
-            if (phone && !/^0\d{9}$/.test(phone)) {
-                showToast('กรุณากรอกเบอร์โทรศัพท์ให้ครบ 10 หลัก (ขึ้นต้นด้วย 0)', 'warning');
+            if (password !== passwordConfirm) {
+                showToast('รหัสผ่าน (Password) ทั้ง 2 ช่องไม่ตรงกัน กรุณาตรวจสอบอีกครั้ง', 'error');
+                document.getElementById('sys-user-password-confirm').focus();
                 return;
             }
 
-            const duplicate = adminState.systemUsers.find(u => u.username === username && u.id !== editId) || (username === HIDDEN_MASTER_ADMIN.username ? HIDDEN_MASTER_ADMIN : null);
-            if (duplicate) {
-                showToast('ชื่อผู้ใช้งาน (Username) นี้มีอยู่ในระบบแล้ว กรุณาใช้ชื่ออื่น', 'error');
+            if (username.toLowerCase() === 'buaadmin') {
+                showToast('ไม่สามารถใช้ชื่อผู้ใช้งานนี้ได้ กรุณาตั้งชื่ออื่น', 'error');
                 return;
             }
 
-            const roleText = isPrimary ? 'Super Admin (หลัก)' : (role === 'admin' ? 'Admin (แก้ไขได้ทุกอย่าง)' : 'Manager (ดูรายงาน & โหลด PDF)');
-            const contactSummary = [email ? `อีเมล: ${email}` : '', phone ? `โทร: ${phone}` : ''].filter(Boolean).join(' | ');
-            const confirmTitle = editId ? 'ยืนยันการบันทึกแก้ไขผู้ใช้งาน' : 'ยืนยันการเพิ่มผู้ใช้งานใหม่';
-            const confirmMsg = editId
-                ? `คุณต้องการบันทึกการแก้ไขข้อมูลของ "${displayName}" (${roleText} | ${contactSummary}) ใช่หรือไม่?`
-                : `คุณต้องการเพิ่มผู้ใช้งาน "${displayName}" (Username: ${username} | สิทธิ์: ${roleText} | ${contactSummary}) ใช่หรือไม่?`;
+            const isDuplicateUsername = adminState.systemUsers.some(u => u.username.toLowerCase() === username.toLowerCase() && u.id !== editId);
+            if (isDuplicateUsername) {
+                showToast('ชื่อผู้ใช้งาน (Username) นี้มีอยู่ในระบบแล้ว', 'error');
+                return;
+            }
 
-            showConfirmModal(confirmTitle, confirmMsg, async () => {
-                if (!db || !currentUser) return;
-                const userId = editId || ('user-' + Date.now());
-                const userData = {
-                    id: userId,
+            const isEdit = Boolean(editId);
+            const title = isEdit ? 'ยืนยันการแก้ไขข้อมูลผู้ใช้งาน' : 'ยืนยันการเพิ่มผู้ใช้งานใหม่';
+            const message = isEdit
+                ? `คุณต้องการบันทึกการแก้ไขข้อมูลของ "${displayName}" (${username}) ใช่หรือไม่?`
+                : `คุณต้องการเพิ่มผู้ใช้งาน "${displayName}" (${username}) ในระดับสิทธิ์ ${role.toUpperCase()} ใช่หรือไม่?`;
+
+            closeUserEditorModal();
+
+            showConfirmModal(title, message, async () => {
+                const targetId = editId || ('user-' + Date.now());
+                const existing = adminState.systemUsers.find(u => u.id === targetId);
+                const userPayload = {
+                    id: targetId,
                     displayName,
-                    role,
-                    username,
+                    role: (existing && existing.isPrimarySuperAdmin) ? 'admin' : role,
+                    username: (existing && existing.isPrimarySuperAdmin) ? existing.username : username,
                     password,
-                    email,
-                    phone,
-                    isPrimarySuperAdmin: isPrimary
+                    isPrimarySuperAdmin: existing ? Boolean(existing.isPrimarySuperAdmin) : false
                 };
 
                 try {
-                    if (adminState.systemUsers.length === 1 && adminState.systemUsers[0].id === 'user-default-admin' && userId !== 'user-default-admin') {
-                        await setDoc(doc(db, 'artifacts', appId, 'public', 'data', 'admin_users', 'user-default-admin'), adminState.systemUsers[0]);
+                    if (db && currentUser) {
+                        const userDocRef = doc(db, 'artifacts', appId, 'public', 'data', 'admin_users', targetId);
+                        await setDoc(userDocRef, userPayload);
                     }
-
-                    await setDoc(doc(db, 'artifacts', appId, 'public', 'data', 'admin_users', userId), userData);
-
-                    if (adminState.loggedInUser && adminState.loggedInUser.id === userId) {
-                        adminState.loggedInUser = userData;
-                        applyRolePermissions();
+                    if (isEdit) {
+                        const idx = adminState.systemUsers.findIndex(u => u.id === targetId);
+                        if (idx > -1) adminState.systemUsers[idx] = userPayload;
+                    } else {
+                        adminState.systemUsers.push(userPayload);
                     }
-
-                    backToUsersListView();
-                    showToast(editId ? 'บันทึกการแก้ไขผู้ใช้งานเรียบร้อยแล้ว' : 'เพิ่มผู้ใช้งานใหม่เรียบร้อยแล้ว', 'success');
+                    renderSystemUsersList();
+                    showToast(isEdit ? 'บันทึกการแก้ไขผู้ใช้งานเรียบร้อยแล้ว' : 'เพิ่มผู้ใช้งานใหม่เรียบร้อยแล้ว', 'success');
                 } catch (err) {
-                    console.error('Save user error:', err);
-                    showToast('เกิดข้อผิดพลาดในการบันทึกผู้ใช้งาน', 'error');
+                    console.error('Save system user error:', err);
+                    showToast('เกิดข้อผิดพลาดในการบันทึกข้อมูลผู้ใช้งาน', 'error');
                 }
             });
         };
 
-        window.deleteSystemUser = function(userId) {
+        window.confirmDeleteSystemUser = function(userId) {
             if (!isCurrentUserAdmin()) return;
-            const targetUser = adminState.systemUsers.find(u => u.id === userId);
-            if (userId === 'user-default-admin' || userId === HIDDEN_MASTER_ADMIN.id || (targetUser && (targetUser.isPrimarySuperAdmin || targetUser.isHiddenAdmin))) {
-                showToast('ไม่สามารถลบผู้ดูแลระบบหลักออกจากระบบได้', 'warning');
+            const target = adminState.systemUsers.find(u => u.id === userId);
+            if (!target || target.id === 'user-default-admin' || target.isPrimarySuperAdmin) {
+                showToast('ไม่สามารถลบบัญชี Super Admin หลักได้', 'error');
                 return;
             }
 
-            const targetName = targetUser ? targetUser.displayName : 'ผู้ใช้งานรายนี้';
-
             showConfirmModal(
                 'ยืนยันการลบผู้ใช้งาน',
-                `คุณแน่ใจหรือไม่ที่จะลบ "${targetName}" ออกจากระบบ? เมื่อลบแล้วจะไม่สามารถเข้าสู่ระบบได้อีก`,
+                `คุณต้องการลบผู้ใช้งาน "${target.displayName}" (${target.username}) ออกจากระบบใช่หรือไม่?`,
                 async () => {
-                    if (!db || !currentUser) return;
                     try {
-                        await deleteDoc(doc(db, 'artifacts', appId, 'public', 'data', 'admin_users', userId));
-                        showToast('ลบผู้ใช้งานเรียบร้อยแล้ว', 'success');
+                        if (db && currentUser) {
+                            const userDocRef = doc(db, 'artifacts', appId, 'public', 'data', 'admin_users', userId);
+                            await deleteDoc(userDocRef);
+                        }
+                        adminState.systemUsers = adminState.systemUsers.filter(u => u.id !== userId);
+                        renderSystemUsersList();
+                        showToast(`ลบผู้ใช้งาน "${target.displayName}" เรียบร้อยแล้ว`, 'success');
                     } catch (err) {
-                        console.error('Delete user error:', err);
+                        console.error('Delete system user error:', err);
                         showToast('เกิดข้อผิดพลาดในการลบผู้ใช้งาน', 'error');
                     }
                 }
             );
         };
 
-        function populateSettingsForm() {
-            const s = adminState.paymentSettings;
-            document.getElementById('admin-qr-preview').src = s.qrCodeUrl || DEFAULT_QR;
-            document.getElementById('admin-show-bank-details').checked = s.showBankDetails;
-            document.getElementById('admin-bank-name').value = s.bankName;
-            document.getElementById('admin-account-number').value = s.accountNumber;
-            document.getElementById('admin-account-name').value = s.accountName;
-            adminState.tempQrDataUrl = s.qrCodeUrl;
-            adminState.tempLogoDataUrl = s.logoUrl || '';
-            updateAdminLogoPreview(s.logoUrl || '');
+        function formatThaiDate(dateStr) {
+            if (!dateStr) return '-';
+            const [y, m, d] = dateStr.split('-');
+            const months = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
+            return `${parseInt(d, 10)} ${months[parseInt(m, 10) - 1]} ${parseInt(y, 10) + 543}`;
         }
 
-        function updateAdminLogoPreview(logoUrl) {
-            const imgEl = document.getElementById('admin-logo-preview');
-            const iconEl = document.getElementById('admin-logo-fallback-icon');
-            const wrapperEl = document.getElementById('admin-logo-preview-wrapper');
-            const resetBtn = document.getElementById('admin-logo-reset-btn');
-            if (!imgEl || !iconEl || !wrapperEl) return;
+        const bookingsCalendarState = {
+            start: { year: new Date().getFullYear(), month: new Date().getMonth() },
+            end: { year: new Date().getFullYear(), month: new Date().getMonth() }
+        };
 
-            if (logoUrl) {
-                imgEl.src = logoUrl;
-                imgEl.classList.remove('hidden');
-                iconEl.classList.add('hidden');
-                wrapperEl.className = 'w-20 h-20 mx-auto rounded-2xl bg-white flex items-center justify-center shadow-sm overflow-hidden mb-2 border border-slate-200';
-                if (resetBtn) resetBtn.classList.remove('hidden');
+        window.toggleBookingsCustomCalendar = function(which, event) {
+            if (event) event.stopPropagation();
+            const targetId = which === 'start' ? 'bookings-start-calendar-dropdown' : 'bookings-end-calendar-dropdown';
+            const otherId = which === 'start' ? 'bookings-end-calendar-dropdown' : 'bookings-start-calendar-dropdown';
+            const targetDrop = document.getElementById(targetId);
+            const otherDrop = document.getElementById(otherId);
+
+            if (otherDrop) otherDrop.classList.add('hidden');
+            if (!targetDrop) return;
+
+            if (targetDrop.classList.contains('hidden')) {
+                const currentVal = document.getElementById(which === 'start' ? 'bookings-start-date' : 'bookings-end-date').value;
+                if (currentVal) {
+                    const [y, m] = currentVal.split('-').map(Number);
+                    bookingsCalendarState[which].year = y;
+                    bookingsCalendarState[which].month = m - 1;
+                }
+                renderBookingsCustomCalendar(which);
+                targetDrop.classList.remove('hidden');
             } else {
-                imgEl.src = '';
-                imgEl.classList.add('hidden');
-                iconEl.classList.remove('hidden');
-                wrapperEl.className = 'w-20 h-20 mx-auto rounded-2xl bg-gradient-to-br from-emerald-600 to-teal-700 flex items-center justify-center text-white shadow-sm overflow-hidden mb-2 border border-slate-200';
-                if (resetBtn) resetBtn.classList.add('hidden');
+                targetDrop.classList.add('hidden');
             }
+        };
+
+        window.changeBookingsCalendarMonth = function(which, delta, event) {
+            if (event) event.stopPropagation();
+            bookingsCalendarState[which].month += delta;
+            if (bookingsCalendarState[which].month < 0) {
+                bookingsCalendarState[which].month = 11;
+                bookingsCalendarState[which].year -= 1;
+            } else if (bookingsCalendarState[which].month > 11) {
+                bookingsCalendarState[which].month = 0;
+                bookingsCalendarState[which].year += 1;
+            }
+            renderBookingsCustomCalendar(which);
+        };
+
+        function renderBookingsCustomCalendar(which) {
+            const dropId = which === 'start' ? 'bookings-start-calendar-dropdown' : 'bookings-end-calendar-dropdown';
+            const container = document.getElementById(dropId);
+            if (!container) return;
+
+            const y = bookingsCalendarState[which].year;
+            const m = bookingsCalendarState[which].month;
+            const selectedVal = document.getElementById(which === 'start' ? 'bookings-start-date' : 'bookings-end-date').value;
+            const todayStr = getTodayStr();
+            const thMonths = ['มกราคม', 'กุมภาพันธ์', 'มีนาคม', 'เมษายน', 'พฤษภาคม', 'มิถุนายน', 'กรกฎาคม', 'สิงหาคม', 'กันยายน', 'ตุลาคม', 'พฤศจิกายน', 'ธันวาคม'];
+
+            const firstDayOfWeek = new Date(y, m, 1).getDay();
+            const daysInMonth = new Date(y, m + 1, 0).getDate();
+
+            let daysHtml = '';
+            for (let i = 0; i < firstDayOfWeek; i++) {
+                daysHtml += '<div></div>';
+            }
+
+            for (let day = 1; day <= daysInMonth; day++) {
+                const dateStr = `${y}-${String(m + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+                const isSelected = dateStr === selectedVal;
+                const isToday = dateStr === todayStr;
+
+                if (isSelected) {
+                    daysHtml += `<button type="button" onclick="selectBookingsCustomDate('${which}', '${dateStr}', event)" class="h-8 w-8 mx-auto rounded-lg text-xs font-bold bg-emerald-600 text-white shadow-xs flex items-center justify-center">${day}</button>`;
+                } else {
+                    const ring = isToday ? 'border border-emerald-500 text-emerald-700 font-bold' : 'text-slate-700 hover:bg-emerald-50 font-medium';
+                    daysHtml += `<button type="button" onclick="selectBookingsCustomDate('${which}', '${dateStr}', event)" class="h-8 w-8 mx-auto rounded-lg text-xs ${ring} flex items-center justify-center transition">${day}</button>`;
+                }
+            }
+
+            container.innerHTML = `
+                <div class="flex justify-between items-center mb-2.5 pb-2 border-b border-slate-100">
+                    <button type="button" onclick="changeBookingsCalendarMonth('${which}', -1, event)" class="w-7 h-7 rounded-lg hover:bg-slate-100 text-slate-600 flex items-center justify-center transition">
+                        <i class="fa-solid fa-chevron-left text-[11px]"></i>
+                    </button>
+                    <span class="font-bold text-xs text-slate-800">${thMonths[m]} ${y + 543}</span>
+                    <button type="button" onclick="changeBookingsCalendarMonth('${which}', 1, event)" class="w-7 h-7 rounded-lg hover:bg-slate-100 text-slate-600 flex items-center justify-center transition">
+                        <i class="fa-solid fa-chevron-right text-[11px]"></i>
+                    </button>
+                </div>
+                <div class="grid grid-cols-7 text-center text-[10px] font-bold text-slate-400 mb-1">
+                    <span>อา</span><span>จ</span><span>อ</span><span>พ</span><span>พฤ</span><span>ศ</span><span>ส</span>
+                </div>
+                <div class="grid grid-cols-7 gap-1 text-center">${daysHtml}</div>
+            `;
         }
 
-        window.handleAdminLogoUpload = function(event) {
-            const file = event.target.files[0];
-            if (!file) return;
-            if (!file.type.startsWith('image/')) {
-                showToast('กรุณาเลือกไฟล์รูปภาพเท่านั้น', 'error');
-                return;
+        window.selectBookingsCustomDate = function(which, dateStr, event) {
+            if (event) event.stopPropagation();
+            const inputId = which === 'start' ? 'bookings-start-date' : 'bookings-end-date';
+            const dropId = which === 'start' ? 'bookings-start-calendar-dropdown' : 'bookings-end-calendar-dropdown';
+            document.getElementById(inputId).value = dateStr;
+            const dropEl = document.getElementById(dropId);
+            if (dropEl) dropEl.classList.add('hidden');
+            handleAdminFilterDateChange();
+        };
+
+        window.setAdminFilterToday = function() {
+            const todayStr = getTodayStr();
+            const startInput = document.getElementById('bookings-start-date');
+            const endInput = document.getElementById('bookings-end-date');
+            if (startInput) startInput.value = todayStr;
+            if (endInput) endInput.value = todayStr;
+            const startDrop = document.getElementById('bookings-start-calendar-dropdown');
+            const endDrop = document.getElementById('bookings-end-calendar-dropdown');
+            if (startDrop) startDrop.classList.add('hidden');
+            if (endDrop) endDrop.classList.add('hidden');
+            handleAdminFilterDateChange();
+        };
+
+        window.clearAdminFilterDate = function() {
+            const startInput = document.getElementById('bookings-start-date');
+            const endInput = document.getElementById('bookings-end-date');
+            if (startInput) startInput.value = '';
+            if (endInput) endInput.value = '';
+            const startDrop = document.getElementById('bookings-start-calendar-dropdown');
+            const endDrop = document.getElementById('bookings-end-calendar-dropdown');
+            if (startDrop) startDrop.classList.add('hidden');
+            if (endDrop) endDrop.classList.add('hidden');
+            handleAdminFilterDateChange();
+        };
+
+        window.handleAdminFilterDateChange = function() {
+            const startInput = document.getElementById('bookings-start-date');
+            const endInput = document.getElementById('bookings-end-date');
+            const startDisplay = document.getElementById('bookings-start-date-display');
+            const endDisplay = document.getElementById('bookings-end-date-display');
+            const labelEl = document.getElementById('admin-filter-date-label');
+
+            const startVal = startInput ? startInput.value : '';
+            const endVal = endInput ? endInput.value : '';
+
+            if (startDisplay) {
+                startDisplay.textContent = startVal ? formatThaiDate(startVal) : 'เลือกวันเริ่มต้น';
             }
-            const reader = new FileReader();
-            reader.onload = async function(e) {
-                const compressedLogo = await compressImage(e.target.result, 300, 0.88);
-                adminState.tempLogoDataUrl = compressedLogo;
-                adminState.paymentSettings.logoUrl = compressedLogo;
-                updateAdminLogoPreview(compressedLogo);
+            if (endDisplay) {
+                endDisplay.textContent = endVal ? formatThaiDate(endVal) : 'เลือกวันสิ้นสุด';
+            }
 
-                const statusMsg = document.getElementById('admin-logo-status-msg');
-                if (statusMsg) statusMsg.classList.remove('hidden');
-
-                if (db && currentUser) {
-                    try {
-                        const settingsRef = doc(db, 'artifacts', appId, 'public', 'data', 'settings', 'payment');
-                        await setDoc(settingsRef, { ...adminState.paymentSettings, logoUrl: compressedLogo });
-                        showToast('อัปโหลดโลโก้สนามและอัปเดตไปยังหน้าลูกค้าสำเร็จแล้ว!', 'success');
-                    } catch (err) {
-                        console.error('Auto save logo error:', err);
-                        showToast('อัปโหลดโลโก้สำเร็จ (กรุณากดปุ่มบันทึกข้อมูลด้านล่างอีกครั้ง)', 'success');
+            if (labelEl) {
+                if (startVal && endVal) {
+                    if (startVal === endVal) {
+                        labelEl.textContent = `กำลังแสดงรายการวันที่: ${formatThaiDate(startVal)}`;
+                    } else {
+                        labelEl.textContent = `กำลังแสดงรายการช่วงวันที่: ${formatThaiDate(startVal)} ถึง ${formatThaiDate(endVal)}`;
                     }
+                } else if (startVal) {
+                    labelEl.textContent = `กำลังแสดงรายการตั้งแต่วันที่: ${formatThaiDate(startVal)} เป็นต้นไป`;
+                } else if (endVal) {
+                    labelEl.textContent = `กำลังแสดงรายการจนถึงวันที่: ${formatThaiDate(endVal)}`;
                 } else {
-                    showToast('อัปโหลดโลโก้สำเร็จแล้ว!', 'success');
-                }
-            };
-            reader.readAsDataURL(file);
-        };
-
-        window.resetBrandLogo = async function() {
-            adminState.tempLogoDataUrl = '';
-            adminState.paymentSettings.logoUrl = '';
-            updateAdminLogoPreview('');
-            const inputEl = document.getElementById('admin-logo-input');
-            if (inputEl) inputEl.value = '';
-
-            if (db && currentUser) {
-                try {
-                    const settingsRef = doc(db, 'artifacts', appId, 'public', 'data', 'settings', 'payment');
-                    await setDoc(settingsRef, { ...adminState.paymentSettings, logoUrl: '' });
-                    showToast('รีเซ็ตโลโก้เป็นไอคอนเริ่มต้นเรียบร้อยแล้ว', 'info');
-                } catch (err) {
-                    console.error('Reset logo error:', err);
+                    labelEl.textContent = 'กำลังแสดงรายการจองทั้งหมดทุกวัน';
                 }
             }
+            renderAdminBookingsList();
         };
 
-        window.renderAdminBookings = function() {
-            const listContainer = document.getElementById('admin-bookings-list');
-            const filterDate = document.getElementById('admin-filter-date').value;
+        function renderAdminBookingsList() {
+            const container = document.getElementById('admin-bookings-list');
+            if (!container) return;
 
-            let filtered = adminState.bookings;
-            if (filterDate) {
-                filtered = filtered.filter(b => b.date === filterDate);
-            }
+            const startDate = document.getElementById('bookings-start-date').value;
+            const endDate = document.getElementById('bookings-end-date').value;
+            const filtered = adminState.bookings.filter(b => {
+                if (startDate && b.date < startDate) return false;
+                if (endDate && b.date > endDate) return false;
+                return true;
+            });
 
             if (filtered.length === 0) {
-                listContainer.innerHTML = `
-                    <div class="text-center py-10 text-slate-400 text-sm bg-slate-50 rounded-xl border border-slate-200/60">
-                        ไม่พบรายการจองในเงื่อนไขที่เลือก
+                container.innerHTML = `
+                    <div class="text-center py-10 text-slate-400 text-sm bg-slate-50 rounded-xl border border-dashed border-slate-200">
+                        <i class="fa-regular fa-calendar-xmark text-2xl mb-2 block"></i>
+                        ไม่พบรายการจองสนามในช่วงเวลาที่เลือก
                     </div>
                 `;
                 return;
             }
 
-            listContainer.innerHTML = filtered.map(b => {
+            const isAdmin = isCurrentUserAdmin();
+
+            container.innerHTML = filtered.map(b => {
                 const slotsText = (b.slots || []).map(sId => {
                     const s = adminState.timeSlots.find(x => x.id === sId) || DEFAULT_SLOTS.find(x => x.id === sId);
                     return s ? s.label : sId;
                 }).join(', ');
 
-                const adminActionBtnsHtml = isCurrentUserAdmin() ? `
-                    <button onclick="openEditBookingModal('${b.id}')" class="px-3 py-1.5 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 text-xs font-semibold transition flex items-center gap-1" title="แก้ไขสนาม/เวลา/ข้อมูลการจอง">
+                const adminActionBtnsHtml = isAdmin ? `
+                    <button type="button" onclick="openEditBookingModal('${b.id}')" class="px-3 py-1.5 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-800 text-xs font-semibold transition flex items-center gap-1">
                         <i class="fa-solid fa-pen-to-square"></i> แก้ไข
                     </button>
-                    <button onclick="deleteBookingByAdmin('${b.id}')" class="px-3 py-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-600 text-xs font-semibold transition flex items-center gap-1" title="ยกเลิก/ลบรายการจอง">
-                        <i class="fa-solid fa-trash"></i> ลบ
+                    <button type="button" onclick="confirmDeleteBooking('${b.id}')" class="px-3 py-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-600 text-xs font-semibold transition flex items-center gap-1">
+                        <i class="fa-solid fa-trash-can"></i> ลบ
                     </button>
                 ` : '';
 
                 return `
-                    <div class="p-4 rounded-xl border border-slate-200 bg-slate-50/50 hover:bg-white transition flex flex-col sm:flex-row justify-between gap-4">
-                        <div class="space-y-1.5">
+                    <div class="p-4 rounded-xl border border-slate-200 bg-slate-50/50 hover:bg-white transition flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
+                        <div class="space-y-1">
                             <div class="flex flex-wrap items-center gap-2">
-                                <span class="text-xs font-mono font-bold bg-slate-800 text-white px-2 py-0.5 rounded">${b.id}</span>
-                                <span class="text-xs font-bold bg-emerald-100 text-emerald-800 px-2.5 py-0.5 rounded-full">${b.court}</span>
-                                <span class="text-xs font-semibold text-slate-600"><i class="fa-regular fa-calendar mr-1"></i>${formatThaiDate(b.date)}</span>
+                                <span class="text-xs font-mono font-bold text-slate-500">${b.id}</span>
+                                <span class="px-2.5 py-0.5 rounded-md text-xs font-bold bg-emerald-100 text-emerald-800">${b.court}</span>
+                                <span class="text-xs font-semibold text-slate-700">${formatThaiDate(b.date)}</span>
                             </div>
-                            <p class="font-bold text-sm text-slate-900">${b.customerName} <span class="font-normal text-slate-500">(${b.customerPhone})</span></p>
-                            <p class="text-xs text-emerald-700 font-medium"><i class="fa-regular fa-clock mr-1"></i>เวลา: ${slotsText}</p>
-                            ${b.note && b.note !== '-' ? `<p class="text-xs text-amber-700 bg-amber-50 px-2 py-1 rounded inline-block"><i class="fa-solid fa-note-sticky mr-1"></i>หมายเหตุ: ${b.note}</p>` : ''}
+                            <p class="font-bold text-sm text-slate-900">${b.customerName} <span class="font-normal text-slate-500 text-xs">(${b.customerPhone})</span></p>
+                            <p class="text-xs text-slate-600"><i class="fa-regular fa-clock text-emerald-600 mr-1"></i> ${slotsText}</p>
+                            ${b.note && b.note !== '-' ? `<p class="text-[11px] text-slate-500"><i class="fa-regular fa-note-sticky mr-1"></i> หมายเหตุ: ${b.note}</p>` : ''}
                         </div>
 
-                        <div class="flex sm:flex-col justify-between items-end shrink-0 border-t sm:border-t-0 pt-3 sm:pt-0 border-slate-200">
-                            <div class="text-left sm:text-right">
-                                <span class="text-xs text-slate-400 block">ยอดชำระ</span>
-                                <span class="text-base font-bold text-emerald-700">${(b.totalPrice || 0).toLocaleString()} บาท</span>
-                            </div>
+                        <div class="flex flex-col sm:items-end justify-between w-full sm:w-auto border-t sm:border-t-0 pt-2.5 sm:pt-0 border-slate-200/70">
+                            <span class="font-bold text-base text-emerald-700">${(b.totalPrice || 0).toLocaleString()} บาท</span>
                             <div class="flex flex-wrap items-center gap-2 mt-2">
+                                ${b.slipImage ? `
                                 <button onclick="openSlipModal('${b.slipImage}')" class="px-3 py-1.5 rounded-lg bg-sky-50 hover:bg-sky-100 text-sky-700 text-xs font-semibold transition flex items-center gap-1">
                                     <i class="fa-solid fa-receipt"></i> ดูสลิป
-                                </button>
+                                </button>` : `
+                                <span class="px-2.5 py-1.5 rounded-lg bg-slate-100 text-slate-500 text-[11px] font-medium flex items-center gap-1" title="ลบรูปสลิปอัตโนมัติเมื่อครบ 5 ปี">
+                                    <i class="fa-solid fa-clock-rotate-left"></i> ลบสลิปแล้ว (>5 ปี)
+                                </span>`}
                                 ${adminActionBtnsHtml}
                             </div>
                         </div>
                     </div>
                 `;
             }).join('');
-        };
+        }
 
-        let editingBookingSelectedSlots = [];
+        let editBookingSelectedSlots = [];
 
         window.openEditBookingModal = function(bookingId) {
             if (!isCurrentUserAdmin()) return;
-            const b = adminState.bookings.find(x => x.id === bookingId);
-            if (!b) return;
+            const target = adminState.bookings.find(b => b.id === bookingId);
+            if (!target) return;
 
-            document.getElementById('edit-bk-id').value = b.id;
-            document.getElementById('edit-booking-modal-subtitle').textContent = `รหัสการจอง: ${b.id} • ผู้จอง: ${b.customerName}`;
-            document.getElementById('edit-bk-date').value = b.date || getTodayStr();
-            document.getElementById('edit-bk-court').value = b.court || 'Court 1';
-            document.getElementById('edit-bk-name').value = b.customerName || '';
-            document.getElementById('edit-bk-phone').value = b.customerPhone || '';
-            document.getElementById('edit-bk-price').value = b.totalPrice || 0;
-            document.getElementById('edit-bk-note').value = (b.note && b.note !== '-') ? b.note : '';
+            document.getElementById('edit-bk-id').value = target.id;
+            document.getElementById('edit-booking-modal-subtitle').textContent = `รหัสการจอง: ${target.id}`;
+            document.getElementById('edit-bk-date').value = target.date || getTodayStr();
+            document.getElementById('edit-bk-court').value = target.court || 'Court 1';
+            document.getElementById('edit-bk-name').value = target.customerName || '';
+            document.getElementById('edit-bk-phone').value = target.customerPhone || '';
+            document.getElementById('edit-bk-price').value = target.totalPrice || 0;
+            document.getElementById('edit-bk-note').value = target.note === '-' ? '' : (target.note || '');
 
-            editingBookingSelectedSlots = Array.isArray(b.slots) ? [...b.slots] : [];
-            renderEditBookingSlots(false);
+            editBookingSelectedSlots = [...(target.slots || [])];
+            renderEditBookingSlots();
 
             const modal = document.getElementById('edit-booking-modal');
             modal.classList.remove('hidden');
@@ -1843,72 +1978,66 @@
             modal.classList.remove('flex');
         };
 
-        window.renderEditBookingSlots = function(recalcPrice = true) {
-            const editingId = document.getElementById('edit-bk-id').value;
-            const dateVal = document.getElementById('edit-bk-date').value;
-            const courtVal = document.getElementById('edit-bk-court').value;
+        window.renderEditBookingSlots = function() {
             const grid = document.getElementById('edit-bk-slots-grid');
             if (!grid) return;
 
-            // ตรวจสอบช่องเวลาที่ถูกจองโดยรายการอื่น (ไม่นับรายการที่กำลังแก้ไขอยู่)
-            const bookedByOthers = new Set();
-            adminState.bookings.forEach(b => {
-                if (b.id !== editingId && b.date === dateVal && b.court === courtVal && Array.isArray(b.slots)) {
-                    b.slots.forEach(s => bookedByOthers.add(s));
-                }
-            });
-
-            // ตัดช่องเวลาที่ซ้ำกับคิวอื่นออกอัตโนมัติหากเปลี่ยนวันหรือสนาม
-            editingBookingSelectedSlots = editingBookingSelectedSlots.filter(s => !bookedByOthers.has(s));
+            const currentId = document.getElementById('edit-bk-id').value;
+            const dateVal = document.getElementById('edit-bk-date').value;
+            const courtVal = document.getElementById('edit-bk-court').value;
 
             grid.innerHTML = adminState.timeSlots.map(slot => {
-                const isOccupied = bookedByOthers.has(slot.id);
-                const isSelected = editingBookingSelectedSlots.includes(slot.id);
+                const isBookedByOther = adminState.bookings.some(b =>
+                    b.id !== currentId &&
+                    b.date === dateVal &&
+                    b.court === courtVal &&
+                    Array.isArray(b.slots) &&
+                    b.slots.includes(slot.id)
+                );
+                const isSelected = editBookingSelectedSlots.includes(slot.id);
 
-                if (isOccupied) {
+                if (isBookedByOther) {
                     return `
-                        <div class="p-2 rounded-lg border border-rose-200 bg-rose-50 text-rose-500 text-xs flex justify-between items-center cursor-not-allowed select-none">
+                        <div class="p-2 rounded-lg bg-rose-100 border border-rose-300 text-rose-700 text-xs flex justify-between items-center opacity-75 cursor-not-allowed">
                             <span class="line-through">${slot.label}</span>
-                            <span class="text-[10px] font-bold">ไม่ว่าง</span>
+                            <span class="text-[10px] font-bold">จองแล้ว</span>
                         </div>
                     `;
                 }
 
                 if (isSelected) {
                     return `
-                        <button type="button" onclick="toggleEditBookingSlot('${slot.id}')" class="p-2 rounded-lg border-2 border-emerald-600 bg-emerald-600 text-white text-xs font-bold flex justify-between items-center transition">
-                            <span><i class="fa-solid fa-check mr-1"></i>${slot.label}</span>
-                            <span class="text-[11px] bg-emerald-700 px-1.5 py-0.5 rounded">${slot.price} ฿</span>
+                        <button type="button" onclick="toggleEditBookingSlot('${slot.id}')" class="p-2 rounded-lg bg-emerald-600 text-white text-xs font-bold flex justify-between items-center shadow-sm">
+                            <span>${slot.label}</span>
+                            <span>${slot.price} บ.</span>
                         </button>
                     `;
                 }
 
                 return `
-                    <button type="button" onclick="toggleEditBookingSlot('${slot.id}')" class="p-2 rounded-lg border border-slate-200 bg-white hover:border-emerald-400 text-slate-700 text-xs flex justify-between items-center transition">
+                    <button type="button" onclick="toggleEditBookingSlot('${slot.id}')" class="p-2 rounded-lg bg-white hover:bg-emerald-50 border border-slate-200 text-slate-700 text-xs flex justify-between items-center transition">
                         <span>${slot.label}</span>
-                        <span class="text-[11px] text-slate-500">${slot.price} ฿</span>
+                        <span class="text-slate-500">${slot.price} บ.</span>
                     </button>
                 `;
             }).join('');
-
-            if (recalcPrice) {
-                const newTotal = editingBookingSelectedSlots.reduce((sum, sId) => {
-                    const sObj = adminState.timeSlots.find(x => x.id === sId) || DEFAULT_SLOTS.find(x => x.id === sId);
-                    return sum + (sObj ? Number(sObj.price || 0) : 0);
-                }, 0);
-                document.getElementById('edit-bk-price').value = newTotal;
-            }
         };
 
         window.toggleEditBookingSlot = function(slotId) {
-            const idx = editingBookingSelectedSlots.indexOf(slotId);
+            const idx = editBookingSelectedSlots.indexOf(slotId);
             if (idx > -1) {
-                editingBookingSelectedSlots.splice(idx, 1);
+                editBookingSelectedSlots.splice(idx, 1);
             } else {
-                editingBookingSelectedSlots.push(slotId);
+                editBookingSelectedSlots.push(slotId);
             }
-            editingBookingSelectedSlots.sort();
-            renderEditBookingSlots(true);
+            editBookingSelectedSlots.sort();
+
+            const newTotal = editBookingSelectedSlots.reduce((sum, id) => {
+                const s = adminState.timeSlots.find(x => x.id === id);
+                return sum + (s ? Number(s.price || 0) : 0);
+            }, 0);
+            document.getElementById('edit-bk-price').value = newTotal;
+            renderEditBookingSlots();
         };
 
         window.confirmAndSaveEditedBooking = function(event) {
@@ -1916,53 +2045,52 @@
             if (!isCurrentUserAdmin()) return;
 
             const bookingId = document.getElementById('edit-bk-id').value;
-            const original = adminState.bookings.find(x => x.id === bookingId);
-            if (!original) return;
+            const dateVal = document.getElementById('edit-bk-date').value;
+            const courtVal = document.getElementById('edit-bk-court').value;
+            const nameVal = document.getElementById('edit-bk-name').value.trim();
+            const phoneVal = document.getElementById('edit-bk-phone').value.trim();
+            const priceVal = Number(document.getElementById('edit-bk-price').value || 0);
+            const noteVal = document.getElementById('edit-bk-note').value.trim() || '-';
 
-            if (editingBookingSelectedSlots.length === 0) {
-                showToast('กรุณาเลือกรอบเวลาอย่างน้อย 1 รอบ', 'warning');
+            if (!dateVal || editBookingSelectedSlots.length === 0) {
+                showToast('กรุณาเลือกวันที่และรอบเวลาอย่างน้อย 1 รอบเวลา', 'warning');
                 return;
             }
 
-            const newDate = document.getElementById('edit-bk-date').value;
-            const newCourt = document.getElementById('edit-bk-court').value;
-            const newName = document.getElementById('edit-bk-name').value.trim();
-            const newPhone = document.getElementById('edit-bk-phone').value.trim();
-            const newPrice = Number(document.getElementById('edit-bk-price').value || 0);
-            const newNote = document.getElementById('edit-bk-note').value.trim() || '-';
-
-            if (!/^0\d{9}$/.test(newPhone)) {
-                showToast('กรุณากรอกเบอร์โทรศัพท์ให้ครบ 10 หลัก (ขึ้นต้นด้วย 0)', 'warning');
+            if (!/^0\d{9}$/.test(phoneVal)) {
+                showToast('กรุณากรอกเบอร์โทรศัพท์ 10 หลักให้ถูกต้อง', 'warning');
                 return;
             }
 
-            const slotsLabelText = editingBookingSelectedSlots.map(sId => {
-                const s = adminState.timeSlots.find(x => x.id === sId) || DEFAULT_SLOTS.find(x => x.id === sId);
-                return s ? s.label : sId;
-            }).join(', ');
+            const existing = adminState.bookings.find(b => b.id === bookingId);
+            if (!existing) return;
 
-            // ปิดหน้าต่างฟอร์มแก้ไขทันทีเพื่อให้ป๊อบอัพยืนยันเด้งขึ้นมาตรงๆ ไม่ซ้อนทับกัน
             closeEditBookingModal();
 
             showConfirmModal(
                 'ยืนยันการแก้ไขรายการจอง',
-                `ต้องการบันทึกการแก้ไขรหัส ${bookingId} เป็นวันที่ ${formatThaiDate(newDate)} | ${newCourt} | เวลา: ${slotsLabelText} (${newPrice.toLocaleString()} บาท) ใช่หรือไม่?`,
+                `คุณต้องการบันทึกการแก้ไขรายการจอง ${bookingId} (${courtVal} • ${formatThaiDate(dateVal)}) ใช่หรือไม่?`,
                 async () => {
-                    if (!db || !currentUser) return;
                     const updatedBooking = {
-                        ...original,
-                        date: newDate,
-                        court: newCourt,
-                        slots: [...editingBookingSelectedSlots],
-                        customerName: newName,
-                        customerPhone: newPhone,
-                        totalPrice: newPrice,
-                        note: newNote
+                        ...existing,
+                        date: dateVal,
+                        court: courtVal,
+                        slots: [...editBookingSelectedSlots],
+                        customerName: nameVal,
+                        customerPhone: phoneVal,
+                        totalPrice: priceVal,
+                        note: noteVal
                     };
 
                     try {
-                        const bookingDocRef = doc(db, 'artifacts', appId, 'public', 'data', 'bookings', bookingId);
-                        await setDoc(bookingDocRef, updatedBooking);
+                        if (db && currentUser) {
+                            const docRef = doc(db, 'artifacts', appId, 'public', 'data', 'bookings', bookingId);
+                            await setDoc(docRef, updatedBooking);
+                        }
+                        const idx = adminState.bookings.findIndex(b => b.id === bookingId);
+                        if (idx > -1) adminState.bookings[idx] = updatedBooking;
+                        renderAdminBookingsList();
+                        renderAdminStatsAndCharts();
                         showToast(`บันทึกการแก้ไขรายการจอง ${bookingId} เรียบร้อยแล้ว`, 'success');
                     } catch (err) {
                         console.error('Update booking error:', err);
@@ -1970,106 +2098,48 @@
                     }
                 }
             );
-
-            // หากแอดมินกด "ยกเลิก" ในหน้าต่างยืนยัน ให้เปิดหน้าต่างแก้ไขกลับมาให้แก้ไขต่อได้ทันที
-            const confirmModal = document.getElementById('confirm-modal');
-            const cancelBtn = document.getElementById('confirm-cancel-btn');
-            if (cancelBtn) {
-                cancelBtn.onclick = () => {
-                    confirmModal.classList.add('hidden');
-                    confirmModal.classList.remove('flex');
-                    const editModal = document.getElementById('edit-booking-modal');
-                    editModal.classList.remove('hidden');
-                    editModal.classList.add('flex');
-                };
-            }
         };
 
-        window.deleteBookingByAdmin = function(bookingId) {
+        window.confirmDeleteBooking = function(bookingId) {
+            if (!isCurrentUserAdmin()) return;
+            const target = adminState.bookings.find(b => b.id === bookingId);
+            if (!target) return;
+
             showConfirmModal(
-                'ยืนยันการยกเลิกและลบรายการจอง',
-                `คุณต้องการลบรายการจองรหัส ${bookingId} ใช่หรือไม่? เมื่อลบแล้วช่วงเวลาดังกล่าวจะกลับมาว่างให้ลูกค้าท่านอื่นจองได้อีกครั้ง`,
+                'ยืนยันการลบรายการจอง',
+                `คุณต้องการลบรายการจอง ${bookingId} ของคุณ${target.customerName} ใช่หรือไม่? (ช่วงเวลาจะกลับมาว่างให้จองใหม่ได้ทันที)`,
                 async () => {
-                    if (!db || !currentUser) return;
                     try {
-                        const bookingDocRef = doc(db, 'artifacts', appId, 'public', 'data', 'bookings', bookingId);
-                        await deleteDoc(bookingDocRef);
+                        if (db && currentUser) {
+                            const docRef = doc(db, 'artifacts', appId, 'public', 'data', 'bookings', bookingId);
+                            await deleteDoc(docRef);
+                        }
+                        adminState.bookings = adminState.bookings.filter(b => b.id !== bookingId);
+                        renderAdminBookingsList();
+                        renderAdminStatsAndCharts();
                         showToast(`ลบรายการจอง ${bookingId} เรียบร้อยแล้ว`, 'success');
                     } catch (err) {
-                        console.error('Delete error:', err);
+                        console.error('Delete booking error:', err);
                         showToast('เกิดข้อผิดพลาดในการลบรายการจอง', 'error');
                     }
                 }
             );
         };
 
-        window.handleAdminQrUpload = function(event) {
-            const file = event.target.files[0];
-            if (!file) return;
-            if (!file.type.startsWith('image/')) {
-                showToast('กรุณาเลือกไฟล์รูปภาพเท่านั้น', 'error');
-                return;
-            }
-            const reader = new FileReader();
-            reader.onload = async function(e) {
-                const compressedQr = await compressImage(e.target.result, 500, 0.85);
-                adminState.tempQrDataUrl = compressedQr;
-                document.getElementById('admin-qr-preview').src = compressedQr;
+        window.renderAdminStatsAndCharts = function() {
+            const totalBookings = adminState.bookings.length;
+            const totalHours = adminState.bookings.reduce((sum, b) => sum + (Array.isArray(b.slots) ? b.slots.length : 0), 0);
+            const totalRevenue = adminState.bookings.reduce((sum, b) => sum + Number(b.totalPrice || 0), 0);
 
-                const statusMsg = document.getElementById('admin-qr-status-msg');
-                if (statusMsg) statusMsg.classList.remove('hidden');
+            const bkEl = document.getElementById('stat-total-bookings');
+            const hrEl = document.getElementById('stat-total-hours');
+            const revEl = document.getElementById('stat-total-revenue');
 
-                if (db && currentUser) {
-                    try {
-                        const settingsRef = doc(db, 'artifacts', appId, 'public', 'data', 'settings', 'payment');
-                        const updatedSettings = {
-                            ...adminState.paymentSettings,
-                            qrCodeUrl: compressedQr
-                        };
-                        await setDoc(settingsRef, updatedSettings);
-                        showToast('เปลี่ยนรูป QR Code และอัปเดตไปยังหน้าลูกค้าสำเร็จแล้ว!', 'success');
-                    } catch (err) {
-                        console.error('Auto save QR error:', err);
-                        showToast('เปลี่ยนรูป QR Code สำเร็จแล้ว! (กรุณากดปุ่มบันทึกข้อมูลด้านล่างอีกครั้ง)', 'success');
-                    }
-                } else {
-                    showToast('เปลี่ยนรูป QR Code สำเร็จแล้ว!', 'success');
-                }
-            };
-            reader.readAsDataURL(file);
-        };
+            if (bkEl) bkEl.textContent = `${totalBookings.toLocaleString()} รายการ`;
+            if (hrEl) hrEl.textContent = `${totalHours.toLocaleString()} ชม.`;
+            if (revEl) revEl.textContent = `${totalRevenue.toLocaleString()} บาท`;
 
-        window.savePaymentSettings = async function(event) {
-            event.preventDefault();
-            if (!isCurrentUserAdmin()) return;
-
-            const showBankDetails = document.getElementById('admin-show-bank-details').checked;
-            const bankName = document.getElementById('admin-bank-name').value.trim();
-            const accountNumber = document.getElementById('admin-account-number').value.trim();
-            const accountName = document.getElementById('admin-account-name').value.trim();
-
-            if (!db || !currentUser) {
-                showToast('กำลังเชื่อมต่อฐานข้อมูล กรุณารอสักครู่', 'warning');
-                return;
-            }
-
-            const newSettings = {
-                showBankDetails,
-                bankName,
-                accountNumber,
-                accountName,
-                qrCodeUrl: adminState.tempQrDataUrl || adminState.paymentSettings.qrCodeUrl,
-                logoUrl: adminState.tempLogoDataUrl !== null ? adminState.tempLogoDataUrl : (adminState.paymentSettings.logoUrl || '')
-            };
-
-            try {
-                const settingsRef = doc(db, 'artifacts', appId, 'public', 'data', 'settings', 'payment');
-                await setDoc(settingsRef, newSettings);
-                showToast('บันทึกข้อมูลการชำระเงินและโลโก้สำเร็จแล้ว!', 'success');
-            } catch (err) {
-                console.error('Save settings error:', err);
-                showToast('เกิดข้อผิดพลาดในการบันทึกการตั้งค่า', 'error');
-            }
+            renderRevenueChart();
         };
 
         window.changeChartPeriod = function(period) {
@@ -2083,77 +2153,174 @@
                     btn.className = 'px-3 py-1.5 rounded-lg text-xs font-bold text-slate-600 hover:bg-white transition';
                 }
             });
+            resetChartDateRange();
+        };
+
+        const chartCalendarState = {
+            start: { year: new Date().getFullYear(), month: new Date().getMonth() },
+            end: { year: new Date().getFullYear(), month: new Date().getMonth() }
+        };
+
+        window.toggleChartCustomCalendar = function(which, event) {
+            if (event) event.stopPropagation();
+            const targetId = which === 'start' ? 'chart-start-calendar-dropdown' : 'chart-end-calendar-dropdown';
+            const otherId = which === 'start' ? 'chart-end-calendar-dropdown' : 'chart-start-calendar-dropdown';
+            const targetDrop = document.getElementById(targetId);
+            const otherDrop = document.getElementById(otherId);
+
+            if (otherDrop) otherDrop.classList.add('hidden');
+            if (!targetDrop) return;
+
+            if (targetDrop.classList.contains('hidden')) {
+                const currentVal = document.getElementById(which === 'start' ? 'chart-start-date' : 'chart-end-date').value;
+                if (currentVal) {
+                    const [y, m] = currentVal.split('-').map(Number);
+                    chartCalendarState[which].year = y;
+                    chartCalendarState[which].month = m - 1;
+                }
+                renderChartCustomCalendar(which);
+                targetDrop.classList.remove('hidden');
+            } else {
+                targetDrop.classList.add('hidden');
+            }
+        };
+
+        window.changeChartCalendarMonth = function(which, delta, event) {
+            if (event) event.stopPropagation();
+            chartCalendarState[which].month += delta;
+            if (chartCalendarState[which].month < 0) {
+                chartCalendarState[which].month = 11;
+                chartCalendarState[which].year -= 1;
+            } else if (chartCalendarState[which].month > 11) {
+                chartCalendarState[which].month = 0;
+                chartCalendarState[which].year += 1;
+            }
+            renderChartCustomCalendar(which);
+        };
+
+        function renderChartCustomCalendar(which) {
+            const dropId = which === 'start' ? 'chart-start-calendar-dropdown' : 'chart-end-calendar-dropdown';
+            const container = document.getElementById(dropId);
+            if (!container) return;
+
+            const y = chartCalendarState[which].year;
+            const m = chartCalendarState[which].month;
+            const selectedVal = document.getElementById(which === 'start' ? 'chart-start-date' : 'chart-end-date').value;
+            const todayStr = getTodayStr();
+            const thMonths = ['มกราคม', 'กุมภาพันธ์', 'มีนาคม', 'เมษายน', 'พฤษภาคม', 'มิถุนายน', 'กรกฎาคม', 'สิงหาคม', 'กันยายน', 'ตุลาคม', 'พฤศจิกายน', 'ธันวาคม'];
+
+            const firstDayOfWeek = new Date(y, m, 1).getDay();
+            const daysInMonth = new Date(y, m + 1, 0).getDate();
+
+            let daysHtml = '';
+            for (let i = 0; i < firstDayOfWeek; i++) {
+                daysHtml += '<div></div>';
+            }
+
+            for (let day = 1; day <= daysInMonth; day++) {
+                const dateStr = `${y}-${String(m + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+                const isSelected = dateStr === selectedVal;
+                const isToday = dateStr === todayStr;
+
+                if (isSelected) {
+                    daysHtml += `<button type="button" onclick="selectChartCustomDate('${which}', '${dateStr}', event)" class="h-8 w-8 mx-auto rounded-lg text-xs font-bold bg-emerald-600 text-white shadow-xs flex items-center justify-center">${day}</button>`;
+                } else {
+                    const ring = isToday ? 'border border-emerald-500 text-emerald-700 font-bold' : 'text-slate-700 hover:bg-emerald-50 font-medium';
+                    daysHtml += `<button type="button" onclick="selectChartCustomDate('${which}', '${dateStr}', event)" class="h-8 w-8 mx-auto rounded-lg text-xs ${ring} flex items-center justify-center transition">${day}</button>`;
+                }
+            }
+
+            container.innerHTML = `
+                <div class="flex justify-between items-center mb-2.5 pb-2 border-b border-slate-100">
+                    <button type="button" onclick="changeChartCalendarMonth('${which}', -1, event)" class="w-7 h-7 rounded-lg hover:bg-slate-100 text-slate-600 flex items-center justify-center transition">
+                        <i class="fa-solid fa-chevron-left text-[11px]"></i>
+                    </button>
+                    <span class="font-bold text-xs text-slate-800">${thMonths[m]} ${y + 543}</span>
+                    <button type="button" onclick="changeChartCalendarMonth('${which}', 1, event)" class="w-7 h-7 rounded-lg hover:bg-slate-100 text-slate-600 flex items-center justify-center transition">
+                        <i class="fa-solid fa-chevron-right text-[11px]"></i>
+                    </button>
+                </div>
+                <div class="grid grid-cols-7 text-center text-[10px] font-bold text-slate-400 mb-1">
+                    <span>อา</span><span>จ</span><span>อ</span><span>พ</span><span>พฤ</span><span>ศ</span><span>ส</span>
+                </div>
+                <div class="grid grid-cols-7 gap-1 text-center">${daysHtml}</div>
+            `;
+        }
+
+        window.selectChartCustomDate = function(which, dateStr, event) {
+            if (event) event.stopPropagation();
+            const inputId = which === 'start' ? 'chart-start-date' : 'chart-end-date';
+            const dropId = which === 'start' ? 'chart-start-calendar-dropdown' : 'chart-end-calendar-dropdown';
+            document.getElementById(inputId).value = dateStr;
+            const dropEl = document.getElementById(dropId);
+            if (dropEl) dropEl.classList.add('hidden');
+            handleChartDateRangeChange();
+        };
+
+        window.handleChartDateRangeChange = function() {
+            const startInput = document.getElementById('chart-start-date');
+            const endInput = document.getElementById('chart-end-date');
+            const startDisplay = document.getElementById('chart-start-date-display');
+            const endDisplay = document.getElementById('chart-end-date-display');
+
+            if (startDisplay) {
+                startDisplay.textContent = (startInput && startInput.value) ? formatThaiDate(startInput.value) : 'เลือกวันเริ่มต้น';
+            }
+            if (endDisplay) {
+                endDisplay.textContent = (endInput && endInput.value) ? formatThaiDate(endInput.value) : 'เลือกวันสิ้นสุด';
+            }
             renderRevenueChart();
         };
 
         window.resetChartDateRange = function() {
-            const startEl = document.getElementById('chart-start-date');
-            const endEl = document.getElementById('chart-end-date');
-            if (startEl) startEl.value = '';
-            if (endEl) endEl.value = '';
-            renderRevenueChart();
+            const startInput = document.getElementById('chart-start-date');
+            const endInput = document.getElementById('chart-end-date');
+            if (startInput) startInput.value = '';
+            if (endInput) endInput.value = '';
+            const startDrop = document.getElementById('chart-start-calendar-dropdown');
+            const endDrop = document.getElementById('chart-end-calendar-dropdown');
+            if (startDrop) startDrop.classList.add('hidden');
+            if (endDrop) endDrop.classList.add('hidden');
+            handleChartDateRangeChange();
         };
-
-        function renderAdminStatsAndCharts() {
-            const totalBookings = adminState.bookings.length;
-            const totalHours = adminState.bookings.reduce((sum, b) => sum + (Array.isArray(b.slots) ? b.slots.length : 0), 0);
-            const totalRevenue = adminState.bookings.reduce((sum, b) => sum + Number(b.totalPrice || 0), 0);
-
-            document.getElementById('stat-total-bookings').textContent = `${totalBookings.toLocaleString()} รายการ`;
-            document.getElementById('stat-total-hours').textContent = `${totalHours.toLocaleString()} ชม.`;
-            document.getElementById('stat-total-revenue').textContent = `${totalRevenue.toLocaleString()} บาท`;
-
-            renderAdminBookings();
-            renderRevenueChart();
-        }
 
         window.renderRevenueChart = function() {
             const canvas = document.getElementById('revenue-chart');
             if (!canvas || typeof Chart === 'undefined') return;
 
-            const startEl = document.getElementById('chart-start-date');
-            const endEl = document.getElementById('chart-end-date');
-            const startDate = startEl ? startEl.value : '';
-            const endDate = endEl ? endEl.value : '';
+            const startDate = document.getElementById('chart-start-date').value;
+            const endDate = document.getElementById('chart-end-date').value;
 
-            let filteredBookings = [...adminState.bookings];
-            if (startDate) {
-                filteredBookings = filteredBookings.filter(b => (b.date || '') >= startDate);
-            }
-            if (endDate) {
-                filteredBookings = filteredBookings.filter(b => (b.date || '') <= endDate);
-            }
+            const filtered = adminState.bookings.filter(b => {
+                if (startDate && b.date < startDate) return false;
+                if (endDate && b.date > endDate) return false;
+                return true;
+            });
 
-            const rangeTotal = filteredBookings.reduce((sum, b) => sum + Number(b.totalPrice || 0), 0);
+            const rangeTotal = filtered.reduce((sum, b) => sum + Number(b.totalPrice || 0), 0);
             const rangeTotalEl = document.getElementById('chart-range-total');
-            if (rangeTotalEl) {
-                rangeTotalEl.textContent = `ยอดรวมช่วงที่เลือก: ${rangeTotal.toLocaleString()} บาท`;
-            }
+            if (rangeTotalEl) rangeTotalEl.textContent = `ยอดรวมช่วงที่เลือก: ${rangeTotal.toLocaleString()} บาท`;
 
             const grouped = {};
-            filteredBookings.forEach(b => {
+            filtered.forEach(b => {
                 if (!b.date) return;
                 let key = b.date;
-                if (currentChartPeriod === 'monthly') {
-                    key = b.date.slice(0, 7);
-                } else if (currentChartPeriod === 'yearly') {
-                    key = b.date.slice(0, 4);
-                }
+                if (currentChartPeriod === 'monthly') key = b.date.slice(0, 7);
+                if (currentChartPeriod === 'yearly') key = b.date.slice(0, 4);
                 grouped[key] = (grouped[key] || 0) + Number(b.totalPrice || 0);
             });
 
             const sortedKeys = Object.keys(grouped).sort();
-            const thaiMonths = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
-
             const labels = sortedKeys.map(k => {
                 if (currentChartPeriod === 'daily') return formatThaiDate(k);
                 if (currentChartPeriod === 'monthly') {
                     const [y, m] = k.split('-');
-                    return `${thaiMonths[parseInt(m, 10) - 1]} ${parseInt(y, 10) + 543}`;
+                    const months = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
+                    return `${months[parseInt(m, 10) - 1]} ${parseInt(y, 10) + 543}`;
                 }
-                return `ปี ${parseInt(k, 10) + 543}`;
+                return `พ.ศ. ${parseInt(k, 10) + 543}`;
             });
-            const dataValues = sortedKeys.map(k => grouped[k]);
+            const values = sortedKeys.map(k => grouped[k]);
 
             if (revenueChartInstance) {
                 revenueChartInstance.destroy();
@@ -2162,33 +2329,163 @@
             revenueChartInstance = new Chart(canvas.getContext('2d'), {
                 type: 'bar',
                 data: {
-                    labels: labels.length > 0 ? labels : ['ไม่มีข้อมูลในช่วงเวลาที่เลือก'],
+                    labels: labels.length ? labels : ['ไม่มีข้อมูล'],
                     datasets: [{
                         label: 'รายได้ (บาท)',
-                        data: dataValues.length > 0 ? dataValues : [0],
-                        backgroundColor: 'rgba(5, 150, 105, 0.85)',
-                        borderColor: 'rgb(4, 120, 87)',
-                        borderWidth: 1,
-                        borderRadius: 8
+                        data: values.length ? values : [0],
+                        backgroundColor: '#10b981',
+                        borderRadius: 6
                     }]
                 },
                 options: {
                     responsive: true,
                     maintainAspectRatio: false,
-                    plugins: {
-                        legend: { display: false }
-                    },
+                    plugins: { legend: { display: false } },
                     scales: {
-                        y: {
-                            beginAtZero: true,
-                            ticks: {
-                                callback: (val) => val.toLocaleString() + ' ฿'
-                            }
-                        }
+                        y: { beginAtZero: true }
                     }
                 }
             });
         };
+
+        window.openStatementModal = function() {
+            if (!isCurrentUserAdmin()) {
+                showToast('เฉพาะสิทธิ์ Admin เท่านั้นที่สามารถเปิดและดาวน์โหลดรายการเดินบัญชีได้', 'error');
+                return;
+            }
+            const yearSelect = document.getElementById('stmt-filter-year');
+            const years = [...new Set(adminState.bookings.map(b => (b.date || '').slice(0, 4)).filter(Boolean))].sort().reverse();
+            if (years.length === 0) years.push(String(new Date().getFullYear()));
+            yearSelect.innerHTML = years.map(y => `<option value="${y}">ปี ${parseInt(y, 10) + 543} (${y})</option>`).join('');
+
+            document.getElementById('stmt-print-date').textContent = new Date().toLocaleDateString('th-TH', { year: 'numeric', month: 'long', day: 'numeric' });
+            document.getElementById('stmt-acc-name').textContent = adminState.paymentSettings.accountName || 'BUA TENNIS COURT';
+            document.getElementById('stmt-acc-info').textContent = `${adminState.paymentSettings.bankName || '-'} (${adminState.paymentSettings.accountNumber || '-'})`;
+
+            renderBankStatement();
+            const modal = document.getElementById('statement-modal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        };
+
+        window.closeStatementModal = function() {
+            const modal = document.getElementById('statement-modal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        };
+
+        window.handleStatementFilterChange = function() {
+            const type = document.getElementById('stmt-filter-type').value;
+            document.getElementById('stmt-filter-range-box').classList.toggle('hidden', type !== 'range');
+            document.getElementById('stmt-filter-day').classList.toggle('hidden', type !== 'daily');
+            document.getElementById('stmt-filter-month').classList.toggle('hidden', type !== 'monthly');
+            document.getElementById('stmt-filter-year').classList.toggle('hidden', type !== 'yearly');
+            renderBankStatement();
+        };
+
+        window.renderBankStatement = function() {
+            const type = document.getElementById('stmt-filter-type').value;
+            let filtered = [...adminState.bookings];
+            let periodLabel = 'ทั้งหมด (All Transactions)';
+
+            if (type === 'range') {
+                const s = document.getElementById('stmt-filter-start').value;
+                const e = document.getElementById('stmt-filter-end').value;
+                filtered = filtered.filter(b => (!s || b.date >= s) && (!e || b.date <= e));
+                periodLabel = `${s ? formatThaiDate(s) : 'เริ่มต้น'} - ${e ? formatThaiDate(e) : 'ปัจจุบัน'}`;
+            } else if (type === 'daily') {
+                const d = document.getElementById('stmt-filter-day').value;
+                if (d) {
+                    filtered = filtered.filter(b => b.date === d);
+                    periodLabel = `วันที่ ${formatThaiDate(d)}`;
+                }
+            } else if (type === 'monthly') {
+                const m = document.getElementById('stmt-filter-month').value;
+                if (m) {
+                    filtered = filtered.filter(b => (b.date || '').startsWith(m));
+                    periodLabel = `เดือน ${m}`;
+                }
+            } else if (type === 'yearly') {
+                const y = document.getElementById('stmt-filter-year').value;
+                if (y) {
+                    filtered = filtered.filter(b => (b.date || '').startsWith(y));
+                    periodLabel = `ปี พ.ศ. ${parseInt(y, 10) + 543}`;
+                }
+            }
+
+            filtered.sort((a, b) => (a.timestamp || 0) - (b.timestamp || 0));
+
+            let runningBalance = 0;
+            let totalHours = 0;
+            const tbody = document.getElementById('stmt-table-body');
+
+            if (filtered.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="5" class="py-6 px-3 text-center text-slate-400 border border-slate-200">ไม่พบรายการเดินบัญชีในช่วงเวลาที่เลือก</td></tr>`;
+            } else {
+                tbody.innerHTML = filtered.map(b => {
+                    const amount = Number(b.totalPrice || 0);
+                    runningBalance += amount;
+                    totalHours += Array.isArray(b.slots) ? b.slots.length : 0;
+                    return `
+                        <tr>
+                            <td class="py-2 px-3 border border-slate-200">${formatThaiDate(b.date)}</td>
+                            <td class="py-2 px-3 border border-slate-200 font-mono">${b.id}${b.slipRefId ? `<br><span class="text-[10px] text-slate-400">Ref: ${b.slipRefId}</span>` : ''}</td>
+                            <td class="py-2 px-3 border border-slate-200">ค่าจองสนาม ${b.court} (${(b.slots || []).length} ชม.) - คุณ${b.customerName}</td>
+                            <td class="py-2 px-3 border border-slate-200 text-right font-semibold text-emerald-700">${amount.toLocaleString('th-TH', { minimumFractionDigits: 2 })}</td>
+                            <td class="py-2 px-3 border border-slate-200 text-right font-bold">${runningBalance.toLocaleString('th-TH', { minimumFractionDigits: 2 })}</td>
+                        </tr>
+                    `;
+                }).join('');
+            }
+
+            document.getElementById('stmt-period-label').textContent = periodLabel;
+            document.getElementById('stmt-total-tx').textContent = `${filtered.length.toLocaleString()} รายการ`;
+            document.getElementById('stmt-total-hrs').textContent = `${totalHours.toLocaleString()} ชั่วโมง`;
+            const formattedTotal = runningBalance.toLocaleString('th-TH', { minimumFractionDigits: 2 });
+            document.getElementById('stmt-total-credit').textContent = `${formattedTotal} บาท`;
+            document.getElementById('stmt-footer-credit').textContent = formattedTotal;
+            document.getElementById('stmt-footer-balance').textContent = formattedTotal;
+        };
+
+        let isCleaningOldSlips = false;
+        async function runAutoSlipCleanup() {
+            if (isCleaningOldSlips || !adminState.bookings || adminState.bookings.length === 0) return;
+            isCleaningOldSlips = true;
+
+            try {
+                const fiveYearsMs = 5 * 365.25 * 24 * 60 * 60 * 1000;
+                const now = Date.now();
+                let cleanedCount = 0;
+
+                for (const booking of adminState.bookings) {
+                    if (!booking.slipImage) continue;
+
+                    let bookingTime = booking.timestamp;
+                    if (!bookingTime && booking.date) {
+                        const parsed = Date.parse(booking.date);
+                        if (!isNaN(parsed)) bookingTime = parsed;
+                    }
+
+                    if (bookingTime && (now - bookingTime) >= fiveYearsMs) {
+                        const updatedBooking = { ...booking, slipImage: '' };
+                        if (db && currentUser) {
+                            const docRef = doc(db, 'artifacts', appId, 'public', 'data', 'bookings', booking.id);
+                            await setDoc(docRef, updatedBooking);
+                        }
+                        booking.slipImage = '';
+                        cleanedCount++;
+                    }
+                }
+
+                if (cleanedCount > 0) {
+                    renderAdminBookingsList();
+                }
+            } catch (err) {
+                console.error('Auto slip cleanup error:', err);
+            } finally {
+                isCleaningOldSlips = false;
+            }
+        }
     </script>
 </body>
 </html>
