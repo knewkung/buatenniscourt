@@ -655,7 +655,8 @@
                 selectedCourtLabel: 'สนามที่เลือก',
                 timeSlotLabel: 'รอบเวลา',
                 paidAmountLabel: 'ยอดชำระแล้ว:',
-                viewSlipBtn: 'ดูสลิปโอนเงิน'
+                viewSlipBtn: 'ดูสลิปโอนเงิน',
+                downloadReceiptBtn: 'ดาวน์โหลดใบเสร็จ'
             },
             en: {
                 slipModalTitle: 'Payment Transfer Slip',
@@ -739,7 +740,8 @@
                 selectedCourtLabel: 'Court',
                 timeSlotLabel: 'Time Slots',
                 paidAmountLabel: 'Amount Paid:',
-                viewSlipBtn: 'View Slip'
+                viewSlipBtn: 'View Slip',
+                downloadReceiptBtn: 'Download Receipt'
             }
         };
 
@@ -1739,7 +1741,10 @@
                 updateSummaryBox();
                 validateFormCompleteness();
 
-                showToast(`จองสนามสำเร็จ! รหัสการจองของคุณคือ ${bookingId}`, 'success');
+                // สร้างและดาวน์โหลดใบเสร็จการจองอัตโนมัติทันที
+                downloadBookingReceipt(newBooking);
+
+                showToast(`จองสนามสำเร็จ! รหัสการจอง ${bookingId} (ระบบบันทึกใบเสร็จให้คุณแล้ว)`, 'success');
 
                 setTimeout(() => {
                     switchCustomerTab('check');
@@ -1752,6 +1757,204 @@
             }
         };
 
+        function wrapCanvasText(ctx, text, maxWidth) {
+            const words = String(text || '').split(' ');
+            const lines = [];
+            let currentLine = '';
+            for (let i = 0; i < words.length; i++) {
+                const testLine = currentLine ? currentLine + ' ' + words[i] : words[i];
+                if (ctx.measureText(testLine).width > maxWidth && currentLine) {
+                    lines.push(currentLine);
+                    currentLine = words[i];
+                } else {
+                    currentLine = testLine;
+                }
+            }
+            if (currentLine) lines.push(currentLine);
+            return lines;
+        }
+
+        window.downloadBookingReceiptById = function(bookingId) {
+            const booking = appState.bookings.find(b => b.id === bookingId);
+            if (!booking) {
+                showToast('ไม่พบข้อมูลใบเสร็จสำหรับการจองนี้', 'error');
+                return;
+            }
+            downloadBookingReceipt(booking);
+        };
+
+        function downloadBookingReceipt(booking) {
+            try {
+                const slotsList = (booking.slots || []).map(sId => {
+                    const s = appState.timeSlots.find(x => x.id === sId) || DEFAULT_SLOTS.find(x => x.id === sId);
+                    return s ? (appState.lang === 'en' ? s.id.replace('-', ' - ') : s.label) : sId;
+                });
+
+                const canvas = document.createElement('canvas');
+                const width = 760;
+                const extraLinesHeight = Math.max(0, slotsList.length - 1) * 34;
+                const height = 980 + extraLinesHeight;
+                canvas.width = width;
+                canvas.height = height;
+
+                const ctx = canvas.getContext('2d');
+
+                // Background
+                ctx.fillStyle = '#ffffff';
+                ctx.fillRect(0, 0, width, height);
+
+                // Top Header Banner
+                ctx.fillStyle = '#065f46';
+                ctx.fillRect(0, 0, width, 165);
+
+                ctx.fillStyle = '#ffffff';
+                ctx.font = 'bold 30px Prompt, Inter, sans-serif';
+                ctx.textAlign = 'center';
+                ctx.fillText('BUA TENNIS COURT', width / 2, 66);
+
+                ctx.fillStyle = '#a7f3d0';
+                ctx.font = '600 16px Prompt, Inter, sans-serif';
+                ctx.fillText('SANKAMPHEANG • CHIANG MAI', width / 2, 98);
+
+                ctx.fillStyle = '#ffffff';
+                ctx.font = 'bold 20px Prompt, Inter, sans-serif';
+                ctx.fillText('ใบเสร็จรับเงิน / หลักฐานการจองสนาม (E-RECEIPT)', width / 2, 138);
+
+                // Status Pill
+                ctx.fillStyle = '#ecfdf5';
+                ctx.beginPath();
+                ctx.roundRect(width / 2 - 155, 190, 310, 44, 22);
+                ctx.fill();
+                ctx.strokeStyle = '#10b981';
+                ctx.lineWidth = 2;
+                ctx.stroke();
+
+                ctx.fillStyle = '#047857';
+                ctx.font = 'bold 18px Prompt, Inter, sans-serif';
+                ctx.fillText('✓ ชำระเงินและยืนยันการจองแล้ว', width / 2, 219);
+
+                // Divider
+                const drawDashedLine = (y) => {
+                    ctx.save();
+                    ctx.strokeStyle = '#cbd5e1';
+                    ctx.lineWidth = 2;
+                    ctx.setLineDash([8, 6]);
+                    ctx.beginPath();
+                    ctx.moveTo(48, y);
+                    ctx.lineTo(width - 48, y);
+                    ctx.stroke();
+                    ctx.restore();
+                };
+
+                drawDashedLine(262);
+
+                // Details Section
+                let y = 310;
+                const leftX = 56;
+                const rightX = width - 56;
+
+                const drawRow = (label, value, isBoldValue = true, valueColor = '#0f172a') => {
+                    ctx.textAlign = 'left';
+                    ctx.fillStyle = '#64748b';
+                    ctx.font = '500 20px Prompt, Inter, sans-serif';
+                    ctx.fillText(label, leftX, y);
+
+                    ctx.textAlign = 'right';
+                    ctx.fillStyle = valueColor;
+                    ctx.font = isBoldValue ? 'bold 20px Prompt, Inter, sans-serif' : '500 20px Prompt, Inter, sans-serif';
+                    ctx.fillText(value, rightX, y);
+                    y += 48;
+                };
+
+                drawRow('รหัสการจอง (Booking ID):', booking.id || '-', true, '#065f46');
+                drawRow('วันที่ทำรายการ:', booking.createdAt || new Date().toLocaleString('th-TH'), false);
+                drawRow('ชื่อผู้จอง:', booking.customerName || '-');
+                drawRow('เบอร์โทรศัพท์:', booking.customerPhone || '-');
+                drawRow('สนามที่เลือก:', booking.court || '-', true, '#047857');
+                drawRow('วันที่เข้าใช้บริการ:', formatThaiDate(booking.date), true, '#0f172a');
+
+                // Time slots multi-line
+                ctx.textAlign = 'left';
+                ctx.fillStyle = '#64748b';
+                ctx.font = '500 20px Prompt, Inter, sans-serif';
+                ctx.fillText(`รอบเวลาจอง (${slotsList.length} ชม.):`, leftX, y);
+
+                ctx.textAlign = 'right';
+                ctx.fillStyle = '#0f172a';
+                ctx.font = 'bold 20px Prompt, Inter, sans-serif';
+                if (slotsList.length === 0) {
+                    ctx.fillText('-', rightX, y);
+                    y += 48;
+                } else {
+                    slotsList.forEach((slotText, idx) => {
+                        ctx.fillText(slotText, rightX, y + idx * 34);
+                    });
+                    y += Math.max(48, slotsList.length * 34 + 14);
+                }
+
+                if (booking.note && booking.note !== '-') {
+                    const noteLines = wrapCanvasText(ctx, booking.note, 380);
+                    ctx.textAlign = 'left';
+                    ctx.fillStyle = '#64748b';
+                    ctx.font = '500 20px Prompt, Inter, sans-serif';
+                    ctx.fillText('หมายเหตุ:', leftX, y);
+
+                    ctx.textAlign = 'right';
+                    ctx.fillStyle = '#334155';
+                    ctx.font = '500 18px Prompt, Inter, sans-serif';
+                    noteLines.forEach((line, idx) => {
+                        ctx.fillText(line, rightX, y + idx * 28);
+                    });
+                    y += Math.max(48, noteLines.length * 28 + 16);
+                }
+
+                if (booking.slipRefId) {
+                    drawRow('รหัสอ้างอิงสลิป (Ref):', booking.slipRefId, false, '#475569');
+                }
+
+                drawDashedLine(y + 6);
+                y += 58;
+
+                // Total Box
+                ctx.fillStyle = '#f0fdf4';
+                ctx.beginPath();
+                ctx.roundRect(48, y - 34, width - 96, 86, 16);
+                ctx.fill();
+                ctx.strokeStyle = '#bbf7d0';
+                ctx.lineWidth = 2;
+                ctx.stroke();
+
+                ctx.textAlign = 'left';
+                ctx.fillStyle = '#064e3b';
+                ctx.font = 'bold 22px Prompt, Inter, sans-serif';
+                ctx.fillText('ยอดชำระเงินทั้งสิ้น (Total Paid)', leftX + 12, y + 16);
+
+                ctx.textAlign = 'right';
+                ctx.fillStyle = '#047857';
+                ctx.font = 'bold 30px Prompt, Inter, sans-serif';
+                ctx.fillText(`${Number(booking.totalPrice || 0).toLocaleString()} บาท`, rightX - 12, y + 18);
+
+                // Footer Note
+                ctx.textAlign = 'center';
+                ctx.fillStyle = '#64748b';
+                ctx.font = '500 16px Prompt, Inter, sans-serif';
+                ctx.fillText('กรุณาแสดงใบเสร็จนี้ต่อเจ้าหน้าที่ก่อนเข้าใช้บริการสนาม', width / 2, height - 86);
+                ctx.fillStyle = '#94a3b8';
+                ctx.font = '400 14px Prompt, Inter, sans-serif';
+                ctx.fillText('เปิดให้บริการทุกวัน 06.00 - 22.00 น. • ขอบคุณที่ใช้บริการ BUA TENNIS COURT', width / 2, height - 54);
+
+                const dataUrl = canvas.toDataURL('image/png');
+                const link = document.createElement('a');
+                link.href = dataUrl;
+                link.download = `RECEIPT-${booking.id || 'BUA-TENNIS'}.png`;
+                document.body.appendChild(link);
+                link.click();
+                document.body.removeChild(link);
+            } catch (err) {
+                console.error('Receipt generation error:', err);
+            }
+        }
+
         window.searchBookingsByPhone = function(event) {
             if (event) event.preventDefault();
             const inputPhone = document.getElementById('search-phone-input').value.trim().replace(/[-\s]/g, '');
@@ -1759,13 +1962,19 @@
 
             if (!inputPhone) return;
 
-            const matches = appState.bookings.filter(b => (b.customerPhone || '').replace(/[-\s]/g, '') === inputPhone);
+            const todayStr = getTodayStr();
+            // ซ่อนรายการเก่าที่ผ่านวันไปแล้ว แสดงเฉพาะรายการวันนี้และล่วงหน้า
+            const matches = appState.bookings
+                .filter(b => (b.customerPhone || '').replace(/[-\s]/g, '') === inputPhone && (b.date || '') >= todayStr)
+                .sort((a, b) => (a.date || '').localeCompare(b.date || '') || (b.timestamp || 0) - (a.timestamp || 0));
 
             if (matches.length === 0) {
                 container.innerHTML = `
                     <div class="text-center py-8 bg-rose-50/60 border border-rose-200 rounded-xl text-rose-700 text-sm">
                         <i class="fa-solid fa-circle-exclamation text-xl mb-1.5 block"></i>
-                        ไม่พบข้อมูลการจองสำหรับเบอร์โทรศัพท์ <strong>${inputPhone}</strong>
+                        ${appState.lang === 'en'
+                            ? `No upcoming bookings found for phone number <strong>${inputPhone}</strong>`
+                            : `ไม่พบรายการจองปัจจุบันหรือล่วงหน้าสำหรับเบอร์โทรศัพท์ <strong>${inputPhone}</strong>`}
                     </div>
                 `;
                 return;
@@ -1807,18 +2016,21 @@
                                 <span class="text-slate-700 text-xs">${b.note}</span>
                             </div>` : ''}
                         </div>
-                        <div class="flex justify-between items-center pt-3 border-t border-slate-200/70">
+                        <div class="flex flex-wrap justify-between items-center gap-2 pt-3 border-t border-slate-200/70">
                             <div>
                                 <span class="text-xs text-slate-500">${t('paidAmountLabel')}</span>
                                 <span class="font-bold text-base text-emerald-700 ml-1">${(b.totalPrice || 0).toLocaleString()} ${t('currency')}</span>
                             </div>
-                            ${b.slipImage ? `
-                            <button type="button" onclick="openSlipModal('${b.slipImage}')" class="text-xs font-semibold text-emerald-700 hover:text-emerald-800 bg-emerald-50 hover:bg-emerald-100 px-3 py-1.5 rounded-lg transition">
-                                <i class="fa-solid fa-receipt mr-1"></i> ${t('viewSlipBtn')}
-                            </button>` : `
-                            <span class="text-[11px] font-medium text-slate-400 bg-slate-100 px-2.5 py-1 rounded-lg">
-                                <i class="fa-solid fa-circle-check text-emerald-600 mr-1"></i>ชำระเงินเรียบร้อยแล้ว
-                            </span>`}
+                            <div class="flex flex-wrap items-center gap-2">
+                                <button type="button" onclick="downloadBookingReceiptById('${b.id}')" class="text-xs font-semibold text-white bg-emerald-600 hover:bg-emerald-700 px-3 py-1.5 rounded-lg transition shadow-2xs flex items-center gap-1">
+                                    <i class="fa-solid fa-file-arrow-down"></i>
+                                    <span>${t('downloadReceiptBtn')}</span>
+                                </button>
+                                ${b.slipImage ? `
+                                <button type="button" onclick="openSlipModal('${b.slipImage}')" class="text-xs font-semibold text-emerald-700 hover:text-emerald-800 bg-emerald-50 hover:bg-emerald-100 px-3 py-1.5 rounded-lg transition">
+                                    <i class="fa-solid fa-receipt mr-1"></i> ${t('viewSlipBtn')}
+                                </button>` : ''}
+                            </div>
                         </div>
                     </div>
                 `;
