@@ -642,26 +642,27 @@
                     </div>
                 </div>
 
-                <!-- 4. Brand Logo Settings (ADMIN ONLY - SEPARATE SECTION) -->
-                <div id="admin-only-logo-section" class="bg-white p-5 sm:p-6 rounded-2xl shadow-sm border border-slate-200">
-                    <h3 class="font-bold text-base text-slate-900 mb-4 pb-3 border-b border-slate-100 flex items-center gap-2">
+                <!-- 4. Brand Logo & Receipt Header Logo Settings (ADMIN ONLY) -->
+                <div id="admin-only-logo-section" class="bg-white p-5 sm:p-6 rounded-2xl shadow-sm border border-slate-200 space-y-5">
+                    <h3 class="font-bold text-base text-slate-900 pb-3 border-b border-slate-100 flex items-center gap-2">
                         <i class="fa-solid fa-image text-emerald-600"></i>
-                        <span>แก้ไขโลโก้สนาม (Brand Logo)</span>
+                        <span>แก้ไขโลโก้สนาม & โลโก้หัวใบเสร็จ</span>
                     </h3>
 
+                    <!-- 4.1 โลโก้ประจำสนาม (Brand Logo) -->
                     <div class="flex flex-col sm:flex-row items-center gap-5 bg-slate-50 border border-slate-200 rounded-xl p-4">
                         <div id="admin-logo-preview-wrapper" class="w-24 h-24 rounded-2xl bg-gradient-to-br from-emerald-600 to-teal-700 flex items-center justify-center text-white shadow-sm overflow-hidden shrink-0 border border-slate-200">
                             <i id="admin-logo-fallback-icon" class="fa-solid fa-baseball text-4xl"></i>
-                            <img id="admin-logo-preview" src="" alt="Logo Preview" class="hidden w-full h-full object-cover">
+                            <img id="admin-logo-preview" src="" alt="Logo Preview" class="hidden w-full h-full object-contain">
                         </div>
                         <div class="flex-grow text-center sm:text-left space-y-2.5 w-full">
                             <div>
-                                <p class="text-xs sm:text-sm font-bold text-slate-800">โลโก้ประจำสนาม (แสดงด้านซ้ายของชื่อ BUA TENNIS COURT หน้าลูกค้า)</p>
-                                <p class="text-[11px] text-slate-500 mt-0.5">แนะนำรูปภาพสี่เหลี่ยมจัตุรัส (PNG, JPG) เพื่อความคมชัดสวยงาม</p>
+                                <p class="text-xs sm:text-sm font-bold text-slate-800">1. โลโก้ประจำสนาม (แสดงหน้าเว็บลูกค้า & ลายน้ำพื้นหลังใบเสร็จ)</p>
+                                <p class="text-[11px] text-slate-500 mt-0.5">แนะนำรูปภาพสี่เหลี่ยมจัตุรัส (PNG พื้นหลังโปร่งใส หรือ JPG)</p>
                             </div>
                             <div class="flex flex-wrap justify-center sm:justify-start items-center gap-2">
                                 <label for="admin-logo-input" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-white text-xs font-semibold cursor-pointer transition">
-                                    <i class="fa-solid fa-upload"></i> เลือกรูปโลโก้ใหม่
+                                    <i class="fa-solid fa-upload"></i> เลือกรูปโลโก้สนาม
                                 </label>
                                 <button type="button" id="admin-logo-reset-btn" onclick="resetBrandLogo()" class="hidden px-3.5 py-2 rounded-xl bg-slate-200 hover:bg-slate-300 text-slate-700 text-xs font-semibold transition">
                                     <i class="fa-solid fa-rotate-left mr-1"></i> ใช้ไอคอนเริ่มต้น
@@ -673,6 +674,35 @@
                             <input type="file" id="admin-logo-input" accept="image/*" class="hidden" onchange="handleAdminLogoUpload(event)">
                             <div id="admin-logo-status-msg" class="hidden text-xs font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-lg py-1.5 px-3 inline-block">
                                 <i class="fa-solid fa-circle-check mr-1"></i> เลือกรูปโลโก้ใหม่แล้ว กด "บันทึกโลโก้สนาม" เพื่อยืนยัน
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- 4.2 โลโก้หัวใบเสร็จ (E-Receipt Header Logo) -->
+                    <div class="flex flex-col sm:flex-row items-center gap-5 bg-emerald-50/40 border border-emerald-200/80 rounded-xl p-4">
+                        <div class="w-24 h-24 rounded-2xl bg-[#065f46] flex items-center justify-center text-white shadow-sm overflow-hidden shrink-0 border border-emerald-700 p-2">
+                            <i id="admin-receipt-logo-fallback-icon" class="fa-solid fa-receipt text-3xl text-emerald-200"></i>
+                            <img id="admin-receipt-logo-preview" src="" alt="Receipt Header Logo Preview" class="hidden w-full h-full object-contain">
+                        </div>
+                        <div class="flex-grow text-center sm:text-left space-y-2.5 w-full">
+                            <div>
+                                <p class="text-xs sm:text-sm font-bold text-slate-800">2. โลโก้หัวใบเสร็จ (แสดงตรงหัวบิล E-Receipt ด้านซ้ายของชื่อสนาม)</p>
+                                <p class="text-[11px] text-slate-500 mt-0.5">อัปโหลดรูปโลโก้ที่ต้องการให้แสดงตรงแถบสีเขียวด้านบนของใบเสร็จลูกค้า</p>
+                            </div>
+                            <div class="flex flex-wrap justify-center sm:justify-start items-center gap-2">
+                                <label for="admin-receipt-logo-input" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-white text-xs font-semibold cursor-pointer transition">
+                                    <i class="fa-solid fa-upload"></i> เลือกรูปโลโก้หัวใบเสร็จ
+                                </label>
+                                <button type="button" id="admin-receipt-logo-reset-btn" onclick="resetReceiptHeaderLogo()" class="hidden px-3.5 py-2 rounded-xl bg-slate-200 hover:bg-slate-300 text-slate-700 text-xs font-semibold transition">
+                                    <i class="fa-solid fa-rotate-left mr-1"></i> ล้างรูปที่อัปโหลด
+                                </button>
+                                <button type="button" onclick="saveReceiptHeaderLogoSettings()" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition shadow-sm">
+                                    <i class="fa-solid fa-floppy-disk"></i> บันทึกโลโก้หัวใบเสร็จ
+                                </button>
+                            </div>
+                            <input type="file" id="admin-receipt-logo-input" accept="image/*" class="hidden" onchange="handleAdminReceiptLogoUpload(event)">
+                            <div id="admin-receipt-logo-status-msg" class="hidden text-xs font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-lg py-1.5 px-3 inline-block">
+                                <i class="fa-solid fa-circle-check mr-1"></i> เลือกรูปโลโก้หัวใบเสร็จใหม่แล้ว กด "บันทึกโลโก้หัวใบเสร็จ" เพื่อยืนยัน
                             </div>
                         </div>
                     </div>
@@ -903,7 +933,8 @@
             accountNumber: 'Merchant ID : 3349116',
             accountName: 'BUA TENNIS COURT',
             qrCodeUrl: DEFAULT_QR,
-            logoUrl: ''
+            logoUrl: '',
+            receiptHeaderLogoUrl: ''
         };
 
         const adminState = {
@@ -911,6 +942,7 @@
             loggedInUser: null,
             tempQrDataUrl: null,
             tempLogoDataUrl: null,
+            tempReceiptLogoDataUrl: null,
             timeSlots: [...DEFAULT_SLOTS],
             systemUsers: [...DEFAULT_SYSTEM_USERS],
             paymentSettings: { ...DEFAULT_SETTINGS },
@@ -1263,6 +1295,23 @@
                 logoResetBtn.classList.add('hidden');
                 logoWrapper.className = 'w-24 h-24 rounded-2xl bg-gradient-to-br from-emerald-600 to-teal-700 flex items-center justify-center text-white shadow-sm overflow-hidden shrink-0 border border-slate-200';
             }
+
+            const receiptLogoPreview = document.getElementById('admin-receipt-logo-preview');
+            const receiptLogoIcon = document.getElementById('admin-receipt-logo-fallback-icon');
+            const receiptLogoResetBtn = document.getElementById('admin-receipt-logo-reset-btn');
+            if (receiptLogoPreview && receiptLogoIcon && receiptLogoResetBtn) {
+                if (s.receiptHeaderLogoUrl) {
+                    receiptLogoPreview.src = s.receiptHeaderLogoUrl;
+                    receiptLogoPreview.classList.remove('hidden');
+                    receiptLogoIcon.classList.add('hidden');
+                    receiptLogoResetBtn.classList.remove('hidden');
+                } else {
+                    receiptLogoPreview.src = '';
+                    receiptLogoPreview.classList.add('hidden');
+                    receiptLogoIcon.classList.remove('hidden');
+                    receiptLogoResetBtn.classList.add('hidden');
+                }
+            }
         }
 
         window.handleAdminLogoUpload = function(event) {
@@ -1314,6 +1363,58 @@
             } catch (err) {
                 console.error('Save brand logo error:', err);
                 showToast('เกิดข้อผิดพลาดในการบันทึกโลโก้สนาม', 'error');
+            }
+        };
+
+        window.handleAdminReceiptLogoUpload = function(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = async function(e) {
+                const compressed = await compressImage(e.target.result, 350, 0.9);
+                adminState.tempReceiptLogoDataUrl = compressed;
+                adminState.paymentSettings.receiptHeaderLogoUrl = compressed;
+                populateSettingsForm();
+                const statusMsg = document.getElementById('admin-receipt-logo-status-msg');
+                if (statusMsg) statusMsg.classList.remove('hidden');
+                showToast('เลือกรูปโลโก้หัวใบเสร็จแล้ว กด "บันทึกโลโก้หัวใบเสร็จ" เพื่อยืนยัน', 'info');
+            };
+            reader.readAsDataURL(file);
+        };
+
+        window.resetReceiptHeaderLogo = function() {
+            adminState.tempReceiptLogoDataUrl = '';
+            adminState.paymentSettings.receiptHeaderLogoUrl = '';
+            const input = document.getElementById('admin-receipt-logo-input');
+            if (input) input.value = '';
+            const statusMsg = document.getElementById('admin-receipt-logo-status-msg');
+            if (statusMsg) statusMsg.classList.remove('hidden');
+            populateSettingsForm();
+            showToast('ล้างรูปโลโก้หัวใบเสร็จแล้ว กด "บันทึกโลโก้หัวใบเสร็จ" เพื่อยืนยัน', 'info');
+        };
+
+        window.saveReceiptHeaderLogoSettings = async function() {
+            if (!isCurrentUserAdmin()) return;
+
+            const updatedSettings = {
+                ...adminState.paymentSettings,
+                receiptHeaderLogoUrl: adminState.tempReceiptLogoDataUrl !== null ? adminState.tempReceiptLogoDataUrl : (adminState.paymentSettings.receiptHeaderLogoUrl || '')
+            };
+
+            try {
+                if (db && currentUser) {
+                    const settingsRef = doc(db, 'artifacts', appId, 'public', 'data', 'settings', 'payment');
+                    await setDoc(settingsRef, updatedSettings);
+                }
+                adminState.paymentSettings = { ...updatedSettings };
+                adminState.tempReceiptLogoDataUrl = null;
+                const statusMsg = document.getElementById('admin-receipt-logo-status-msg');
+                if (statusMsg) statusMsg.classList.add('hidden');
+                populateSettingsForm();
+                showToast('บันทึกโลโก้หัวใบเสร็จเรียบร้อยแล้ว', 'success');
+            } catch (err) {
+                console.error('Save receipt header logo error:', err);
+                showToast('เกิดข้อผิดพลาดในการบันทึกโลโก้หัวใบเสร็จ', 'error');
             }
         };
 

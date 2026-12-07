@@ -534,7 +534,8 @@
             accountNumber: 'Merchant ID : 3349116',
             accountName: 'BUA TENNIS COURT',
             qrCodeUrl: DEFAULT_QR,
-            logoUrl: ''
+            logoUrl: '',
+            receiptHeaderLogoUrl: ''
         };
 
         const BANK_NAMES = {
@@ -1800,16 +1801,16 @@
         }
 
         async function loadHeaderDriveLogo() {
-            const fileId = '1b3mQQA5vHBLQfwlPxua4RRfi5lHq-ZrM';
-            const urls = [
-                `https://drive.google.com/thumbnail?id=${fileId}&sz=w400`,
-                `https://lh3.googleusercontent.com/d/${fileId}=w400`,
-                `https://drive.google.com/uc?export=view&id=${fileId}`
-            ];
-            for (const url of urls) {
-                const loaded = await loadReceiptLogoImage(url, false);
-                if (loaded && loaded.naturalWidth > 0) {
-                    return loaded;
+            if (appState.paymentSettings.receiptHeaderLogoUrl) {
+                const customHeader = await loadReceiptLogoImage(appState.paymentSettings.receiptHeaderLogoUrl, false);
+                if (customHeader && customHeader.naturalWidth > 0) {
+                    return customHeader;
+                }
+            }
+            if (appState.paymentSettings.logoUrl) {
+                const brandLogo = await loadReceiptLogoImage(appState.paymentSettings.logoUrl, false);
+                if (brandLogo && brandLogo.naturalWidth > 0) {
+                    return brandLogo;
                 }
             }
             return null;
@@ -2131,15 +2132,46 @@
                 ctx.font = '400 14px Prompt, Inter, sans-serif';
                 ctx.fillText('เปิดให้บริการทุกวัน 06.00 - 22.00 น. • ขอบคุณที่ใช้บริการ BUA TENNIS COURT', width / 2, height - 54);
 
-                const dataUrl = canvas.toDataURL('image/png');
-                const link = document.createElement('a');
-                link.href = dataUrl;
-                link.download = `RECEIPT-${booking.id || 'BUA-TENNIS'}.png`;
-                document.body.appendChild(link);
-                link.click();
-                document.body.removeChild(link);
+                const fileName = `RECEIPT-${booking.id || 'BUA-TENNIS'}.png`;
+                const triggerDownload = (hrefUrl, isBlob = false) => {
+                    const link = document.createElement('a');
+                    link.href = hrefUrl;
+                    link.download = fileName;
+                    link.style.display = 'none';
+                    document.body.appendChild(link);
+                    link.click();
+                    document.body.removeChild(link);
+                    if (isBlob) {
+                        setTimeout(() => URL.revokeObjectURL(hrefUrl), 2000);
+                    }
+                    showToast(
+                        appState.lang === 'en'
+                            ? `Receipt (${fileName}) downloaded successfully`
+                            : `ดาวน์โหลดใบเสร็จ (${fileName}) เรียบร้อยแล้ว`,
+                        'success'
+                    );
+                };
+
+                if (canvas.toBlob) {
+                    canvas.toBlob((blob) => {
+                        if (blob) {
+                            const blobUrl = URL.createObjectURL(blob);
+                            triggerDownload(blobUrl, true);
+                        } else {
+                            triggerDownload(canvas.toDataURL('image/png'), false);
+                        }
+                    }, 'image/png');
+                } else {
+                    triggerDownload(canvas.toDataURL('image/png'), false);
+                }
             } catch (err) {
                 console.error('Receipt generation error:', err);
+                showToast(
+                    appState.lang === 'en'
+                        ? 'Unable to generate receipt. Please try again.'
+                        : 'เกิดข้อผิดพลาดในการสร้างใบเสร็จ กรุณาลองใหม่อีกครั้ง',
+                    'error'
+                );
             }
         }
 
