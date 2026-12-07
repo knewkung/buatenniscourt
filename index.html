@@ -1798,7 +1798,7 @@
         }
 
         async function loadHeaderDriveLogo() {
-            const fileId = '1NBY09-AmgPJiVpc0y-aeY5QEgtJ3SECA';
+            const fileId = '1b3mQQA5vHBLQfwlPxua4RRfi5lHq-ZrM';
             const urls = [
                 `https://lh3.googleusercontent.com/d/${fileId}=w400`,
                 `https://drive.google.com/thumbnail?id=${fileId}&sz=w400`,
@@ -1952,9 +1952,20 @@
                 ctx.fillStyle = '#065f46';
                 ctx.fillRect(0, 0, width, 210);
 
-                // Header Layout: โลโก้สีขาวบนพื้นสีเขียว อยู่ด้านซ้าย ต่อด้วย ชื่อ และที่อยู่
+                // Header Layout: จัดกลุ่ม Logo ชื่อ และที่อยู่ (Group) ให้อยู่กึ่งกลาง
                 const logoBoxSize = 94;
-                const logoX = 56;
+                const gapBetweenLogoAndText = 22;
+
+                ctx.font = 'bold 28px Prompt, Inter, sans-serif';
+                const titleWidth = ctx.measureText('BUA TENNIS COURT').width;
+                ctx.font = '600 16px Prompt, Inter, sans-serif';
+                const subtitleWidth = ctx.measureText('SANKAMPHEANG • CHIANG MAI').width;
+
+                const textBlockWidth = Math.max(titleWidth, subtitleWidth);
+                const totalGroupWidth = logoBoxSize + gapBetweenLogoAndText + textBlockWidth;
+                const groupStartX = (width - totalGroupWidth) / 2;
+
+                const logoX = groupStartX;
                 const logoY = 31;
                 const activeHeaderLogo = headerLogoImg || watermarkLogoImg;
                 const whiteLogoCanvas = activeHeaderLogo ? createWhiteLogoCanvas(activeHeaderLogo, logoBoxSize) : null;
@@ -1965,8 +1976,8 @@
                     drawDefaultTennisEmblem(ctx, logoX + logoBoxSize / 2, logoY + logoBoxSize / 2, 34, '#ffffff');
                 }
 
-                // ชื่อสนามและที่อยู่ต่อจากโลโก้ด้านซ้าย
-                const textStartX = logoX + logoBoxSize + 24;
+                // ชื่อสนามและที่อยู่ต่อจากโลโก้ภายใน Group กึ่งกลาง
+                const textStartX = logoX + logoBoxSize + gapBetweenLogoAndText;
                 ctx.textAlign = 'left';
                 ctx.fillStyle = '#ffffff';
                 ctx.font = 'bold 28px Prompt, Inter, sans-serif';
