@@ -1317,6 +1317,58 @@
             }
         };
 
+        window.handleAdminQrUpload = function(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = async function(e) {
+                const compressed = await compressImage(e.target.result, 500, 0.85);
+                adminState.tempQrDataUrl = compressed;
+                adminState.paymentSettings.qrCodeUrl = compressed;
+                const qrPreview = document.getElementById('admin-qr-preview');
+                if (qrPreview) qrPreview.src = compressed;
+                const statusMsg = document.getElementById('admin-qr-status-msg');
+                if (statusMsg) statusMsg.classList.remove('hidden');
+                showToast('อัปโหลดรูป QR Code ใหม่แล้ว กด "บันทึกข้อมูลการชำระเงิน" เพื่อยืนยัน', 'info');
+            };
+            reader.readAsDataURL(file);
+        };
+
+        window.savePaymentSettings = async function(event) {
+            if (event) event.preventDefault();
+            if (!isCurrentUserAdmin()) return;
+
+            const showBankDetails = document.getElementById('admin-show-bank-details').checked;
+            const bankName = document.getElementById('admin-bank-name').value.trim();
+            const accountNumber = document.getElementById('admin-account-number').value.trim();
+            const accountName = document.getElementById('admin-account-name').value.trim();
+
+            const updatedSettings = {
+                ...adminState.paymentSettings,
+                showBankDetails,
+                bankName,
+                accountNumber,
+                accountName,
+                qrCodeUrl: adminState.tempQrDataUrl !== null ? adminState.tempQrDataUrl : (adminState.paymentSettings.qrCodeUrl || DEFAULT_QR)
+            };
+
+            try {
+                if (db && currentUser) {
+                    const settingsRef = doc(db, 'artifacts', appId, 'public', 'data', 'settings', 'payment');
+                    await setDoc(settingsRef, updatedSettings);
+                }
+                adminState.paymentSettings = { ...updatedSettings };
+                adminState.tempQrDataUrl = null;
+                const statusMsg = document.getElementById('admin-qr-status-msg');
+                if (statusMsg) statusMsg.classList.add('hidden');
+                populateSettingsForm();
+                showToast('บันทึกข้อมูลการชำระเงิน & QR Code เรียบร้อยแล้ว', 'success');
+            } catch (err) {
+                console.error('Save payment settings error:', err);
+                showToast('เกิดข้อผิดพลาดในการบันทึกข้อมูลการชำระเงิน', 'error');
+            }
+        };
+
         function parseSlotStartMinutes(text) {
             const match = String(text || '').match(/(\d{1,2})[:.](\d{2})/);
             if (match) {
