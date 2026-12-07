@@ -79,8 +79,17 @@
                     <i class="fa-solid fa-xmark"></i>
                 </button>
             </div>
-            <div class="max-h-[70vh] overflow-auto flex justify-center bg-slate-50 rounded-xl p-2">
+            <div class="max-h-[65vh] overflow-auto flex justify-center bg-slate-50 rounded-xl p-2 mb-3">
                 <img id="modal-slip-img" src="" alt="สลิปโอนเงิน" class="max-w-full h-auto rounded-lg object-contain">
+            </div>
+            <div class="flex justify-end gap-2 pt-2 border-t border-slate-100">
+                <button type="button" onclick="downloadCurrentSlipImage()" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-xs transition shadow-sm flex items-center gap-1.5">
+                    <i class="fa-solid fa-download"></i>
+                    <span>ดาวน์โหลดรูปสลิป</span>
+                </button>
+                <button type="button" onclick="closeSlipModal()" class="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold text-xs transition">
+                    ปิด
+                </button>
             </div>
         </div>
     </div>
@@ -1021,6 +1030,7 @@
 
                     if (adminState.isLoggedIn) {
                         runAutoSlipCleanup();
+                        renderAdminBookingsList();
                         renderAdminStatsAndCharts();
                         if (prevCount > 0 && list.length > prevCount) {
                             showToast('มีรายการจองสนามเข้ามาใหม่!', 'info');
@@ -1126,6 +1136,19 @@
             const modal = document.getElementById('slip-modal');
             modal.classList.add('hidden');
             modal.classList.remove('flex');
+        };
+
+        window.downloadCurrentSlipImage = function() {
+            const imgEl = document.getElementById('modal-slip-img');
+            const src = imgEl ? imgEl.src : '';
+            if (!src) return;
+            const link = document.createElement('a');
+            link.href = src;
+            link.download = `SLIP-BUA-TENNIS-${Date.now()}.jpg`;
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+            showToast('ดาวน์โหลดรูปสลิปเรียบร้อยแล้ว', 'success');
         };
 
         window.togglePasswordVisibility = function(inputId, iconId) {
