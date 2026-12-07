@@ -109,7 +109,7 @@
                 <div class="flex items-center gap-3">
                     <div id="brand-logo-container" class="w-10 h-10 sm:w-12 sm:h-12 rounded-2xl bg-gradient-to-br from-emerald-600 to-teal-700 flex items-center justify-center text-white overflow-hidden shrink-0">
                         <i id="brand-logo-default-icon" class="fa-solid fa-baseball text-xl sm:text-2xl"></i>
-                        <img id="brand-logo-custom-img" src="" alt="BUA TENNIS COURT Logo" class="hidden w-full h-full object-cover">
+                        <img id="brand-logo-custom-img" src="" alt="BUA TENNIS COURT Logo" class="hidden w-full h-full object-contain">
                     </div>
                     <div>
                         <h1 class="font-bold text-base sm:text-xl text-slate-900 tracking-tight leading-tight">BUA TENNIS COURT</h1>
@@ -1423,7 +1423,7 @@
                     customImg.src = s.logoUrl;
                     customImg.classList.remove('hidden');
                     defaultIcon.classList.add('hidden');
-                    logoContainer.className = 'w-10 h-10 sm:w-12 sm:h-12 rounded-2xl bg-white flex items-center justify-center overflow-hidden shrink-0 border border-slate-100';
+                    logoContainer.className = 'w-10 h-10 sm:w-12 sm:h-12 flex items-center justify-center overflow-hidden shrink-0';
                 } else {
                     customImg.src = '';
                     customImg.classList.add('hidden');
