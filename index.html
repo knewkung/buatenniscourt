@@ -1831,6 +1831,63 @@
             ctx.restore();
         }
 
+        // สร้างภาพโลโก้สีขาวล้วน (Monochrome White) สำหรับวางบนพื้นสีเขียวของหัวใบเสร็จ
+        function createWhiteLogoCanvas(img, size) {
+            const c = document.createElement('canvas');
+            c.width = size;
+            c.height = size;
+            const cctx = c.getContext('2d');
+            try {
+                const aspect = img.naturalWidth && img.naturalHeight ? img.naturalWidth / img.naturalHeight : 1;
+                const drawW = aspect >= 1 ? size : size * aspect;
+                const drawH = aspect >= 1 ? size / aspect : size;
+                const ox = (size - drawW) / 2;
+                const oy = (size - drawH) / 2;
+
+                cctx.drawImage(img, ox, oy, drawW, drawH);
+                const imgData = cctx.getImageData(0, 0, size, size);
+                const data = imgData.data;
+
+                // ตรวจสอบว่ามีพื้นหลังทึบสีขาว/สว่างหรือไม่
+                let opaqueCorners = 0;
+                const corners = [0, (size - 1) * 4, (size - 1) * size * 4, (size * size - 1) * 4];
+                corners.forEach(idx => {
+                    if (data[idx + 3] > 240 && data[idx] > 235 && data[idx + 1] > 235 && data[idx + 2] > 235) {
+                        opaqueCorners++;
+                    }
+                });
+
+                for (let i = 0; i < data.length; i += 4) {
+                    const r = data[i];
+                    const g = data[i + 1];
+                    const b = data[i + 2];
+                    const a = data[i + 3];
+                    if (a < 15) {
+                        data[i + 3] = 0;
+                        continue;
+                    }
+                    if (opaqueCorners >= 2) {
+                        // กรณีรูปมีพื้นขาวทึบ ให้ตัดพื้นขาวออกแล้วเปลี่ยนตัวโลโก้เข้มให้เป็นสีขาว
+                        const lum = 0.299 * r + 0.587 * g + 0.114 * b;
+                        const alpha = Math.max(0, Math.min(255, Math.round((245 - lum) * 1.35)));
+                        data[i] = 255;
+                        data[i + 1] = 255;
+                        data[i + 2] = 255;
+                        data[i + 3] = Math.round((alpha * a) / 255);
+                    } else {
+                        // กรณีไฟล์ PNG พื้นหลังโปร่งใส เปลี่ยนพิกเซลโลโก้ให้เป็นสีขาวทันที
+                        data[i] = 255;
+                        data[i + 1] = 255;
+                        data[i + 2] = 255;
+                    }
+                }
+                cctx.putImageData(imgData, 0, 0);
+                return c;
+            } catch (e) {
+                return null;
+            }
+        }
+
         async function downloadBookingReceipt(booking) {
             try {
                 const [headerLogoImg, watermarkLogoImg] = await Promise.all([
@@ -1856,51 +1913,56 @@
                 ctx.fillStyle = '#ffffff';
                 ctx.fillRect(0, 0, width, height);
 
-                // Watermark Logo (โลโก้พื้นหลังเดิมตรงกลาง ขนาดใหญ่ขึ้น)
+                // Watermark Logo (โลโก้เล็กๆ เฉียงๆ เต็มพื้นที่ใบเสร็จ)
                 ctx.save();
-                ctx.globalAlpha = 0.065;
-                const wmCenterY = 585;
-                if (watermarkLogoImg) {
-                    const wmSize = 480;
-                    const aspect = watermarkLogoImg.naturalWidth && watermarkLogoImg.naturalHeight ? watermarkLogoImg.naturalWidth / watermarkLogoImg.naturalHeight : 1;
-                    const drawW = aspect >= 1 ? wmSize : wmSize * aspect;
-                    const drawH = aspect >= 1 ? wmSize / aspect : wmSize;
-                    ctx.drawImage(watermarkLogoImg, (width - drawW) / 2, wmCenterY - drawH / 2, drawW, drawH);
-                } else {
-                    drawDefaultTennisEmblem(ctx, width / 2, wmCenterY, 235, '#065f46');
+                ctx.beginPath();
+                ctx.rect(0, 210, width, height - 210);
+                ctx.clip();
+                ctx.globalAlpha = 0.055;
+
+                const wmTileImg = watermarkLogoImg || headerLogoImg;
+                const stepX = 155;
+                const stepY = 140;
+                const tileSize = 68;
+                const angle = (-25 * Math.PI) / 180;
+
+                for (let row = -1; row <= Math.ceil(height / stepY) + 1; row++) {
+                    for (let col = -1; col <= Math.ceil(width / stepX) + 1; col++) {
+                        const cx = col * stepX + (row % 2 === 0 ? 0 : stepX / 2);
+                        const cy = 230 + row * stepY;
+
+                        ctx.save();
+                        ctx.translate(cx, cy);
+                        ctx.rotate(angle);
+
+                        if (wmTileImg) {
+                            const aspect = wmTileImg.naturalWidth && wmTileImg.naturalHeight ? wmTileImg.naturalWidth / wmTileImg.naturalHeight : 1;
+                            const drawW = aspect >= 1 ? tileSize : tileSize * aspect;
+                            const drawH = aspect >= 1 ? tileSize / aspect : tileSize;
+                            ctx.drawImage(wmTileImg, -drawW / 2, -drawH / 2, drawW, drawH);
+                        } else {
+                            drawDefaultTennisEmblem(ctx, 0, 0, 26, '#065f46');
+                        }
+                        ctx.restore();
+                    }
                 }
                 ctx.restore();
 
-                // Top Header Banner
+                // Top Header Banner (พื้นสีเขียว)
                 ctx.fillStyle = '#065f46';
                 ctx.fillRect(0, 0, width, 210);
 
-                // Header Layout: โลโก้อยู่ด้านซ้าย ต่อด้วย ชื่อ และที่อยู่
-                const logoBoxSize = 96;
+                // Header Layout: โลโก้สีขาวบนพื้นสีเขียว อยู่ด้านซ้าย ต่อด้วย ชื่อ และที่อยู่
+                const logoBoxSize = 94;
                 const logoX = 56;
-                const logoY = 30;
+                const logoY = 31;
                 const activeHeaderLogo = headerLogoImg || watermarkLogoImg;
+                const whiteLogoCanvas = activeHeaderLogo ? createWhiteLogoCanvas(activeHeaderLogo, logoBoxSize) : null;
 
-                if (activeHeaderLogo) {
-                    ctx.save();
-                    ctx.beginPath();
-                    ctx.roundRect(logoX, logoY, logoBoxSize, logoBoxSize, 20);
-                    ctx.fillStyle = '#ffffff';
-                    ctx.fill();
-                    ctx.clip();
-                    const aspect = activeHeaderLogo.naturalWidth && activeHeaderLogo.naturalHeight ? activeHeaderLogo.naturalWidth / activeHeaderLogo.naturalHeight : 1;
-                    const drawW = aspect >= 1 ? logoBoxSize - 10 : (logoBoxSize - 10) * aspect;
-                    const drawH = aspect >= 1 ? (logoBoxSize - 10) / aspect : logoBoxSize - 10;
-                    ctx.drawImage(activeHeaderLogo, logoX + (logoBoxSize - drawW) / 2, logoY + (logoBoxSize - drawH) / 2, drawW, drawH);
-                    ctx.restore();
+                if (whiteLogoCanvas) {
+                    ctx.drawImage(whiteLogoCanvas, logoX, logoY);
                 } else {
-                    ctx.save();
-                    ctx.beginPath();
-                    ctx.roundRect(logoX, logoY, logoBoxSize, logoBoxSize, 20);
-                    ctx.fillStyle = 'rgba(255, 255, 255, 0.14)';
-                    ctx.fill();
-                    ctx.restore();
-                    drawDefaultTennisEmblem(ctx, logoX + logoBoxSize / 2, logoY + logoBoxSize / 2, 28, '#ffffff');
+                    drawDefaultTennisEmblem(ctx, logoX + logoBoxSize / 2, logoY + logoBoxSize / 2, 34, '#ffffff');
                 }
 
                 // ชื่อสนามและที่อยู่ต่อจากโลโก้ด้านซ้าย
