@@ -504,6 +504,15 @@
                             <p id="admin-filter-date-label" class="text-xs text-emerald-700 font-medium mt-0.5">กำลังแสดงรายการวันที่: -</p>
                         </div>
                         <div class="flex flex-wrap items-center gap-2 text-xs">
+                            <!-- Search by Name or Phone -->
+                            <div class="relative w-full sm:w-56">
+                                <i class="fa-solid fa-magnifying-glass text-slate-400 absolute left-3 top-1/2 -translate-y-1/2"></i>
+                                <input type="text" id="bookings-search-input" oninput="handleAdminBookingsSearch()" placeholder="ค้นหาชื่อ หรือ เบอร์โทร..." class="w-full pl-8 pr-7 py-1.5 rounded-lg border border-slate-300 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100 bg-white text-slate-700 outline-none transition">
+                                <button type="button" id="bookings-search-clear-btn" onclick="clearAdminBookingsSearch()" class="hidden absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 p-0.5" title="ล้างคำค้นหา">
+                                    <i class="fa-solid fa-circle-xmark"></i>
+                                </button>
+                            </div>
+
                             <span class="font-semibold text-slate-600"><i class="fa-regular fa-calendar-range text-emerald-600 mr-1"></i>ช่วงวันที่แสดงผล:</span>
                             
                             <!-- Bookings Start Date Custom Picker -->
@@ -1837,6 +1846,23 @@
             handleAdminFilterDateChange();
         };
 
+        window.handleAdminBookingsSearch = function() {
+            const input = document.getElementById('bookings-search-input');
+            const clearBtn = document.getElementById('bookings-search-clear-btn');
+            if (clearBtn && input) {
+                clearBtn.classList.toggle('hidden', input.value.trim().length === 0);
+            }
+            renderAdminBookingsList();
+        };
+
+        window.clearAdminBookingsSearch = function() {
+            const input = document.getElementById('bookings-search-input');
+            const clearBtn = document.getElementById('bookings-search-clear-btn');
+            if (input) input.value = '';
+            if (clearBtn) clearBtn.classList.add('hidden');
+            renderAdminBookingsList();
+        };
+
         window.handleAdminFilterDateChange = function() {
             const startInput = document.getElementById('bookings-start-date');
             const endInput = document.getElementById('bookings-end-date');
@@ -1878,9 +1904,20 @@
 
             const startDate = document.getElementById('bookings-start-date').value;
             const endDate = document.getElementById('bookings-end-date').value;
+            const searchInput = document.getElementById('bookings-search-input');
+            const searchTerm = searchInput ? searchInput.value.trim().toLowerCase() : '';
+            const searchDigits = searchTerm.replace(/\D/g, '');
+
             const filtered = adminState.bookings.filter(b => {
                 if (startDate && b.date < startDate) return false;
                 if (endDate && b.date > endDate) return false;
+                if (searchTerm) {
+                    const nameMatch = (b.customerName || '').toLowerCase().includes(searchTerm);
+                    const rawPhone = (b.customerPhone || '').toLowerCase();
+                    const cleanPhone = rawPhone.replace(/\D/g, '');
+                    const phoneMatch = rawPhone.includes(searchTerm) || (searchDigits.length > 0 && cleanPhone.includes(searchDigits));
+                    if (!nameMatch && !phoneMatch) return false;
+                }
                 return true;
             });
 
@@ -1888,7 +1925,7 @@
                 container.innerHTML = `
                     <div class="text-center py-10 text-slate-400 text-sm bg-slate-50 rounded-xl border border-dashed border-slate-200">
                         <i class="fa-regular fa-calendar-xmark text-2xl mb-2 block"></i>
-                        ไม่พบรายการจองสนามในช่วงเวลาที่เลือก
+                        ${searchTerm ? `ไม่พบรายการจองที่ตรงกับ "${searchInput.value.trim()}"` : 'ไม่พบรายการจองสนามในช่วงเวลาที่เลือก'}
                     </div>
                 `;
                 return;
@@ -2328,7 +2365,11 @@
                         label: 'รายได้ (บาท)',
                         data: values.length ? values : [0],
                         backgroundColor: '#10b981',
-                        borderRadius: 6
+                        hoverBackgroundColor: '#059669',
+                        borderRadius: 6,
+                        maxBarThickness: 38,
+                        barPercentage: 0.55,
+                        categoryPercentage: 0.7
                     }]
                 },
                 options: {
