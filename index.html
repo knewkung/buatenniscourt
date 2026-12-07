@@ -1783,8 +1783,42 @@
             downloadBookingReceipt(booking);
         };
 
-        function downloadBookingReceipt(booking) {
+        function loadReceiptLogoImage(src) {
+            return new Promise((resolve) => {
+                if (!src) {
+                    resolve(null);
+                    return;
+                }
+                const img = new Image();
+                img.crossOrigin = 'anonymous';
+                img.onload = () => resolve(img);
+                img.onerror = () => resolve(null);
+                img.src = src;
+            });
+        }
+
+        function drawDefaultTennisEmblem(ctx, cx, cy, radius, color) {
+            ctx.save();
+            ctx.beginPath();
+            ctx.arc(cx, cy, radius, 0, Math.PI * 2);
+            ctx.strokeStyle = color;
+            ctx.lineWidth = Math.max(2, radius * 0.12);
+            ctx.stroke();
+
+            ctx.beginPath();
+            ctx.arc(cx - radius * 0.72, cy, radius * 0.65, -Math.PI * 0.38, Math.PI * 0.38);
+            ctx.stroke();
+
+            ctx.beginPath();
+            ctx.arc(cx + radius * 0.72, cy, radius * 0.65, Math.PI * 0.62, Math.PI * 1.38);
+            ctx.stroke();
+            ctx.restore();
+        }
+
+        async function downloadBookingReceipt(booking) {
             try {
+                const logoImg = await loadReceiptLogoImage(appState.paymentSettings.logoUrl);
+
                 const slotsList = (booking.slots || []).map(sId => {
                     const s = appState.timeSlots.find(x => x.id === sId) || DEFAULT_SLOTS.find(x => x.id === sId);
                     return s ? (appState.lang === 'en' ? s.id.replace('-', ' - ') : s.label) : sId;
@@ -1793,7 +1827,7 @@
                 const canvas = document.createElement('canvas');
                 const width = 760;
                 const extraLinesHeight = Math.max(0, slotsList.length - 1) * 34;
-                const height = 980 + extraLinesHeight;
+                const height = 1040 + extraLinesHeight;
                 canvas.width = width;
                 canvas.height = height;
 
@@ -1803,27 +1837,67 @@
                 ctx.fillStyle = '#ffffff';
                 ctx.fillRect(0, 0, width, height);
 
+                // Watermark Logo (โลโก้พื้นหลังบางๆ ตรงกลางใบเสร็จ)
+                ctx.save();
+                ctx.globalAlpha = 0.06;
+                const wmCenterY = 580;
+                if (logoImg) {
+                    const wmSize = 360;
+                    const aspect = logoImg.naturalWidth && logoImg.naturalHeight ? logoImg.naturalWidth / logoImg.naturalHeight : 1;
+                    const drawW = aspect >= 1 ? wmSize : wmSize * aspect;
+                    const drawH = aspect >= 1 ? wmSize / aspect : wmSize;
+                    ctx.drawImage(logoImg, (width - drawW) / 2, wmCenterY - drawH / 2, drawW, drawH);
+                } else {
+                    drawDefaultTennisEmblem(ctx, width / 2, wmCenterY, 175, '#065f46');
+                }
+                ctx.restore();
+
                 // Top Header Banner
                 ctx.fillStyle = '#065f46';
-                ctx.fillRect(0, 0, width, 165);
+                ctx.fillRect(0, 0, width, 235);
+
+                // Header Logo (โลโก้ตรงส่วนหัวใบเสร็จ)
+                const headerLogoSize = 68;
+                const headerLogoY = 24;
+                if (logoImg) {
+                    ctx.save();
+                    ctx.beginPath();
+                    ctx.roundRect((width - headerLogoSize) / 2, headerLogoY, headerLogoSize, headerLogoSize, 16);
+                    ctx.fillStyle = '#ffffff';
+                    ctx.fill();
+                    ctx.clip();
+                    const aspect = logoImg.naturalWidth && logoImg.naturalHeight ? logoImg.naturalWidth / logoImg.naturalHeight : 1;
+                    const drawW = aspect >= 1 ? headerLogoSize - 8 : (headerLogoSize - 8) * aspect;
+                    const drawH = aspect >= 1 ? (headerLogoSize - 8) / aspect : headerLogoSize - 8;
+                    ctx.drawImage(logoImg, (width - drawW) / 2, headerLogoY + (headerLogoSize - drawH) / 2, drawW, drawH);
+                    ctx.restore();
+                } else {
+                    ctx.save();
+                    ctx.beginPath();
+                    ctx.roundRect((width - headerLogoSize) / 2, headerLogoY, headerLogoSize, headerLogoSize, 18);
+                    ctx.fillStyle = 'rgba(255, 255, 255, 0.14)';
+                    ctx.fill();
+                    ctx.restore();
+                    drawDefaultTennisEmblem(ctx, width / 2, headerLogoY + headerLogoSize / 2, 20, '#ffffff');
+                }
 
                 ctx.fillStyle = '#ffffff';
-                ctx.font = 'bold 30px Prompt, Inter, sans-serif';
+                ctx.font = 'bold 28px Prompt, Inter, sans-serif';
                 ctx.textAlign = 'center';
-                ctx.fillText('BUA TENNIS COURT', width / 2, 66);
+                ctx.fillText('BUA TENNIS COURT', width / 2, 132);
 
                 ctx.fillStyle = '#a7f3d0';
-                ctx.font = '600 16px Prompt, Inter, sans-serif';
-                ctx.fillText('SANKAMPHEANG • CHIANG MAI', width / 2, 98);
+                ctx.font = '600 15px Prompt, Inter, sans-serif';
+                ctx.fillText('SANKAMPHEANG • CHIANG MAI', width / 2, 160);
 
                 ctx.fillStyle = '#ffffff';
-                ctx.font = 'bold 20px Prompt, Inter, sans-serif';
-                ctx.fillText('ใบเสร็จรับเงิน / หลักฐานการจองสนาม (E-RECEIPT)', width / 2, 138);
+                ctx.font = 'bold 19px Prompt, Inter, sans-serif';
+                ctx.fillText('ใบเสร็จรับเงิน / หลักฐานการจองสนาม (E-RECEIPT)', width / 2, 202);
 
                 // Status Pill
                 ctx.fillStyle = '#ecfdf5';
                 ctx.beginPath();
-                ctx.roundRect(width / 2 - 155, 190, 310, 44, 22);
+                ctx.roundRect(width / 2 - 155, 258, 310, 44, 22);
                 ctx.fill();
                 ctx.strokeStyle = '#10b981';
                 ctx.lineWidth = 2;
@@ -1831,7 +1905,7 @@
 
                 ctx.fillStyle = '#047857';
                 ctx.font = 'bold 18px Prompt, Inter, sans-serif';
-                ctx.fillText('✓ ชำระเงินและยืนยันการจองแล้ว', width / 2, 219);
+                ctx.fillText('✓ ชำระเงินและยืนยันการจองแล้ว', width / 2, 287);
 
                 // Divider
                 const drawDashedLine = (y) => {
@@ -1846,10 +1920,10 @@
                     ctx.restore();
                 };
 
-                drawDashedLine(262);
+                drawDashedLine(328);
 
                 // Details Section
-                let y = 310;
+                let y = 376;
                 const leftX = 56;
                 const rightX = width - 56;
 
@@ -1916,7 +1990,7 @@
                 y += 58;
 
                 // Total Box
-                ctx.fillStyle = '#f0fdf4';
+                ctx.fillStyle = 'rgba(240, 253, 244, 0.92)';
                 ctx.beginPath();
                 ctx.roundRect(48, y - 34, width - 96, 86, 16);
                 ctx.fill();
