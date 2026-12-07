@@ -624,51 +624,61 @@
                     </div>
                 </div>
 
-                <!-- 4. Payment & Bank Settings (ADMIN ONLY) -->
+                <!-- 4. Brand Logo Settings (ADMIN ONLY - SEPARATE SECTION) -->
+                <div id="admin-only-logo-section" class="bg-white p-5 sm:p-6 rounded-2xl shadow-sm border border-slate-200">
+                    <h3 class="font-bold text-base text-slate-900 mb-4 pb-3 border-b border-slate-100 flex items-center gap-2">
+                        <i class="fa-solid fa-image text-emerald-600"></i>
+                        <span>แก้ไขโลโก้สนาม (Brand Logo)</span>
+                    </h3>
+
+                    <div class="flex flex-col sm:flex-row items-center gap-5 bg-slate-50 border border-slate-200 rounded-xl p-4">
+                        <div id="admin-logo-preview-wrapper" class="w-24 h-24 rounded-2xl bg-gradient-to-br from-emerald-600 to-teal-700 flex items-center justify-center text-white shadow-sm overflow-hidden shrink-0 border border-slate-200">
+                            <i id="admin-logo-fallback-icon" class="fa-solid fa-baseball text-4xl"></i>
+                            <img id="admin-logo-preview" src="" alt="Logo Preview" class="hidden w-full h-full object-cover">
+                        </div>
+                        <div class="flex-grow text-center sm:text-left space-y-2.5 w-full">
+                            <div>
+                                <p class="text-xs sm:text-sm font-bold text-slate-800">โลโก้ประจำสนาม (แสดงด้านซ้ายของชื่อ BUA TENNIS COURT หน้าลูกค้า)</p>
+                                <p class="text-[11px] text-slate-500 mt-0.5">แนะนำรูปภาพสี่เหลี่ยมจัตุรัส (PNG, JPG) เพื่อความคมชัดสวยงาม</p>
+                            </div>
+                            <div class="flex flex-wrap justify-center sm:justify-start items-center gap-2">
+                                <label for="admin-logo-input" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-white text-xs font-semibold cursor-pointer transition">
+                                    <i class="fa-solid fa-upload"></i> เลือกรูปโลโก้ใหม่
+                                </label>
+                                <button type="button" id="admin-logo-reset-btn" onclick="resetBrandLogo()" class="hidden px-3.5 py-2 rounded-xl bg-slate-200 hover:bg-slate-300 text-slate-700 text-xs font-semibold transition">
+                                    <i class="fa-solid fa-rotate-left mr-1"></i> ใช้ไอคอนเริ่มต้น
+                                </button>
+                                <button type="button" onclick="saveBrandLogoSettings()" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition shadow-sm">
+                                    <i class="fa-solid fa-floppy-disk"></i> บันทึกโลโก้สนาม
+                                </button>
+                            </div>
+                            <input type="file" id="admin-logo-input" accept="image/*" class="hidden" onchange="handleAdminLogoUpload(event)">
+                            <div id="admin-logo-status-msg" class="hidden text-xs font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-lg py-1.5 px-3 inline-block">
+                                <i class="fa-solid fa-circle-check mr-1"></i> เลือกรูปโลโก้ใหม่แล้ว กด "บันทึกโลโก้สนาม" เพื่อยืนยัน
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 5. Payment & Bank Settings (ADMIN ONLY) -->
                 <div id="admin-only-payment-section" class="bg-white p-5 sm:p-6 rounded-2xl shadow-sm border border-slate-200">
                     <h3 class="font-bold text-base text-slate-900 mb-4 pb-3 border-b border-slate-100 flex items-center gap-2">
                         <i class="fa-solid fa-qrcode text-emerald-600"></i>
-                        <span>แก้ไขโลโก้สนาม ข้อมูลการชำระเงิน & QR Code</span>
+                        <span>แก้ไขข้อมูลการชำระเงิน & QR Code</span>
                     </h3>
 
                     <form onsubmit="savePaymentSettings(event)" class="grid grid-cols-1 md:grid-cols-12 gap-5 items-start">
-                        <!-- Logo & QR Code Upload / Preview -->
-                        <div class="md:col-span-5 space-y-4">
-                            <!-- Brand Logo Upload -->
-                            <div>
-                                <label class="block text-xs font-semibold text-slate-700 mb-1.5">โลโก้สนาม (แสดงหน้าลูกค้า BUA TENNIS COURT)</label>
-                                <div class="bg-slate-50 border border-slate-200 rounded-xl p-3 text-center">
-                                    <div id="admin-logo-preview-wrapper" class="w-20 h-20 mx-auto rounded-2xl bg-gradient-to-br from-emerald-600 to-teal-700 flex items-center justify-center text-white shadow-sm overflow-hidden mb-2 border border-slate-200">
-                                        <i id="admin-logo-fallback-icon" class="fa-solid fa-baseball text-3xl"></i>
-                                        <img id="admin-logo-preview" src="" alt="Logo Preview" class="hidden w-full h-full object-cover">
-                                    </div>
-                                    <div class="flex flex-wrap justify-center gap-1.5">
-                                        <label for="admin-logo-input" class="inline-block px-3 py-1.5 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-medium cursor-pointer transition">
-                                            <i class="fa-solid fa-image mr-1"></i> อัปโหลดโลโก้
-                                        </label>
-                                        <button type="button" id="admin-logo-reset-btn" onclick="resetBrandLogo()" class="hidden px-2.5 py-1.5 rounded-lg bg-slate-200 hover:bg-slate-300 text-slate-700 text-xs font-medium transition">
-                                            ใช้ไอคอนเริ่มต้น
-                                        </button>
-                                    </div>
-                                    <input type="file" id="admin-logo-input" accept="image/*" class="hidden" onchange="handleAdminLogoUpload(event)">
-                                    <div id="admin-logo-status-msg" class="hidden mt-2 text-xs font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-lg py-1 px-2">
-                                        <i class="fa-solid fa-circle-check mr-1"></i> อัปเดตโลโก้สนามสำเร็จ!
-                                    </div>
-                                </div>
-                            </div>
-
-                            <!-- QR Code Upload -->
-                            <div>
-                                <label class="block text-xs font-semibold text-slate-700 mb-1.5">รูปภาพ QR Code รับเงิน</label>
-                                <div class="bg-slate-50 border border-slate-200 rounded-xl p-3 text-center">
-                                    <img id="admin-qr-preview" src="" alt="QR Preview" class="w-40 h-40 object-contain mx-auto rounded-lg bg-white p-1 border border-slate-100 mb-2">
-                                    <label for="admin-qr-input" class="inline-block px-3.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-white text-xs font-medium cursor-pointer transition">
-                                        <i class="fa-solid fa-upload mr-1"></i> เปลี่ยนรูป QR Code
-                                    </label>
-                                    <input type="file" id="admin-qr-input" accept="image/*" class="hidden" onchange="handleAdminQrUpload(event)">
-                                    <div id="admin-qr-status-msg" class="hidden mt-2 text-xs font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-lg py-1.5 px-2">
-                                        <i class="fa-solid fa-circle-check mr-1"></i> เปลี่ยนรูป QR Code สำเร็จแล้ว!
-                                    </div>
+                        <!-- QR Code Upload / Preview -->
+                        <div class="md:col-span-5">
+                            <label class="block text-xs font-semibold text-slate-700 mb-1.5">รูปภาพ QR Code รับเงิน</label>
+                            <div class="bg-slate-50 border border-slate-200 rounded-xl p-3 text-center">
+                                <img id="admin-qr-preview" src="" alt="QR Preview" class="w-40 h-40 object-contain mx-auto rounded-lg bg-white p-1 border border-slate-100 mb-2">
+                                <label for="admin-qr-input" class="inline-block px-3.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-white text-xs font-medium cursor-pointer transition">
+                                    <i class="fa-solid fa-upload mr-1"></i> เปลี่ยนรูป QR Code
+                                </label>
+                                <input type="file" id="admin-qr-input" accept="image/*" class="hidden" onchange="handleAdminQrUpload(event)">
+                                <div id="admin-qr-status-msg" class="hidden mt-2 text-xs font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-lg py-1.5 px-2">
+                                    <i class="fa-solid fa-circle-check mr-1"></i> เปลี่ยนรูป QR Code สำเร็จแล้ว!
                                 </div>
                             </div>
                         </div>
@@ -1155,6 +1165,7 @@
             const roleBadge = document.getElementById('current-user-role-badge');
             const subtitle = document.getElementById('dashboard-subtitle-role');
             const stmtBtn = document.getElementById('btn-open-statement');
+            const logoSec = document.getElementById('admin-only-logo-section');
             const paymentSec = document.getElementById('admin-only-payment-section');
             const scheduleSec = document.getElementById('admin-only-schedule-section');
             const usersSec = document.getElementById('admin-only-users-section');
@@ -1166,6 +1177,7 @@
                 }
                 if (subtitle) subtitle.textContent = 'สิทธิ์ผู้ดูแลระบบสูงสุด: จัดการคิวจอง ตั้งค่าราคา/บัญชี และจัดการผู้ใช้งานได้ทั้งหมด';
                 if (stmtBtn) stmtBtn.classList.remove('hidden');
+                if (logoSec) logoSec.classList.remove('hidden');
                 if (paymentSec) paymentSec.classList.remove('hidden');
                 if (scheduleSec) scheduleSec.classList.remove('hidden');
                 if (usersSec) usersSec.classList.remove('hidden');
@@ -1176,6 +1188,7 @@
                 }
                 if (subtitle) subtitle.textContent = 'สิทธิ์ผู้จัดการ: ดูรายการจองและกราฟสรุปรายได้บนหน้าจอ';
                 if (stmtBtn) stmtBtn.classList.add('hidden');
+                if (logoSec) logoSec.classList.add('hidden');
                 if (paymentSec) paymentSec.classList.add('hidden');
                 if (scheduleSec) scheduleSec.classList.add('hidden');
                 if (usersSec) usersSec.classList.add('hidden');
@@ -1210,13 +1223,13 @@
                 logoPreview.classList.remove('hidden');
                 logoIcon.classList.add('hidden');
                 logoResetBtn.classList.remove('hidden');
-                logoWrapper.className = 'w-20 h-20 mx-auto rounded-2xl bg-white flex items-center justify-center shadow-sm overflow-hidden mb-2 border border-slate-200';
+                logoWrapper.className = 'w-24 h-24 rounded-2xl bg-white flex items-center justify-center shadow-sm overflow-hidden shrink-0 border border-slate-200';
             } else {
                 logoPreview.src = '';
                 logoPreview.classList.add('hidden');
                 logoIcon.classList.remove('hidden');
                 logoResetBtn.classList.add('hidden');
-                logoWrapper.className = 'w-20 h-20 mx-auto rounded-2xl bg-gradient-to-br from-emerald-600 to-teal-700 flex items-center justify-center text-white shadow-sm overflow-hidden mb-2 border border-slate-200';
+                logoWrapper.className = 'w-24 h-24 rounded-2xl bg-gradient-to-br from-emerald-600 to-teal-700 flex items-center justify-center text-white shadow-sm overflow-hidden shrink-0 border border-slate-200';
             }
         }
 
@@ -1231,7 +1244,7 @@
                 populateSettingsForm();
                 const statusMsg = document.getElementById('admin-logo-status-msg');
                 if (statusMsg) statusMsg.classList.remove('hidden');
-                showToast('อัปโหลดรูปโลโก้แล้ว กรุณากด "บันทึกข้อมูลการชำระเงิน" เพื่อยืนยัน', 'info');
+                showToast('อัปโหลดรูปโลโก้แล้ว กรุณากด "บันทึกโลโก้สนาม" เพื่อยืนยัน', 'info');
             };
             reader.readAsDataURL(file);
         };
@@ -1241,37 +1254,17 @@
             adminState.paymentSettings.logoUrl = '';
             const input = document.getElementById('admin-logo-input');
             if (input) input.value = '';
+            const statusMsg = document.getElementById('admin-logo-status-msg');
+            if (statusMsg) statusMsg.classList.remove('hidden');
             populateSettingsForm();
-            showToast('รีเซ็ตโลโก้กลับเป็นไอคอนเริ่มต้นแล้ว กรุณากดบันทึกเพื่อยืนยัน', 'info');
+            showToast('รีเซ็ตโลโก้กลับเป็นไอคอนเริ่มต้นแล้ว กด "บันทึกโลโก้สนาม" เพื่อยืนยัน', 'info');
         };
 
-        window.handleAdminQrUpload = function(event) {
-            const file = event.target.files[0];
-            if (!file) return;
-            const reader = new FileReader();
-            reader.onload = async function(e) {
-                const compressed = await compressImage(e.target.result, 500, 0.85);
-                adminState.tempQrDataUrl = compressed;
-                adminState.paymentSettings.qrCodeUrl = compressed;
-                const preview = document.getElementById('admin-qr-preview');
-                if (preview) preview.src = compressed;
-                const statusMsg = document.getElementById('admin-qr-status-msg');
-                if (statusMsg) statusMsg.classList.remove('hidden');
-                showToast('อัปโหลดรูป QR Code ใหม่แล้ว กรุณากด "บันทึกข้อมูลการชำระเงิน" เพื่อยืนยัน', 'info');
-            };
-            reader.readAsDataURL(file);
-        };
-
-        window.savePaymentSettings = async function(event) {
-            event.preventDefault();
+        window.saveBrandLogoSettings = async function() {
             if (!isCurrentUserAdmin()) return;
 
             const updatedSettings = {
-                showBankDetails: document.getElementById('admin-show-bank-details').checked,
-                bankName: document.getElementById('admin-bank-name').value.trim(),
-                accountNumber: document.getElementById('admin-account-number').value.trim(),
-                accountName: document.getElementById('admin-account-name').value.trim(),
-                qrCodeUrl: adminState.tempQrDataUrl !== null ? adminState.tempQrDataUrl : (adminState.paymentSettings.qrCodeUrl || DEFAULT_QR),
+                ...adminState.paymentSettings,
                 logoUrl: adminState.tempLogoDataUrl !== null ? adminState.tempLogoDataUrl : (adminState.paymentSettings.logoUrl || '')
             };
 
@@ -1281,13 +1274,14 @@
                     await setDoc(settingsRef, updatedSettings);
                 }
                 adminState.paymentSettings = { ...updatedSettings };
-                adminState.tempQrDataUrl = null;
                 adminState.tempLogoDataUrl = null;
+                const statusMsg = document.getElementById('admin-logo-status-msg');
+                if (statusMsg) statusMsg.classList.add('hidden');
                 populateSettingsForm();
-                showToast('บันทึกข้อมูลโลโก้ บัญชีรับเงิน และ QR Code เรียบร้อยแล้ว', 'success');
+                showToast('บันทึกโลโก้สนามเรียบร้อยแล้ว', 'success');
             } catch (err) {
-                console.error('Save payment settings error:', err);
-                showToast('เกิดข้อผิดพลาดในการบันทึกข้อมูลการชำระเงิน', 'error');
+                console.error('Save brand logo error:', err);
+                showToast('เกิดข้อผิดพลาดในการบันทึกโลโก้สนาม', 'error');
             }
         };
 
