@@ -600,6 +600,7 @@
                 morningTitle: 'รอบช่วงเช้า (06.00 - 11.00 น.)',
                 afternoonTitle: 'รอบช่วงบ่าย - ค่ำ (15.00 - 22.00 น.)',
                 slotBooked: 'ไม่ว่าง (จองแล้ว)',
+                slotPast: 'เลยเวลาแล้ว (ไม่เปิดจอง)',
                 slotAvailable: 'ว่าง • กดเพื่อเลือก',
                 slotSelected: 'เลือกแล้ว',
                 currency: 'บาท',
@@ -685,6 +686,7 @@
                 morningTitle: 'Morning Session (06:00 - 11:00)',
                 afternoonTitle: 'Afternoon - Evening Session (15:00 - 22:00)',
                 slotBooked: 'Unavailable (Booked)',
+                slotPast: 'Time Passed',
                 slotAvailable: 'Available • Click to select',
                 slotSelected: 'Selected',
                 currency: 'THB',
@@ -1270,6 +1272,25 @@
             return appState.bookings.some(b => b.date === date && b.court === court && Array.isArray(b.slots) && b.slots.includes(slotId));
         }
 
+        function isSlotPassed(date, slot) {
+            const todayStr = getTodayStr();
+            if (!date || date > todayStr) return false;
+            if (date < todayStr) return true;
+
+            // กรณีเป็นวันที่ปัจจุบัน (วันนี้) ตรวจสอบว่าเวลาปัจจุบันเลยเวลาเริ่มต้นของรอบนั้นไปแล้วหรือยัง
+            const now = new Date();
+            const currentMinutes = now.getHours() * 60 + now.getMinutes();
+
+            const rawText = String(slot.id || slot.label || '');
+            const timeMatches = rawText.match(/(\d{1,2})[:.](\d{2})/g);
+            if (timeMatches && timeMatches.length >= 1) {
+                const [startH, startM] = timeMatches[0].replace('.', ':').split(':').map(Number);
+                const slotStartMinutes = startH * 60 + startM;
+                return currentMinutes >= slotStartMinutes;
+            }
+            return false;
+        }
+
         function isMorningSlot(slot) {
             const match = String(slot.label || slot.id || '').match(/(\d{1,2})/);
             if (match) {
@@ -1283,6 +1304,7 @@
                 const container = document.getElementById(containerId);
                 container.innerHTML = slotsArray.map(slot => {
                     const booked = isSlotBooked(appState.selectedDate, appState.selectedCourt, slot.id);
+                    const passed = !booked && isSlotPassed(appState.selectedDate, slot);
                     const selected = appState.selectedSlotIds.includes(slot.id);
                     const timeDisplay = appState.lang === 'en' ? slot.id.replace('-', ' - ') : slot.label;
 
@@ -1294,6 +1316,18 @@
                                     <span class="text-xs font-bold text-rose-600"><i class="fa-solid fa-ban mr-1"></i>${t('slotBooked')}</span>
                                 </div>
                                 <span class="text-xs font-bold bg-rose-200/90 text-rose-800 px-2.5 py-1 rounded-lg border border-rose-300">${slot.price} ${t('currency')}</span>
+                            </div>
+                        `;
+                    }
+
+                    if (passed) {
+                        return `
+                            <div class="p-3 rounded-xl border border-slate-200 bg-slate-100/90 text-slate-400 cursor-not-allowed flex justify-between items-center select-none">
+                                <div>
+                                    <span class="font-semibold text-sm block line-through">${timeDisplay}</span>
+                                    <span class="text-xs font-medium text-slate-400"><i class="fa-regular fa-clock mr-1"></i>${t('slotPast')}</span>
+                                </div>
+                                <span class="text-xs font-semibold bg-slate-200/70 text-slate-500 px-2.5 py-1 rounded-lg">${slot.price} ${t('currency')}</span>
                             </div>
                         `;
                     }
@@ -1327,7 +1361,9 @@
         }
 
         window.toggleTimeSlot = function(slotId) {
+            const slotObj = appState.timeSlots.find(s => s.id === slotId);
             if (isSlotBooked(appState.selectedDate, appState.selectedCourt, slotId)) return;
+            if (slotObj && isSlotPassed(appState.selectedDate, slotObj)) return;
 
             const idx = appState.selectedSlotIds.indexOf(slotId);
             if (idx > -1) {
@@ -1692,9 +1728,12 @@
                 return;
             }
 
-            const conflict = appState.selectedSlotIds.some(sId => isSlotBooked(appState.selectedDate, appState.selectedCourt, sId));
+            const conflict = appState.selectedSlotIds.some(sId => {
+                const sObj = appState.timeSlots.find(s => s.id === sId);
+                return isSlotBooked(appState.selectedDate, appState.selectedCourt, sId) || (sObj && isSlotPassed(appState.selectedDate, sObj));
+            });
             if (conflict) {
-                showToast('ขออภัย มีบางช่วงเวลาเพิ่งถูกจองไป กรุณาเลือกเวลาใหม่', 'error');
+                showToast('ขออภัย มีบางช่วงเวลาเพิ่งถูกจองไปหรือเลยเวลาที่เปิดจองแล้ว กรุณาเลือกเวลาใหม่', 'error');
                 appState.selectedSlotIds = [];
                 renderTimeSlots();
                 updateSummaryBox();

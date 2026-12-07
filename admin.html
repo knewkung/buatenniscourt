@@ -1078,6 +1078,7 @@
 
         window.onload = function() {
             setAdminFilterToday();
+            renderSlotsEditor();
             initCloudSync();
             document.addEventListener('click', function(e) {
                 const bkStartWrap = document.getElementById('bookings-start-picker-wrapper');
@@ -1524,6 +1525,12 @@
                 </div>
             `).join('');
         }
+        window.renderScheduleEditor = renderSlotsEditor;
+
+        window.updateSlotPrice = function(index, priceVal) {
+            if (!adminState.timeSlots[index]) return;
+            adminState.timeSlots[index].price = Number(priceVal || 0);
+        };
 
         window.updateSlotField = function(index, field, value) {
             if (!adminState.timeSlots[index]) return;
