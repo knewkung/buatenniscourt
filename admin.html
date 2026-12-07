@@ -1697,7 +1697,12 @@
                         const idx = adminState.systemUsers.findIndex(u => u.id === targetId);
                         if (idx > -1) adminState.systemUsers[idx] = userPayload;
                     } else {
-                        adminState.systemUsers.push(userPayload);
+                        const existingIdx = adminState.systemUsers.findIndex(u => u.id === targetId);
+                        if (existingIdx > -1) {
+                            adminState.systemUsers[existingIdx] = userPayload;
+                        } else {
+                            adminState.systemUsers.push(userPayload);
+                        }
                     }
                     renderSystemUsersList();
                     showToast(isEdit ? 'บันทึกการแก้ไขผู้ใช้งานเรียบร้อยแล้ว' : 'เพิ่มผู้ใช้งานใหม่เรียบร้อยแล้ว', 'success');
