@@ -1314,11 +1314,23 @@
 
                 if (!bookable) {
                     const badgeText = getLocalizedCourtNotice(c);
+                    if (c.hasNotice) {
+                        return `
+                            <div class="p-4 rounded-xl border-2 border-amber-200 bg-amber-50/60 text-slate-500 text-left relative cursor-not-allowed select-none">
+                                <div class="flex justify-between items-center gap-2">
+                                    <span class="font-bold text-base text-slate-600">${displayName}</span>
+                                    <span class="px-2 py-0.5 rounded-md text-[11px] font-bold bg-amber-100 text-amber-800 border border-amber-300 shrink-0">
+                                        ${badgeText}
+                                    </span>
+                                </div>
+                            </div>
+                        `;
+                    }
                     return `
-                        <div class="p-4 rounded-xl border-2 border-amber-200 bg-amber-50/60 text-slate-500 text-left relative cursor-not-allowed select-none">
+                        <div class="p-4 rounded-xl border-2 border-slate-200 bg-slate-100/80 text-slate-400 text-left relative cursor-not-allowed select-none">
                             <div class="flex justify-between items-center gap-2">
-                                <span class="font-bold text-base text-slate-600">${displayName}</span>
-                                <span class="px-2 py-0.5 rounded-md text-[11px] font-bold bg-amber-100 text-amber-800 border border-amber-300 shrink-0">
+                                <span class="font-bold text-base text-slate-400">${displayName}</span>
+                                <span class="px-2 py-0.5 rounded-md text-[11px] font-semibold bg-slate-200/80 text-slate-500 border border-slate-300/70 shrink-0">
                                     ${badgeText}
                                 </span>
                             </div>
