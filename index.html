@@ -84,7 +84,7 @@
     <div id="receipt-modal" class="fixed inset-0 bg-slate-900/80 backdrop-blur-sm z-50 hidden items-center justify-center p-4" onclick="closeReceiptModal()">
         <div class="bg-white rounded-2xl max-w-lg w-full p-4 sm:p-5 shadow-2xl relative" onclick="event.stopPropagation()">
             <div class="flex justify-between items-center pb-3 border-b border-slate-100 mb-3">
-                <h3 class="font-bold text-slate-800"><i class="fa-solid fa-file-invoice text-emerald-600 mr-2"></i><span data-i18n="receiptModalTitle">ใบเสร็จรับเงิน / หลักฐานการจองสนาม</span></h3>
+                <h3 class="font-bold text-slate-800"><i class="fa-solid fa-file-invoice text-emerald-600 mr-2"></i><span data-i18n="receiptModalTitle">หลักฐานการจองสนาม</span></h3>
                 <button onclick="closeReceiptModal()" class="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 flex items-center justify-center text-slate-600">
                     <i class="fa-solid fa-xmark"></i>
                 </button>
@@ -701,9 +701,9 @@
                 timeSlotLabel: 'รอบเวลา',
                 paidAmountLabel: 'ยอดชำระแล้ว:',
                 viewSlipBtn: 'ดูสลิปโอนเงิน',
-                viewReceiptBtn: 'ดูใบเสร็จ',
-                receiptModalTitle: 'ใบเสร็จรับเงิน / หลักฐานการจองสนาม',
-                receiptLongPressHint: 'บนมือถือ (iPhone/Android) สามารถกดค้างที่รูปใบเสร็จ แล้วเลือก "บันทึกรูปภาพ" เพื่อเก็บลงอัลบั้มรูปได้ทันที',
+                viewReceiptBtn: 'ดูหลักฐานการจอง',
+                receiptModalTitle: 'หลักฐานการจองสนาม',
+                receiptLongPressHint: 'บนมือถือ (iPhone/Android) สามารถกดค้างที่รูปภาพ แล้วเลือก "บันทึกรูปภาพ" เพื่อเก็บลงอัลบั้มรูปได้ทันที',
                 saveToPhotosBtn: 'บันทึกลงอัลบั้มรูป',
                 downloadReceiptBtn: 'ดาวน์โหลดไฟล์รูป'
             },
@@ -792,9 +792,9 @@
                 timeSlotLabel: 'Time Slots',
                 paidAmountLabel: 'Amount Paid:',
                 viewSlipBtn: 'View Slip',
-                viewReceiptBtn: 'View Receipt',
-                receiptModalTitle: 'Booking E-Receipt',
-                receiptLongPressHint: 'On mobile (iPhone/Android), press and hold the receipt image and tap "Save Image" to save directly to your Photos album.',
+                viewReceiptBtn: 'View Booking Confirmation',
+                receiptModalTitle: 'Court Booking Confirmation',
+                receiptLongPressHint: 'On mobile (iPhone/Android), press and hold the image and tap "Save Image" to save directly to your Photos album.',
                 saveToPhotosBtn: 'Save to Photos',
                 downloadReceiptBtn: 'Download Image File'
             }
@@ -2159,14 +2159,14 @@
                 ctx.font = '600 16px Prompt, Inter, sans-serif';
                 ctx.fillText('SANKAMPHEANG • CHIANG MAI', textStartX, 104);
 
-                // แถบหัวข้อใบเสร็จด้านล่าง Header
+                // แถบหัวข้อหลักฐานการจองสนามด้านล่าง Header
                 ctx.fillStyle = 'rgba(0, 0, 0, 0.18)';
                 ctx.fillRect(0, 154, width, 56);
 
                 ctx.fillStyle = '#ffffff';
                 ctx.font = 'bold 18px Prompt, Inter, sans-serif';
                 ctx.textAlign = 'center';
-                ctx.fillText('ใบเสร็จรับเงิน / หลักฐานการจองสนาม (E-RECEIPT)', width / 2, 189);
+                ctx.fillText('หลักฐานการจองสนาม (BOOKING CONFIRMATION)', width / 2, 189);
 
                 // Status Pill
                 ctx.fillStyle = '#ecfdf5';

@@ -678,11 +678,11 @@
                     </div>
                 </div>
 
-                <!-- 4. Brand Logo & Receipt Header Logo Settings (ADMIN ONLY) -->
+                <!-- 4. Brand Logo & Booking Confirmation Header Logo Settings (ADMIN ONLY) -->
                 <div id="admin-only-logo-section" class="bg-white p-5 sm:p-6 rounded-2xl shadow-sm border border-slate-200 space-y-5">
                     <h3 class="font-bold text-base text-slate-900 pb-3 border-b border-slate-100 flex items-center gap-2">
                         <i class="fa-solid fa-image text-emerald-600"></i>
-                        <span>แก้ไขโลโก้สนาม & โลโก้หัวใบเสร็จ</span>
+                        <span>แก้ไขโลโก้สนาม & โลโก้หลักฐานการจองสนาม</span>
                     </h3>
 
                     <!-- 4.1 โลโก้ประจำสนาม (Brand Logo) -->
@@ -693,7 +693,7 @@
                         </div>
                         <div class="flex-grow text-center sm:text-left space-y-2.5 w-full">
                             <div>
-                                <p class="text-xs sm:text-sm font-bold text-slate-800">1. โลโก้ประจำสนาม (แสดงหน้าเว็บลูกค้า & ลายน้ำพื้นหลังใบเสร็จ)</p>
+                                <p class="text-xs sm:text-sm font-bold text-slate-800">1. โลโก้ประจำสนาม (แสดงหน้าเว็บลูกค้า & ลายน้ำพื้นหลังหลักฐานการจอง)</p>
                                 <p class="text-[11px] text-slate-500 mt-0.5">แนะนำรูปภาพสี่เหลี่ยมจัตุรัส (PNG พื้นหลังโปร่งใส หรือ JPG)</p>
                             </div>
                             <div class="flex flex-wrap justify-center sm:justify-start items-center gap-2">
@@ -714,31 +714,31 @@
                         </div>
                     </div>
 
-                    <!-- 4.2 โลโก้หัวใบเสร็จ (E-Receipt Header Logo) -->
+                    <!-- 4.2 โลโก้หลักฐานการจองสนาม (Booking Confirmation Header Logo) -->
                     <div class="flex flex-col sm:flex-row items-center gap-5 bg-emerald-50/40 border border-emerald-200/80 rounded-xl p-4">
                         <div class="w-24 h-24 rounded-2xl bg-[#065f46] flex items-center justify-center text-white shadow-sm overflow-hidden shrink-0 border border-emerald-700 p-2">
                             <i id="admin-receipt-logo-fallback-icon" class="fa-solid fa-receipt text-3xl text-emerald-200"></i>
-                            <img id="admin-receipt-logo-preview" src="" alt="Receipt Header Logo Preview" class="hidden w-full h-full object-contain">
+                            <img id="admin-receipt-logo-preview" src="" alt="Booking Confirmation Logo Preview" class="hidden w-full h-full object-contain">
                         </div>
                         <div class="flex-grow text-center sm:text-left space-y-2.5 w-full">
                             <div>
-                                <p class="text-xs sm:text-sm font-bold text-slate-800">2. โลโก้หัวใบเสร็จ (แสดงตรงหัวบิล E-Receipt ด้านซ้ายของชื่อสนาม)</p>
-                                <p class="text-[11px] text-slate-500 mt-0.5">อัปโหลดรูปโลโก้ที่ต้องการให้แสดงตรงแถบสีเขียวด้านบนของใบเสร็จลูกค้า</p>
+                                <p class="text-xs sm:text-sm font-bold text-slate-800">2. โลโก้หลักฐานการจองสนาม (แสดงตรงหัวหลักฐานการจองด้านซ้ายของชื่อสนาม)</p>
+                                <p class="text-[11px] text-slate-500 mt-0.5">อัปโหลดรูปโลโก้ที่ต้องการให้แสดงตรงแถบสีเขียวด้านบนของหลักฐานการจองสนาม</p>
                             </div>
                             <div class="flex flex-wrap justify-center sm:justify-start items-center gap-2">
                                 <label for="admin-receipt-logo-input" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-white text-xs font-semibold cursor-pointer transition">
-                                    <i class="fa-solid fa-upload"></i> เลือกรูปโลโก้หัวใบเสร็จ
+                                    <i class="fa-solid fa-upload"></i> เลือกรูปโลโก้หลักฐานการจองสนาม
                                 </label>
                                 <button type="button" id="admin-receipt-logo-reset-btn" onclick="resetReceiptHeaderLogo()" class="hidden px-3.5 py-2 rounded-xl bg-slate-200 hover:bg-slate-300 text-slate-700 text-xs font-semibold transition">
                                     <i class="fa-solid fa-rotate-left mr-1"></i> ล้างรูปที่อัปโหลด
                                 </button>
                                 <button type="button" onclick="saveReceiptHeaderLogoSettings()" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition shadow-sm">
-                                    <i class="fa-solid fa-floppy-disk"></i> บันทึกโลโก้หัวใบเสร็จ
+                                    <i class="fa-solid fa-floppy-disk"></i> บันทึกโลโก้หลักฐานการจองสนาม
                                 </button>
                             </div>
                             <input type="file" id="admin-receipt-logo-input" accept="image/*" class="hidden" onchange="handleAdminReceiptLogoUpload(event)">
                             <div id="admin-receipt-logo-status-msg" class="hidden text-xs font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-lg py-1.5 px-3 inline-block">
-                                <i class="fa-solid fa-circle-check mr-1"></i> เลือกรูปโลโก้หัวใบเสร็จใหม่แล้ว กด "บันทึกโลโก้หัวใบเสร็จ" เพื่อยืนยัน
+                                <i class="fa-solid fa-circle-check mr-1"></i> เลือกรูปโลโก้ใหม่แล้ว กด "บันทึกโลโก้หลักฐานการจองสนาม" เพื่อยืนยัน
                             </div>
                         </div>
                     </div>
@@ -1414,7 +1414,7 @@
                 populateSettingsForm();
                 const statusMsg = document.getElementById('admin-receipt-logo-status-msg');
                 if (statusMsg) statusMsg.classList.remove('hidden');
-                showToast('เลือกรูปโลโก้หัวใบเสร็จแล้ว กด "บันทึกโลโก้หัวใบเสร็จ" เพื่อยืนยัน', 'info');
+                showToast('เลือกรูปโลโก้หลักฐานการจองสนามแล้ว กด "บันทึกโลโก้หลักฐานการจองสนาม" เพื่อยืนยัน', 'info');
             };
             reader.readAsDataURL(file);
         };
@@ -1427,7 +1427,7 @@
             const statusMsg = document.getElementById('admin-receipt-logo-status-msg');
             if (statusMsg) statusMsg.classList.remove('hidden');
             populateSettingsForm();
-            showToast('ล้างรูปโลโก้หัวใบเสร็จแล้ว กด "บันทึกโลโก้หัวใบเสร็จ" เพื่อยืนยัน', 'info');
+            showToast('ล้างรูปโลโก้หลักฐานการจองสนามแล้ว กด "บันทึกโลโก้หลักฐานการจองสนาม" เพื่อยืนยัน', 'info');
         };
 
         window.saveReceiptHeaderLogoSettings = async function() {
@@ -1448,10 +1448,10 @@
                 const statusMsg = document.getElementById('admin-receipt-logo-status-msg');
                 if (statusMsg) statusMsg.classList.add('hidden');
                 populateSettingsForm();
-                showToast('บันทึกโลโก้หัวใบเสร็จเรียบร้อยแล้ว', 'success');
+                showToast('บันทึกโลโก้หลักฐานการจองสนามเรียบร้อยแล้ว', 'success');
             } catch (err) {
                 console.error('Save receipt header logo error:', err);
-                showToast('เกิดข้อผิดพลาดในการบันทึกโลโก้หัวใบเสร็จ', 'error');
+                showToast('เกิดข้อผิดพลาดในการบันทึกโลโก้หลักฐานการจองสนาม', 'error');
             }
         };
 
