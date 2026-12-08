@@ -809,26 +809,51 @@
                     </form>
                 </div>
 
-                <!-- 5. Time Slots & Pricing Management (ADMIN ONLY) -->
-                <div id="admin-only-schedule-section" class="bg-white p-5 sm:p-6 rounded-2xl shadow-sm border border-slate-200">
-                    <div class="flex flex-wrap justify-between items-center gap-2 mb-4 pb-3 border-b border-slate-100">
-                        <div>
-                            <h3 class="font-bold text-base text-slate-900 flex items-center gap-2">
-                                <i class="fa-regular fa-clock text-emerald-600"></i>
-                                <span>จัดการรอบเวลาและราคาค่าสนาม</span>
-                            </h3>
-                            <p class="text-xs text-slate-500 mt-0.5">แก้ไขช่วงเวลา ราคา (บาท/ชม.) หรือเพิ่ม/ลบรอบเวลาได้ทันที</p>
+                <!-- 6. Courts & Schedule Management (ADMIN ONLY) -->
+                <div id="admin-only-schedule-section" class="bg-white p-5 sm:p-6 rounded-2xl shadow-sm border border-slate-200 space-y-6">
+                    <!-- Court Management Subsection (FIRST) -->
+                    <div>
+                        <div class="flex flex-wrap justify-between items-center gap-2 mb-3 pb-3 border-b border-slate-100">
+                            <div>
+                                <h3 class="font-bold text-base text-slate-900 flex items-center gap-2">
+                                    <i class="fa-solid fa-table-tennis-paddle-ball text-emerald-600"></i>
+                                    <span>จัดการสนาม (Courts) & สถานะเปิด-ปิดสนาม</span>
+                                </h3>
+                                <p class="text-xs text-slate-500 mt-0.5">เพิ่ม/ลบสนาม เปิด-ปิดรับจอง หรือติ๊กใส่ข้อความแจ้งเตือน (เช่น เปิดเร็วๆ นี้) เพื่อแสดงหน้าเว็บโดยยังไม่เปิดจอง</p>
+                            </div>
+                            <button type="button" onclick="addCourtRow()" class="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 font-semibold text-xs transition flex items-center gap-1">
+                                <i class="fa-solid fa-plus"></i> เพิ่ม Court
+                            </button>
                         </div>
-                        <button type="button" onclick="openAddTimeSlotModal()" class="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 font-semibold text-xs transition flex items-center gap-1">
-                            <i class="fa-solid fa-plus"></i> เพิ่มรอบเวลา
+
+                        <div id="admin-courts-editor-list" class="space-y-2.5 mb-4"></div>
+
+                        <button type="button" onclick="saveCourtsSettings()" class="w-full py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-bold text-sm transition shadow-sm flex items-center justify-center gap-1.5">
+                            <i class="fa-solid fa-floppy-disk text-amber-400"></i> บันทึกการตั้งค่าสนาม (Courts)
                         </button>
                     </div>
 
-                    <div id="admin-slots-editor-list" class="space-y-2.5 max-h-80 overflow-y-auto pr-1 mb-4"></div>
+                    <!-- Time Slots & Pricing Management (SECOND) -->
+                    <div class="pt-5 border-t border-slate-200">
+                        <div class="flex flex-wrap justify-between items-center gap-2 mb-4 pb-3 border-b border-slate-100">
+                            <div>
+                                <h3 class="font-bold text-base text-slate-900 flex items-center gap-2">
+                                    <i class="fa-regular fa-clock text-emerald-600"></i>
+                                    <span>จัดการรอบเวลาและราคาค่าสนาม</span>
+                                </h3>
+                                <p class="text-xs text-slate-500 mt-0.5">แก้ไขช่วงเวลา ราคา (บาท/ชม.) หรือเพิ่ม/ลบรอบเวลาได้ทันที</p>
+                            </div>
+                            <button type="button" onclick="openAddTimeSlotModal()" class="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 font-semibold text-xs transition flex items-center gap-1">
+                                <i class="fa-solid fa-plus"></i> เพิ่มรอบเวลา
+                            </button>
+                        </div>
 
-                    <button type="button" onclick="saveScheduleSettings()" class="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm transition shadow-sm flex items-center justify-center gap-1.5">
-                        <i class="fa-solid fa-floppy-disk"></i> บันทึกการแก้ไขเวลาและราคา
-                    </button>
+                        <div id="admin-slots-editor-list" class="space-y-2.5 max-h-80 overflow-y-auto pr-1 mb-4"></div>
+
+                        <button type="button" onclick="saveScheduleSettings()" class="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm transition shadow-sm flex items-center justify-center gap-1.5">
+                            <i class="fa-solid fa-floppy-disk"></i> บันทึกการแก้ไขเวลาและราคา
+                        </button>
+                    </div>
                 </div>
 
                 <!-- 6. User & Role Management (ADMIN ONLY) -->
@@ -903,6 +928,12 @@
             { id: '19:00-20:00', label: '19.00 - 20.00 น.', price: 250, session: 'afternoon' },
             { id: '20:00-21:00', label: '20.00 - 21.00 น.', price: 250, session: 'afternoon' },
             { id: '21:00-22:00', label: '21.00 - 22.00 น.', price: 250, session: 'afternoon' }
+        ];
+
+        const DEFAULT_COURTS = [
+            { id: 'Court 1', name: 'Court 1', labelTh: 'สนาม 1', isOpen: true, hasNotice: false, noticeText: '' },
+            { id: 'Court 2', name: 'Court 2', labelTh: 'สนาม 2', isOpen: true, hasNotice: false, noticeText: '' },
+            { id: 'Court 3', name: 'Court 3', labelTh: 'สนาม 3', isOpen: true, hasNotice: false, noticeText: '' }
         ];
 
         const DEFAULT_SYSTEM_USERS = [
@@ -987,6 +1018,7 @@
             tempLogoDataUrl: null,
             tempReceiptLogoDataUrl: null,
             timeSlots: [...DEFAULT_SLOTS],
+            courts: JSON.parse(JSON.stringify(DEFAULT_COURTS)),
             systemUsers: [...DEFAULT_SYSTEM_USERS],
             paymentSettings: { ...DEFAULT_SETTINGS },
             bookings: []
@@ -1070,6 +1102,17 @@
                     }
                 }, (err) => console.error('Schedule sync error:', err));
 
+                // 1.55 ซิงค์รายการสนาม (Courts)
+                const courtsRef = doc(db, 'artifacts', appId, 'public', 'data', 'settings', 'courts');
+                onSnapshot(courtsRef, (snap) => {
+                    if (snap.exists() && Array.isArray(snap.data().courts) && snap.data().courts.length > 0) {
+                        adminState.courts = snap.data().courts;
+                        if (adminState.isLoggedIn) {
+                            renderCourtsEditor();
+                        }
+                    }
+                }, (err) => console.error('Courts sync error:', err));
+
                 // 1.6 ซิงค์รายชื่อผู้ใช้งานและสิทธิ์ (Users & Roles)
                 const usersCol = collection(db, 'artifacts', appId, 'public', 'data', 'admin_users');
                 onSnapshot(usersCol, (snapshot) => {
@@ -1122,6 +1165,7 @@
         window.onload = function() {
             setAdminFilterToday();
             renderSlotsEditor();
+            renderCourtsEditor();
             initCloudSync();
             document.addEventListener('click', function(e) {
                 const bkStartWrap = document.getElementById('bookings-start-picker-wrapper');
@@ -1316,6 +1360,7 @@
                 applyRolePermissions();
                 populateSettingsForm();
                 renderSlotsEditor();
+                renderCourtsEditor();
                 renderSystemUsersList();
                 closeUserEditorModal();
                 setAdminFilterToday();
@@ -1779,6 +1824,138 @@
             } catch (err) {
                 console.error('Save schedule error:', err);
                 showToast('เกิดข้อผิดพลาดในการบันทึกตารางเวลา', 'error');
+            }
+        };
+
+        function renderCourtsEditor() {
+            const container = document.getElementById('admin-courts-editor-list');
+            if (!container) return;
+
+            container.innerHTML = adminState.courts.map((c, idx) => {
+                const isOpen = c.isOpen !== false;
+                const hasNotice = Boolean(c.hasNotice);
+                return `
+                    <div class="p-3.5 rounded-xl border ${isOpen && !hasNotice ? 'border-slate-200 bg-slate-50' : 'border-amber-200 bg-amber-50/40'} space-y-2.5 transition">
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                            <div class="flex items-center gap-2 flex-grow min-w-[180px]">
+                                <span class="w-6 text-center text-xs font-bold text-slate-400 shrink-0">${idx + 1}.</span>
+                                <input type="text" value="${c.name || c.id}" onchange="updateCourtField(${idx}, 'name', this.value)" placeholder="ชื่อสนาม เช่น Court 1" class="px-3 py-1.5 rounded-lg border border-slate-300 bg-white text-xs sm:text-sm font-bold text-slate-800 outline-none focus:border-emerald-500 w-36 sm:w-44">
+                                <input type="text" value="${c.labelTh || ''}" onchange="updateCourtField(${idx}, 'labelTh', this.value)" placeholder="ชื่อภาษาไทย เช่น สนาม 1" class="px-3 py-1.5 rounded-lg border border-slate-300 bg-white text-xs font-medium text-slate-700 outline-none focus:border-emerald-500 w-32 sm:w-40">
+                            </div>
+
+                            <div class="flex items-center gap-3 shrink-0 ml-auto">
+                                <label class="inline-flex items-center gap-2 cursor-pointer select-none">
+                                    <input type="checkbox" ${isOpen ? 'checked' : ''} onchange="updateCourtField(${idx}, 'isOpen', this.checked)" class="sr-only peer">
+                                    <div class="w-9 h-5 bg-slate-300 rounded-full peer peer-checked:bg-emerald-600 relative after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:after:translate-x-4"></div>
+                                    <span class="text-xs font-bold ${isOpen ? 'text-emerald-700' : 'text-rose-600'}">${isOpen ? 'เปิดให้จอง' : 'ปิดสนาม'}</span>
+                                </label>
+
+                                <button type="button" onclick="removeCourtRow(${idx})" class="px-2.5 py-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-600 text-xs font-semibold transition" title="ลบสนามนี้">
+                                    <i class="fa-solid fa-trash-can"></i>
+                                </button>
+                            </div>
+                        </div>
+
+                        <div class="pl-8 flex flex-wrap items-center gap-2.5 pt-1 border-t border-slate-200/60">
+                            <label class="inline-flex items-center gap-2 cursor-pointer select-none text-xs font-semibold text-slate-700">
+                                <input type="checkbox" ${hasNotice ? 'checked' : ''} onchange="updateCourtField(${idx}, 'hasNotice', this.checked)" class="w-4 h-4 rounded text-amber-600 focus:ring-amber-500 border-slate-300">
+                                <span>แสดงข้อความแจ้งเตือน (ยังไม่เปิดให้จอง)</span>
+                            </label>
+                            <input type="text" value="${c.noticeText || ''}" oninput="updateCourtField(${idx}, 'noticeText', this.value)" ${hasNotice ? '' : 'disabled'} placeholder="กรอกข้อความ เช่น เปิดเร็วๆ นี้, ปิดปรับปรุงสนาม" class="flex-grow min-w-[200px] px-3 py-1.5 rounded-lg border ${hasNotice ? 'border-amber-400 bg-white text-slate-800' : 'border-slate-200 bg-slate-100 text-slate-400 cursor-not-allowed'} text-xs font-medium outline-none focus:border-amber-500">
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        window.updateCourtField = function(index, field, value) {
+            if (!adminState.courts[index]) return;
+            adminState.courts[index][field] = value;
+            if (field === 'name') {
+                const trimmed = String(value || '').trim();
+                if (trimmed) {
+                    adminState.courts[index].id = trimmed;
+                    adminState.courts[index].name = trimmed;
+                }
+            }
+            if (field === 'hasNotice' && value && !adminState.courts[index].noticeText) {
+                adminState.courts[index].noticeText = 'เปิดเร็วๆ นี้';
+            }
+            if (field === 'isOpen' || field === 'hasNotice') {
+                renderCourtsEditor();
+            }
+        };
+
+        window.addCourtRow = function() {
+            const nextNum = adminState.courts.length + 1;
+            let candidateName = `Court ${nextNum}`;
+            let counter = nextNum;
+            while (adminState.courts.some(c => (c.id || c.name) === candidateName)) {
+                counter++;
+                candidateName = `Court ${counter}`;
+            }
+            adminState.courts.push({
+                id: candidateName,
+                name: candidateName,
+                labelTh: `สนาม ${counter}`,
+                isOpen: true,
+                hasNotice: true,
+                noticeText: 'เปิดเร็วๆ นี้'
+            });
+            renderCourtsEditor();
+            showToast(`เพิ่ม "${candidateName}" แล้ว กด "บันทึกการตั้งค่าสนาม (Courts)" เพื่อยืนยัน`, 'info');
+        };
+
+        window.removeCourtRow = function(index) {
+            const target = adminState.courts[index];
+            if (!target) return;
+            if (adminState.courts.length <= 1) {
+                showToast('ต้องมีสนามอย่างน้อย 1 สนาม', 'warning');
+                return;
+            }
+            showConfirmModal(
+                'ยืนยันการลบสนาม',
+                `คุณต้องการลบ "${target.name || target.id}" ออกจากรายการสนามใช่หรือไม่?`,
+                () => {
+                    adminState.courts.splice(index, 1);
+                    renderCourtsEditor();
+                    showToast(`ลบ "${target.name || target.id}" แล้ว กด "บันทึกการตั้งค่าสนาม (Courts)" เพื่อยืนยัน`, 'info');
+                }
+            );
+        };
+
+        window.saveCourtsSettings = async function() {
+            if (!isCurrentUserAdmin()) return;
+            const validCourts = adminState.courts
+                .map((c, idx) => {
+                    const cleanName = String(c.name || c.id || `Court ${idx + 1}`).trim();
+                    return {
+                        id: cleanName,
+                        name: cleanName,
+                        labelTh: String(c.labelTh || cleanName).trim(),
+                        isOpen: c.isOpen !== false,
+                        hasNotice: Boolean(c.hasNotice),
+                        noticeText: String(c.noticeText || '').trim() || 'เปิดเร็วๆ นี้'
+                    };
+                })
+                .filter(c => c.id);
+
+            if (validCourts.length === 0) {
+                showToast('กรุณาระบุชื่อสนามอย่างน้อย 1 สนาม', 'warning');
+                return;
+            }
+
+            try {
+                if (db && currentUser) {
+                    const courtsRef = doc(db, 'artifacts', appId, 'public', 'data', 'settings', 'courts');
+                    await setDoc(courtsRef, { courts: validCourts, updatedAt: Date.now() });
+                }
+                adminState.courts = validCourts;
+                renderCourtsEditor();
+                showToast('บันทึกการตั้งค่าสนาม (Courts) เรียบร้อยแล้ว', 'success');
+            } catch (err) {
+                console.error('Save courts error:', err);
+                showToast('เกิดข้อผิดพลาดในการบันทึกข้อมูลสนาม', 'error');
             }
         };
 
@@ -2394,6 +2571,18 @@
             document.getElementById('edit-bk-id').value = target.id;
             document.getElementById('edit-booking-modal-subtitle').textContent = `รหัสการจอง: ${target.id}`;
             document.getElementById('edit-bk-date').value = target.date || getTodayStr();
+            const courtSelect = document.getElementById('edit-bk-court');
+            if (courtSelect && adminState.courts.length > 0) {
+                const courtOptions = adminState.courts.map(c => {
+                    const cVal = c.id || c.name;
+                    const cLabel = c.labelTh && c.labelTh !== cVal ? `${cVal} (${c.labelTh})` : cVal;
+                    return `<option value="${cVal}">${cLabel}</option>`;
+                });
+                if (target.court && !adminState.courts.some(c => (c.id || c.name) === target.court)) {
+                    courtOptions.push(`<option value="${target.court}">${target.court}</option>`);
+                }
+                courtSelect.innerHTML = courtOptions.join('');
+            }
             document.getElementById('edit-bk-court').value = target.court || 'Court 1';
             document.getElementById('edit-bk-name').value = target.customerName || '';
             document.getElementById('edit-bk-phone').value = target.customerPhone || '';
