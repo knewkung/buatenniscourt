@@ -1979,18 +1979,31 @@
             return 'upcoming';
         }
 
+        function getBookingEarliestStartMinutes(booking) {
+            let minStart = 24 * 60;
+            (booking.slots || []).forEach(sId => {
+                const slotObj = adminState.timeSlots.find(x => x.id === sId) || DEFAULT_SLOTS.find(x => x.id === sId);
+                const rawText = String((slotObj && (slotObj.id || slotObj.label)) || sId || '');
+                const startMins = parseSlotStartMinutes(rawText);
+                if (startMins < minStart) {
+                    minStart = startMins;
+                }
+            });
+            return minStart;
+        }
+
+        const nowInit = new Date();
         const bookingsCalendarState = {
-            start: { year: new Date().getFullYear(), month: new Date().getMonth() },
-            end: { year: new Date().getFullYear(), month: new Date().getMonth() }
+            start: { year: nowInit.getFullYear(), month: nowInit.getMonth() },
+            end: { year: nowInit.getFullYear(), month: nowInit.getMonth() }
         };
 
         window.toggleBookingsCustomCalendar = function(which, event) {
             if (event) event.stopPropagation();
-            const targetId = which === 'start' ? 'bookings-start-calendar-dropdown' : 'bookings-end-calendar-dropdown';
-            const otherId = which === 'start' ? 'bookings-end-calendar-dropdown' : 'bookings-start-calendar-dropdown';
-            const targetDrop = document.getElementById(targetId);
-            const otherDrop = document.getElementById(otherId);
-
+            const startDrop = document.getElementById('bookings-start-calendar-dropdown');
+            const endDrop = document.getElementById('bookings-end-calendar-dropdown');
+            const targetDrop = which === 'start' ? startDrop : endDrop;
+            const otherDrop = which === 'start' ? endDrop : startDrop;
             if (otherDrop) otherDrop.classList.add('hidden');
             if (!targetDrop) return;
 
@@ -2131,14 +2144,6 @@
             setAdminFilterToday();
         };
 
-        window.clearAdminBookingsSearch = function() {
-            const input = document.getElementById('bookings-search-input');
-            const clearBtn = document.getElementById('bookings-search-clear-btn');
-            if (input) input.value = '';
-            if (clearBtn) clearBtn.classList.add('hidden');
-            renderAdminBookingsList();
-        };
-
         window.handleAdminFilterDateChange = function() {
             const startInput = document.getElementById('bookings-start-date');
             const endInput = document.getElementById('bookings-end-date');
@@ -2198,11 +2203,49 @@
                 return true;
             });
 
+            // เรียงลำดับ: 1) กำลังใช้สนาม 2) รอใช้สนาม (วันที่ใกล้ที่สุดขึ้นก่อน -> เวลาเริ่มเร็วสุดขึ้นก่อน) 3) เสร็จสิ้นแล้วอยู่ล่างสุด
+            filtered.sort((a, b) => {
+                const statusA = getBookingUsageStatus(a);
+                const statusB = getBookingUsageStatus(b);
+
+                const rankMap = {
+                    'in-progress': 0,
+                    'upcoming': 1,
+                    'completed': 2
+                };
+
+                const rankA = rankMap[statusA] ?? 1;
+                const rankB = rankMap[statusB] ?? 1;
+
+                if (rankA !== rankB) {
+                    return rankA - rankB;
+                }
+
+                // กลุ่มกำลังใช้สนาม / รอใช้สนาม: เรียงวันที่ใกล้ที่สุดขึ้นก่อน (Ascending) และเรียงเวลาเริ่มเล่นจากเช้าไปค่ำ
+                if (statusA !== 'completed') {
+                    const dateCmp = (a.date || '').localeCompare(b.date || '');
+                    if (dateCmp !== 0) return dateCmp;
+
+                    const timeCmp = getBookingEarliestStartMinutes(a) - getBookingEarliestStartMinutes(b);
+                    if (timeCmp !== 0) return timeCmp;
+
+                    return (a.court || '').localeCompare(b.court || '');
+                }
+
+                // กลุ่มเสร็จสิ้นแล้ว (อยู่ล่างสุด): เรียงรายการที่เพิ่งผ่านไปล่าสุดไว้บนสุดของกลุ่มล่าง
+                const dateDescCmp = (b.date || '').localeCompare(a.date || '');
+                if (dateDescCmp !== 0) return dateDescCmp;
+
+                const timeDescCmp = getBookingEarliestStartMinutes(b) - getBookingEarliestStartMinutes(a);
+                if (timeDescCmp !== 0) return timeDescCmp;
+
+                return (b.timestamp || 0) - (a.timestamp || 0);
+            });
+
             if (filtered.length === 0) {
                 container.innerHTML = `
-                    <div class="text-center py-10 text-slate-400 text-sm bg-slate-50 rounded-xl border border-dashed border-slate-200">
-                        <i class="fa-regular fa-calendar-xmark text-2xl mb-2 block"></i>
-                        ${searchTerm ? `ไม่พบรายการจองที่ตรงกับ "${searchInput.value.trim()}"` : 'ไม่พบรายการจองสนามในช่วงเวลาที่เลือก'}
+                    <div class="text-center py-8 text-slate-400 text-sm bg-slate-50 rounded-xl border border-dashed border-slate-200">
+                        ไม่พบรายการจองสนามในช่วงเวลาหรือคำค้นหาที่เลือก
                     </div>
                 `;
                 return;
@@ -2211,67 +2254,71 @@
             const isAdmin = isCurrentUserAdmin();
 
             container.innerHTML = filtered.map(b => {
+                const status = getBookingUsageStatus(b);
                 const slotsText = (b.slots || []).map(sId => {
                     const s = adminState.timeSlots.find(x => x.id === sId) || DEFAULT_SLOTS.find(x => x.id === sId);
                     return s ? s.label : sId;
                 }).join(', ');
 
-                const usageStatus = getBookingUsageStatus(b);
-                let statusBadgeHtml = '';
-                let cardStyleClass = 'p-4 rounded-xl border border-emerald-200/80 bg-emerald-50/20 hover:bg-white transition flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3';
+                let cardStyle = 'border-emerald-200/80 bg-emerald-50/20 hover:bg-white';
+                let statusBadge = '<span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-100 text-emerald-800 border border-emerald-200"><i class="fa-regular fa-clock mr-1"></i>รอใช้สนาม</span>';
 
-                if (usageStatus === 'completed') {
-                    statusBadgeHtml = `<span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-slate-200 text-slate-600 inline-flex items-center gap-1"><i class="fa-solid fa-circle-check"></i> เสร็จสิ้นแล้ว</span>`;
-                    cardStyleClass = 'p-4 rounded-xl border border-slate-200 bg-slate-100/70 opacity-75 hover:opacity-100 hover:bg-white transition flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3';
-                } else if (usageStatus === 'in-progress') {
-                    statusBadgeHtml = `<span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-sky-100 text-sky-800 border border-sky-200 inline-flex items-center gap-1.5"><span class="w-2 h-2 rounded-full bg-sky-500 animate-ping"></span> กำลังใช้สนาม</span>`;
-                    cardStyleClass = 'p-4 rounded-xl border-2 border-sky-400 bg-sky-50/40 hover:bg-white transition flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 shadow-xs';
-                } else {
-                    statusBadgeHtml = `<span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-100 text-emerald-800 border border-emerald-200 inline-flex items-center gap-1"><i class="fa-regular fa-clock"></i> รอใช้สนาม</span>`;
+                if (status === 'in-progress') {
+                    cardStyle = 'border-sky-300 bg-sky-50/40 hover:bg-white ring-1 ring-sky-200';
+                    statusBadge = '<span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-sky-100 text-sky-800 border border-sky-200 inline-flex items-center gap-1.5"><span class="w-2 h-2 rounded-full bg-sky-500 animate-ping"></span>กำลังใช้สนาม</span>';
+                } else if (status === 'completed') {
+                    cardStyle = 'border-slate-200 bg-slate-50/80 opacity-80 hover:opacity-100';
+                    statusBadge = '<span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-slate-200 text-slate-600"><i class="fa-solid fa-check-double mr-1"></i>เสร็จสิ้นแล้ว</span>';
                 }
 
-                const adminActionBtnsHtml = isAdmin ? `
-                    <button type="button" onclick="openEditBookingModal('${b.id}')" class="px-3 py-1.5 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-800 text-xs font-semibold transition flex items-center gap-1">
-                        <i class="fa-solid fa-pen-to-square"></i> แก้ไข
-                    </button>
-                    <button type="button" onclick="confirmDeleteBooking('${b.id}')" class="px-3 py-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-600 text-xs font-semibold transition flex items-center gap-1">
-                        <i class="fa-solid fa-trash-can"></i> ลบ
-                    </button>
-                ` : '';
-
                 return `
-                    <div class="${cardStyleClass}">
-                        <div class="space-y-1">
-                            <div class="flex flex-wrap items-center gap-2">
-                                <span class="text-xs font-mono font-bold text-slate-500">${b.id}</span>
-                                <span class="px-2.5 py-0.5 rounded-md text-xs font-bold bg-emerald-100 text-emerald-800">${b.court}</span>
-                                <span class="text-xs font-semibold text-slate-700">${formatThaiDate(b.date)}</span>
-                                ${statusBadgeHtml}
+                    <div class="rounded-xl border p-4 transition shadow-2xs ${cardStyle}">
+                        <div class="flex flex-wrap justify-between items-start gap-2 pb-2.5 border-b border-slate-200/60 mb-2.5">
+                            <div>
+                                <div class="flex flex-wrap items-center gap-2">
+                                    <span class="text-xs font-mono font-bold text-slate-500">${b.id}</span>
+                                    ${statusBadge}
+                                    <span class="px-2 py-0.5 rounded-md text-[11px] font-bold bg-slate-800 text-white">${b.court}</span>
+                                </div>
+                                <h4 class="font-bold text-sm sm:text-base text-slate-900 mt-1">
+                                    คุณ${b.customerName} <span class="text-xs font-normal text-slate-500">(${b.customerPhone})</span>
+                                </h4>
                             </div>
-                            <p class="font-bold text-sm text-slate-900">${b.customerName} <span class="font-normal text-slate-500 text-xs">(${b.customerPhone})</span></p>
-                            <p class="text-xs text-slate-600"><i class="fa-regular fa-clock text-emerald-600 mr-1"></i> ${slotsText}</p>
-                            ${b.note && b.note !== '-' ? `<p class="text-[11px] text-slate-500"><i class="fa-regular fa-note-sticky mr-1"></i> หมายเหตุ: ${b.note}</p>` : ''}
+                            <div class="text-right">
+                                <span class="text-xs text-slate-500 block">วันที่ใช้บริการ</span>
+                                <span class="font-bold text-xs sm:text-sm text-slate-800">${formatThaiDate(b.date)}</span>
+                            </div>
                         </div>
 
-                        <div class="flex flex-col sm:items-end justify-between w-full sm:w-auto border-t sm:border-t-0 pt-2.5 sm:pt-0 border-slate-200/70">
-                            <span class="font-bold text-base ${usageStatus === 'completed' ? 'text-slate-600' : 'text-emerald-700'}">${(b.totalPrice || 0).toLocaleString()} บาท</span>
-                            <div class="flex flex-wrap items-center gap-2 mt-2">
-                                ${b.slipImage ? `
-                                <button onclick="openSlipModal('${b.slipImage}')" class="px-3 py-1.5 rounded-lg bg-sky-50 hover:bg-sky-100 text-sky-700 text-xs font-semibold transition flex items-center gap-1">
-                                    <i class="fa-solid fa-receipt"></i> ดูสลิป
-                                </button>` : `
-                                <span class="px-2.5 py-1.5 rounded-lg bg-slate-100 text-slate-500 text-[11px] font-medium flex items-center gap-1" title="ลบรูปสลิปอัตโนมัติเมื่อครบ 5 ปี">
-                                    <i class="fa-solid fa-clock-rotate-left"></i> ลบสลิปแล้ว (>5 ปี)
-                                </span>`}
-                                ${adminActionBtnsHtml}
+                        <div class="flex flex-wrap justify-between items-center gap-2 text-xs text-slate-700 mb-3">
+                            <div>
+                                <span class="text-slate-500">รอบเวลา (${(b.slots || []).length} ชม.):</span>
+                                <strong class="text-slate-900 ml-1">${slotsText}</strong>
+                                ${b.note && b.note !== '-' ? `<p class="text-[11px] text-amber-700 mt-0.5"><i class="fa-regular fa-note-sticky mr-1"></i>หมายเหตุ: ${b.note}</p>` : ''}
                             </div>
+                            <div class="text-right">
+                                <span class="font-bold text-sm sm:text-base text-emerald-700">${Number(b.totalPrice || 0).toLocaleString()} บาท</span>
+                            </div>
+                        </div>
+
+                        <div class="flex flex-wrap justify-end items-center gap-2 pt-2 border-t border-slate-200/60">
+                            <button type="button" onclick="openSlipModal('${b.slipImage || ''}')" class="px-3 py-1.5 rounded-lg bg-white hover:bg-slate-100 border border-slate-300 text-slate-700 text-xs font-semibold transition flex items-center gap-1">
+                                <i class="fa-solid fa-receipt text-emerald-600"></i> ดูสลิป
+                            </button>
+                            ${isAdmin ? `
+                            <button type="button" onclick="openEditBookingModal('${b.id}')" class="px-3 py-1.5 rounded-lg bg-amber-50 hover:bg-amber-100 border border-amber-200 text-amber-800 text-xs font-semibold transition flex items-center gap-1">
+                                <i class="fa-solid fa-pen-to-square"></i> แก้ไข
+                            </button>
+                            <button type="button" onclick="confirmDeleteBooking('${b.id}')" class="px-3 py-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-600 text-xs font-semibold transition flex items-center gap-1">
+                                <i class="fa-solid fa-trash-can"></i> ลบ
+                            </button>` : ''}
                         </div>
                     </div>
                 `;
             }).join('');
         }
 
-        let editBookingSelectedSlots = [];
+        let editingSelectedSlots = [];
 
         window.openEditBookingModal = function(bookingId) {
             if (!isCurrentUserAdmin()) return;
@@ -2285,9 +2332,9 @@
             document.getElementById('edit-bk-name').value = target.customerName || '';
             document.getElementById('edit-bk-phone').value = target.customerPhone || '';
             document.getElementById('edit-bk-price').value = target.totalPrice || 0;
-            document.getElementById('edit-bk-note').value = target.note === '-' ? '' : (target.note || '');
+            document.getElementById('edit-bk-note').value = target.note && target.note !== '-' ? target.note : '';
 
-            editBookingSelectedSlots = [...(target.slots || [])];
+            editingSelectedSlots = Array.isArray(target.slots) ? [...target.slots] : [];
             renderEditBookingSlots();
 
             const modal = document.getElementById('edit-booking-modal');
@@ -2302,64 +2349,54 @@
         };
 
         window.renderEditBookingSlots = function() {
-            const grid = document.getElementById('edit-bk-slots-grid');
-            if (!grid) return;
+            const container = document.getElementById('edit-bk-slots-grid');
+            if (!container) return;
 
-            const currentId = document.getElementById('edit-bk-id').value;
-            const dateVal = document.getElementById('edit-bk-date').value;
-            const courtVal = document.getElementById('edit-bk-court').value;
+            const editId = document.getElementById('edit-bk-id').value;
+            const selDate = document.getElementById('edit-bk-date').value;
+            const selCourt = document.getElementById('edit-bk-court').value;
 
-            grid.innerHTML = adminState.timeSlots.map(slot => {
-                const isBookedByOther = adminState.bookings.some(b =>
-                    b.id !== currentId &&
-                    b.date === dateVal &&
-                    b.court === courtVal &&
+            container.innerHTML = adminState.timeSlots.map(slot => {
+                const isOccupiedByOther = adminState.bookings.some(b =>
+                    b.id !== editId &&
+                    b.date === selDate &&
+                    b.court === selCourt &&
                     Array.isArray(b.slots) &&
                     b.slots.includes(slot.id)
                 );
-                const isSelected = editBookingSelectedSlots.includes(slot.id);
+                const isSelected = editingSelectedSlots.includes(slot.id);
 
-                if (isBookedByOther) {
+                if (isOccupiedByOther) {
                     return `
-                        <div class="p-2 rounded-lg bg-rose-100 border border-rose-300 text-rose-700 text-xs flex justify-between items-center opacity-75 cursor-not-allowed">
+                        <div class="p-2 rounded-lg border border-rose-200 bg-rose-50 text-rose-500 text-xs flex justify-between items-center cursor-not-allowed">
                             <span class="line-through">${slot.label}</span>
-                            <span class="text-[10px] font-bold">จองแล้ว</span>
+                            <span class="font-bold text-[10px]">ไม่ว่าง</span>
                         </div>
                     `;
                 }
 
-                if (isSelected) {
-                    return `
-                        <button type="button" onclick="toggleEditBookingSlot('${slot.id}')" class="p-2 rounded-lg bg-emerald-600 text-white text-xs font-bold flex justify-between items-center shadow-sm">
-                            <span>${slot.label}</span>
-                            <span>${slot.price} บ.</span>
-                        </button>
-                    `;
-                }
-
                 return `
-                    <button type="button" onclick="toggleEditBookingSlot('${slot.id}')" class="p-2 rounded-lg bg-white hover:bg-emerald-50 border border-slate-200 text-slate-700 text-xs flex justify-between items-center transition">
+                    <button type="button" onclick="toggleEditBookingSlot('${slot.id}')" class="p-2 rounded-lg border text-xs flex justify-between items-center transition ${isSelected ? 'border-emerald-600 bg-emerald-600 text-white font-bold' : 'border-slate-200 bg-white text-slate-700 hover:border-emerald-400'}">
                         <span>${slot.label}</span>
-                        <span class="text-slate-500">${slot.price} บ.</span>
+                        <span>${slot.price} ฿</span>
                     </button>
                 `;
             }).join('');
         };
 
         window.toggleEditBookingSlot = function(slotId) {
-            const idx = editBookingSelectedSlots.indexOf(slotId);
+            const idx = editingSelectedSlots.indexOf(slotId);
             if (idx > -1) {
-                editBookingSelectedSlots.splice(idx, 1);
+                editingSelectedSlots.splice(idx, 1);
             } else {
-                editBookingSelectedSlots.push(slotId);
+                editingSelectedSlots.push(slotId);
             }
-            editBookingSelectedSlots.sort();
-
-            const newTotal = editBookingSelectedSlots.reduce((sum, id) => {
+            editingSelectedSlots.sort();
+            const total = editingSelectedSlots.reduce((sum, id) => {
                 const s = adminState.timeSlots.find(x => x.id === id);
                 return sum + (s ? Number(s.price || 0) : 0);
             }, 0);
-            document.getElementById('edit-bk-price').value = newTotal;
+            document.getElementById('edit-bk-price').value = total;
             renderEditBookingSlots();
         };
 
@@ -2368,20 +2405,15 @@
             if (!isCurrentUserAdmin()) return;
 
             const bookingId = document.getElementById('edit-bk-id').value;
-            const dateVal = document.getElementById('edit-bk-date').value;
-            const courtVal = document.getElementById('edit-bk-court').value;
-            const nameVal = document.getElementById('edit-bk-name').value.trim();
-            const phoneVal = document.getElementById('edit-bk-phone').value.trim();
-            const priceVal = Number(document.getElementById('edit-bk-price').value || 0);
-            const noteVal = document.getElementById('edit-bk-note').value.trim() || '-';
+            const date = document.getElementById('edit-bk-date').value;
+            const court = document.getElementById('edit-bk-court').value;
+            const customerName = document.getElementById('edit-bk-name').value.trim();
+            const customerPhone = document.getElementById('edit-bk-phone').value.trim();
+            const totalPrice = Number(document.getElementById('edit-bk-price').value || 0);
+            const note = document.getElementById('edit-bk-note').value.trim() || '-';
 
-            if (!dateVal || editBookingSelectedSlots.length === 0) {
-                showToast('กรุณาเลือกวันที่และรอบเวลาอย่างน้อย 1 รอบเวลา', 'warning');
-                return;
-            }
-
-            if (!/^0\d{9}$/.test(phoneVal)) {
-                showToast('กรุณากรอกเบอร์โทรศัพท์ 10 หลักให้ถูกต้อง', 'warning');
+            if (editingSelectedSlots.length === 0) {
+                showToast('กรุณาเลือกรอบเวลาอย่างน้อย 1 รอบเวลา', 'warning');
                 return;
             }
 
@@ -2392,32 +2424,32 @@
 
             showConfirmModal(
                 'ยืนยันการแก้ไขรายการจอง',
-                `คุณต้องการบันทึกการแก้ไขรายการจอง ${bookingId} (${courtVal} • ${formatThaiDate(dateVal)}) ใช่หรือไม่?`,
+                `คุณต้องการบันทึกการเปลี่ยนแปลงของรายการจอง ${bookingId} (คุณ${customerName}) ใช่หรือไม่?`,
                 async () => {
-                    const updatedBooking = {
+                    const updated = {
                         ...existing,
-                        date: dateVal,
-                        court: courtVal,
-                        slots: [...editBookingSelectedSlots],
-                        customerName: nameVal,
-                        customerPhone: phoneVal,
-                        totalPrice: priceVal,
-                        note: noteVal
+                        date,
+                        court,
+                        slots: [...editingSelectedSlots],
+                        customerName,
+                        customerPhone,
+                        totalPrice,
+                        note
                     };
 
                     try {
                         if (db && currentUser) {
                             const docRef = doc(db, 'artifacts', appId, 'public', 'data', 'bookings', bookingId);
-                            await setDoc(docRef, updatedBooking);
+                            await setDoc(docRef, updated);
                         }
                         const idx = adminState.bookings.findIndex(b => b.id === bookingId);
-                        if (idx > -1) adminState.bookings[idx] = updatedBooking;
+                        if (idx > -1) adminState.bookings[idx] = updated;
                         renderAdminBookingsList();
                         renderAdminStatsAndCharts();
-                        showToast(`บันทึกการแก้ไขรายการจอง ${bookingId} เรียบร้อยแล้ว`, 'success');
+                        showToast(`แก้ไขรายการจอง ${bookingId} เรียบร้อยแล้ว`, 'success');
                     } catch (err) {
                         console.error('Update booking error:', err);
-                        showToast('เกิดข้อผิดพลาดในการบันทึกการแก้ไขรายการจอง', 'error');
+                        showToast('เกิดข้อผิดพลาดในการบันทึกการแก้ไข', 'error');
                     }
                 }
             );
@@ -2430,7 +2462,7 @@
 
             showConfirmModal(
                 'ยืนยันการลบรายการจอง',
-                `คุณต้องการลบรายการจอง ${bookingId} ของคุณ${target.customerName} ใช่หรือไม่? (ช่วงเวลาจะกลับมาว่างให้จองใหม่ได้ทันที)`,
+                `คุณต้องการลบรายการจอง ${bookingId} ของคุณ${target.customerName} (${formatThaiDate(target.date)}) ออกจากระบบใช่หรือไม่?`,
                 async () => {
                     try {
                         if (db && currentUser) {
@@ -2449,48 +2481,17 @@
             );
         };
 
-        window.renderAdminStatsAndCharts = function() {
-            const totalBookings = adminState.bookings.length;
-            const totalHours = adminState.bookings.reduce((sum, b) => sum + (Array.isArray(b.slots) ? b.slots.length : 0), 0);
-            const totalRevenue = adminState.bookings.reduce((sum, b) => sum + Number(b.totalPrice || 0), 0);
-
-            const bkEl = document.getElementById('stat-total-bookings');
-            const hrEl = document.getElementById('stat-total-hours');
-            const revEl = document.getElementById('stat-total-revenue');
-
-            if (bkEl) bkEl.textContent = `${totalBookings.toLocaleString()} รายการ`;
-            if (hrEl) hrEl.textContent = `${totalHours.toLocaleString()} ชม.`;
-            if (revEl) revEl.textContent = `${totalRevenue.toLocaleString()} บาท`;
-
-            renderRevenueChart();
-        };
-
-        window.changeChartPeriod = function(period) {
-            currentChartPeriod = period;
-            ['daily', 'monthly', 'yearly'].forEach(p => {
-                const btn = document.getElementById(`chart-btn-${p}`);
-                if (!btn) return;
-                if (p === period) {
-                    btn.className = 'px-3 py-1.5 rounded-lg text-xs font-bold bg-emerald-600 text-white shadow-sm transition';
-                } else {
-                    btn.className = 'px-3 py-1.5 rounded-lg text-xs font-bold text-slate-600 hover:bg-white transition';
-                }
-            });
-            resetChartDateRange();
-        };
-
         const chartCalendarState = {
-            start: { year: new Date().getFullYear(), month: new Date().getMonth() },
-            end: { year: new Date().getFullYear(), month: new Date().getMonth() }
+            start: { year: nowInit.getFullYear(), month: nowInit.getMonth() },
+            end: { year: nowInit.getFullYear(), month: nowInit.getMonth() }
         };
 
         window.toggleChartCustomCalendar = function(which, event) {
             if (event) event.stopPropagation();
-            const targetId = which === 'start' ? 'chart-start-calendar-dropdown' : 'chart-end-calendar-dropdown';
-            const otherId = which === 'start' ? 'chart-end-calendar-dropdown' : 'chart-start-calendar-dropdown';
-            const targetDrop = document.getElementById(targetId);
-            const otherDrop = document.getElementById(otherId);
-
+            const startDrop = document.getElementById('chart-start-calendar-dropdown');
+            const endDrop = document.getElementById('chart-end-calendar-dropdown');
+            const targetDrop = which === 'start' ? startDrop : endDrop;
+            const otherDrop = which === 'start' ? endDrop : startDrop;
             if (otherDrop) otherDrop.classList.add('hidden');
             if (!targetDrop) return;
 
@@ -2573,63 +2574,73 @@
         window.selectChartCustomDate = function(which, dateStr, event) {
             if (event) event.stopPropagation();
             const inputId = which === 'start' ? 'chart-start-date' : 'chart-end-date';
+            const displayId = which === 'start' ? 'chart-start-date-display' : 'chart-end-date-display';
             const dropId = which === 'start' ? 'chart-start-calendar-dropdown' : 'chart-end-calendar-dropdown';
             document.getElementById(inputId).value = dateStr;
+            document.getElementById(displayId).textContent = formatThaiDate(dateStr);
             const dropEl = document.getElementById(dropId);
             if (dropEl) dropEl.classList.add('hidden');
-            handleChartDateRangeChange();
-        };
-
-        window.handleChartDateRangeChange = function() {
-            const startInput = document.getElementById('chart-start-date');
-            const endInput = document.getElementById('chart-end-date');
-            const startDisplay = document.getElementById('chart-start-date-display');
-            const endDisplay = document.getElementById('chart-end-date-display');
-
-            if (startDisplay) {
-                startDisplay.textContent = (startInput && startInput.value) ? formatThaiDate(startInput.value) : 'เลือกวันเริ่มต้น';
-            }
-            if (endDisplay) {
-                endDisplay.textContent = (endInput && endInput.value) ? formatThaiDate(endInput.value) : 'เลือกวันสิ้นสุด';
-            }
-            renderRevenueChart();
+            renderAdminStatsAndCharts();
         };
 
         window.resetChartDateRange = function() {
-            const startInput = document.getElementById('chart-start-date');
-            const endInput = document.getElementById('chart-end-date');
-            if (startInput) startInput.value = '';
-            if (endInput) endInput.value = '';
-            const startDrop = document.getElementById('chart-start-calendar-dropdown');
-            const endDrop = document.getElementById('chart-end-calendar-dropdown');
-            if (startDrop) startDrop.classList.add('hidden');
-            if (endDrop) endDrop.classList.add('hidden');
-            handleChartDateRangeChange();
+            document.getElementById('chart-start-date').value = '';
+            document.getElementById('chart-end-date').value = '';
+            document.getElementById('chart-start-date-display').textContent = 'เลือกวันเริ่มต้น';
+            document.getElementById('chart-end-date-display').textContent = 'เลือกวันสิ้นสุด';
+            renderAdminStatsAndCharts();
         };
 
-        window.renderRevenueChart = function() {
-            const canvas = document.getElementById('revenue-chart');
-            if (!canvas || typeof Chart === 'undefined') return;
+        window.changeChartPeriod = function(period) {
+            currentChartPeriod = period;
+            ['daily', 'monthly', 'yearly'].forEach(p => {
+                const btn = document.getElementById(`chart-btn-${p}`);
+                if (!btn) return;
+                if (p === period) {
+                    btn.className = 'px-3 py-1.5 rounded-lg text-xs font-bold bg-emerald-600 text-white shadow-sm transition';
+                } else {
+                    btn.className = 'px-3 py-1.5 rounded-lg text-xs font-bold text-slate-600 hover:bg-white transition';
+                }
+            });
+            renderAdminStatsAndCharts();
+        };
 
-            const startDate = document.getElementById('chart-start-date').value;
-            const endDate = document.getElementById('chart-end-date').value;
+        function renderAdminStatsAndCharts() {
+            const totalBookings = adminState.bookings.length;
+            const totalHours = adminState.bookings.reduce((sum, b) => sum + (Array.isArray(b.slots) ? b.slots.length : 0), 0);
+            const totalRevenue = adminState.bookings.reduce((sum, b) => sum + Number(b.totalPrice || 0), 0);
 
-            const filtered = adminState.bookings.filter(b => {
-                if (startDate && b.date < startDate) return false;
-                if (endDate && b.date > endDate) return false;
+            document.getElementById('stat-total-bookings').textContent = `${totalBookings.toLocaleString()} รายการ`;
+            document.getElementById('stat-total-hours').textContent = `${totalHours.toLocaleString()} ชม.`;
+            document.getElementById('stat-total-revenue').textContent = `${totalRevenue.toLocaleString()} บาท`;
+
+            const startFilter = document.getElementById('chart-start-date')?.value || '';
+            const endFilter = document.getElementById('chart-end-date')?.value || '';
+
+            const filteredForChart = adminState.bookings.filter(b => {
+                if (startFilter && b.date < startFilter) return false;
+                if (endFilter && b.date > endFilter) return false;
                 return true;
             });
 
-            const rangeTotal = filtered.reduce((sum, b) => sum + Number(b.totalPrice || 0), 0);
+            const rangeRevenue = filteredForChart.reduce((sum, b) => sum + Number(b.totalPrice || 0), 0);
             const rangeTotalEl = document.getElementById('chart-range-total');
-            if (rangeTotalEl) rangeTotalEl.textContent = `ยอดรวมช่วงที่เลือก: ${rangeTotal.toLocaleString()} บาท`;
+            if (rangeTotalEl) {
+                rangeTotalEl.textContent = `ยอดรวมช่วงที่เลือก: ${rangeRevenue.toLocaleString()} บาท`;
+            }
 
             const grouped = {};
-            filtered.forEach(b => {
+            const thMonthsShort = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
+
+            filteredForChart.forEach(b => {
                 if (!b.date) return;
+                const [y, m] = b.date.split('-');
                 let key = b.date;
-                if (currentChartPeriod === 'monthly') key = b.date.slice(0, 7);
-                if (currentChartPeriod === 'yearly') key = b.date.slice(0, 4);
+                if (currentChartPeriod === 'monthly') {
+                    key = `${y}-${m}`;
+                } else if (currentChartPeriod === 'yearly') {
+                    key = `${y}`;
+                }
                 grouped[key] = (grouped[key] || 0) + Number(b.totalPrice || 0);
             });
 
@@ -2638,12 +2649,14 @@
                 if (currentChartPeriod === 'daily') return formatThaiDate(k);
                 if (currentChartPeriod === 'monthly') {
                     const [y, m] = k.split('-');
-                    const months = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
-                    return `${months[parseInt(m, 10) - 1]} ${parseInt(y, 10) + 543}`;
+                    return `${thMonthsShort[parseInt(m, 10) - 1]} ${parseInt(y, 10) + 543}`;
                 }
                 return `พ.ศ. ${parseInt(k, 10) + 543}`;
             });
             const values = sortedKeys.map(k => grouped[k]);
+
+            const canvas = document.getElementById('revenue-chart');
+            if (!canvas || typeof Chart === 'undefined') return;
 
             if (revenueChartInstance) {
                 revenueChartInstance.destroy();
@@ -2652,44 +2665,58 @@
             revenueChartInstance = new Chart(canvas.getContext('2d'), {
                 type: 'bar',
                 data: {
-                    labels: labels.length ? labels : ['ไม่มีข้อมูล'],
+                    labels: labels.length > 0 ? labels : ['ไม่มีข้อมูล'],
                     datasets: [{
                         label: 'รายได้ (บาท)',
-                        data: values.length ? values : [0],
+                        data: values.length > 0 ? values : [0],
                         backgroundColor: '#10b981',
-                        hoverBackgroundColor: '#059669',
-                        borderRadius: 6,
-                        maxBarThickness: 38,
-                        barPercentage: 0.55,
-                        categoryPercentage: 0.7
+                        borderRadius: 8,
+                        maxBarThickness: 44
                     }]
                 },
                 options: {
                     responsive: true,
                     maintainAspectRatio: false,
-                    plugins: { legend: { display: false } },
+                    plugins: {
+                        legend: { display: false }
+                    },
                     scales: {
-                        y: { beginAtZero: true }
+                        y: {
+                            beginAtZero: true,
+                            ticks: {
+                                callback: val => val.toLocaleString() + ' ฿'
+                            }
+                        }
                     }
                 }
             });
-        };
+        }
 
         window.openStatementModal = function() {
-            if (!isCurrentUserAdmin()) {
-                showToast('เฉพาะสิทธิ์ Admin เท่านั้นที่สามารถเปิดและดาวน์โหลดรายการเดินบัญชีได้', 'error');
-                return;
-            }
-            const yearSelect = document.getElementById('stmt-filter-year');
-            const years = [...new Set(adminState.bookings.map(b => (b.date || '').slice(0, 4)).filter(Boolean))].sort().reverse();
-            if (years.length === 0) years.push(String(new Date().getFullYear()));
-            yearSelect.innerHTML = years.map(y => `<option value="${y}">ปี ${parseInt(y, 10) + 543} (${y})</option>`).join('');
+            if (!isCurrentUserAdmin()) return;
 
-            document.getElementById('stmt-print-date').textContent = new Date().toLocaleDateString('th-TH', { year: 'numeric', month: 'long', day: 'numeric' });
+            const todayStr = getTodayStr();
+            document.getElementById('stmt-print-date').textContent = formatThaiDate(todayStr);
             document.getElementById('stmt-acc-name').textContent = adminState.paymentSettings.accountName || 'BUA TENNIS COURT';
             document.getElementById('stmt-acc-info').textContent = `${adminState.paymentSettings.bankName || '-'} (${adminState.paymentSettings.accountNumber || '-'})`;
 
-            renderBankStatement();
+            document.getElementById('stmt-filter-type').value = 'all';
+            document.getElementById('stmt-filter-day').value = todayStr;
+            document.getElementById('stmt-filter-month').value = todayStr.slice(0, 7);
+            document.getElementById('stmt-filter-start').value = todayStr;
+            document.getElementById('stmt-filter-end').value = todayStr;
+
+            const yearSelect = document.getElementById('stmt-filter-year');
+            const currentYear = new Date().getFullYear();
+            const yearsSet = new Set([currentYear]);
+            adminState.bookings.forEach(b => {
+                if (b.date) yearsSet.add(parseInt(b.date.split('-')[0], 10));
+            });
+            const sortedYears = Array.from(yearsSet).sort((a, b) => b - a);
+            yearSelect.innerHTML = sortedYears.map(y => `<option value="${y}">พ.ศ. ${y + 543} (${y})</option>`).join('');
+
+            handleStatementFilterChange();
+
             const modal = document.getElementById('statement-modal');
             modal.classList.remove('hidden');
             modal.classList.add('flex');
@@ -2712,39 +2739,56 @@
 
         window.renderBankStatement = function() {
             const type = document.getElementById('stmt-filter-type').value;
-            let filtered = [...adminState.bookings];
             let periodLabel = 'ทั้งหมด (All Transactions)';
+
+            const filtered = adminState.bookings
+                .filter(b => {
+                    if (!b.date) return false;
+                    if (type === 'range') {
+                        const s = document.getElementById('stmt-filter-start').value;
+                        const e = document.getElementById('stmt-filter-end').value;
+                        if (s && b.date < s) return false;
+                        if (e && b.date > e) return false;
+                        return true;
+                    }
+                    if (type === 'daily') {
+                        const d = document.getElementById('stmt-filter-day').value;
+                        return !d || b.date === d;
+                    }
+                    if (type === 'monthly') {
+                        const m = document.getElementById('stmt-filter-month').value;
+                        return !m || b.date.startsWith(m);
+                    }
+                    if (type === 'yearly') {
+                        const y = document.getElementById('stmt-filter-year').value;
+                        return !y || b.date.startsWith(y);
+                    }
+                    return true;
+                })
+                .sort((a, b) => (a.date || '').localeCompare(b.date || '') || (a.timestamp || 0) - (b.timestamp || 0));
 
             if (type === 'range') {
                 const s = document.getElementById('stmt-filter-start').value;
                 const e = document.getElementById('stmt-filter-end').value;
-                filtered = filtered.filter(b => (!s || b.date >= s) && (!e || b.date <= e));
-                periodLabel = `${s ? formatThaiDate(s) : 'เริ่มต้น'} - ${e ? formatThaiDate(e) : 'ปัจจุบัน'}`;
+                periodLabel = `${s ? formatThaiDate(s) : '-'} ถึง ${e ? formatThaiDate(e) : '-'}`;
             } else if (type === 'daily') {
                 const d = document.getElementById('stmt-filter-day').value;
-                if (d) {
-                    filtered = filtered.filter(b => b.date === d);
-                    periodLabel = `วันที่ ${formatThaiDate(d)}`;
-                }
+                periodLabel = d ? `รายวัน: ${formatThaiDate(d)}` : 'รายวัน';
             } else if (type === 'monthly') {
                 const m = document.getElementById('stmt-filter-month').value;
                 if (m) {
-                    filtered = filtered.filter(b => (b.date || '').startsWith(m));
-                    periodLabel = `เดือน ${m}`;
+                    const [yy, mm] = m.split('-');
+                    const thMonths = ['มกราคม', 'กุมภาพันธ์', 'มีนาคม', 'เมษายน', 'พฤษภาคม', 'มิถุนายน', 'กรกฎาคม', 'สิงหาคม', 'กันยายน', 'ตุลาคม', 'พฤศจิกายน', 'ธันวาคม'];
+                    periodLabel = `เดือน${thMonths[parseInt(mm, 10) - 1]} พ.ศ. ${parseInt(yy, 10) + 543}`;
                 }
             } else if (type === 'yearly') {
                 const y = document.getElementById('stmt-filter-year').value;
-                if (y) {
-                    filtered = filtered.filter(b => (b.date || '').startsWith(y));
-                    periodLabel = `ปี พ.ศ. ${parseInt(y, 10) + 543}`;
-                }
+                if (y) periodLabel = `ประจำปี พ.ศ. ${parseInt(y, 10) + 543}`;
             }
 
-            filtered.sort((a, b) => (a.timestamp || 0) - (b.timestamp || 0));
-
+            const tbody = document.getElementById('stmt-table-body');
             let runningBalance = 0;
             let totalHours = 0;
-            const tbody = document.getElementById('stmt-table-body');
 
             if (filtered.length === 0) {
                 tbody.innerHTML = `<tr><td colspan="5" class="py-6 px-3 text-center text-slate-400 border border-slate-200">ไม่พบรายการเดินบัญชีในช่วงเวลาที่เลือก</td></tr>`;
