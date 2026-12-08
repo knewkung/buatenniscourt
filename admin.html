@@ -29,19 +29,55 @@
             border-radius: 10px;
         }
         @media print {
-            body * {
-                visibility: hidden;
+            @page {
+                size: A4 portrait;
+                margin: 12mm;
             }
-            #statement-print-area, #statement-print-area * {
-                visibility: visible;
+            html, body {
+                background: #ffffff !important;
+                margin: 0 !important;
+                padding: 0 !important;
+                height: auto !important;
+                overflow: visible !important;
             }
-            #statement-print-area {
-                position: absolute;
-                left: 0;
-                top: 0;
-                width: 100%;
+            body > *:not(#statement-modal) {
+                display: none !important;
+            }
+            #statement-modal {
+                position: static !important;
+                inset: auto !important;
+                display: block !important;
+                background: transparent !important;
+                backdrop-filter: none !important;
                 padding: 0 !important;
                 margin: 0 !important;
+                width: 100% !important;
+                max-height: none !important;
+                overflow: visible !important;
+            }
+            #statement-modal > div {
+                position: static !important;
+                max-width: 100% !important;
+                width: 100% !important;
+                max-height: none !important;
+                box-shadow: none !important;
+                border-radius: 0 !important;
+                overflow: visible !important;
+                display: block !important;
+            }
+            #statement-scroll-wrapper {
+                padding: 0 !important;
+                background: #ffffff !important;
+                overflow: visible !important;
+            }
+            #statement-print-area {
+                position: static !important;
+                width: 100% !important;
+                max-width: 100% !important;
+                padding: 0 !important;
+                margin: 0 !important;
+                border: none !important;
+                box-shadow: none !important;
                 background: #ffffff !important;
             }
             .no-print {
@@ -115,13 +151,13 @@
                         <option value="yearly">รายปี (Yearly)</option>
                     </select>
                     <div id="stmt-filter-range-box" class="hidden flex items-center gap-1.5">
-                        <input type="date" id="stmt-filter-start" onchange="renderBankStatement()" class="bg-slate-800 border border-slate-700 text-white text-xs rounded-lg px-2.5 py-1.5 outline-none" title="ตั้งแต่วันที่">
+                        <input type="date" id="stmt-filter-start" onclick="this.showPicker && this.showPicker()" onchange="renderBankStatement()" class="bg-slate-800 border border-slate-700 text-white text-xs rounded-lg px-2.5 py-1.5 outline-none cursor-pointer" title="ตั้งแต่วันที่">
                         <span class="text-slate-400 text-xs">ถึง</span>
-                        <input type="date" id="stmt-filter-end" onchange="renderBankStatement()" class="bg-slate-800 border border-slate-700 text-white text-xs rounded-lg px-2.5 py-1.5 outline-none" title="ถึงวันที่">
+                        <input type="date" id="stmt-filter-end" onclick="this.showPicker && this.showPicker()" onchange="renderBankStatement()" class="bg-slate-800 border border-slate-700 text-white text-xs rounded-lg px-2.5 py-1.5 outline-none cursor-pointer" title="ถึงวันที่">
                     </div>
-                    <input type="date" id="stmt-filter-day" onchange="renderBankStatement()" class="hidden bg-slate-800 border border-slate-700 text-white text-xs rounded-lg px-2.5 py-1.5 outline-none">
-                    <input type="month" id="stmt-filter-month" onchange="renderBankStatement()" class="hidden bg-slate-800 border border-slate-700 text-white text-xs rounded-lg px-2.5 py-1.5 outline-none">
-                    <select id="stmt-filter-year" onchange="renderBankStatement()" class="hidden bg-slate-800 border border-slate-700 text-white text-xs rounded-lg px-3 py-2 outline-none"></select>
+                    <input type="date" id="stmt-filter-day" onclick="this.showPicker && this.showPicker()" onchange="renderBankStatement()" class="hidden bg-slate-800 border border-slate-700 text-white text-xs rounded-lg px-2.5 py-1.5 outline-none cursor-pointer">
+                    <input type="month" id="stmt-filter-month" onclick="this.showPicker && this.showPicker()" onchange="renderBankStatement()" class="hidden bg-slate-800 border border-slate-700 text-white text-xs rounded-lg px-2.5 py-1.5 outline-none cursor-pointer">
+                    <select id="stmt-filter-year" onchange="renderBankStatement()" class="hidden bg-slate-800 border border-slate-700 text-white text-xs rounded-lg px-3 py-2 outline-none cursor-pointer"></select>
 
                     <button type="button" onclick="window.print()" class="px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs transition flex items-center gap-1.5 shadow-sm">
                         <i class="fa-solid fa-print"></i> พิมพ์ / บันทึก PDF
@@ -133,7 +169,7 @@
             </div>
 
             <!-- Printable Statement Document Area -->
-            <div class="overflow-y-auto p-6 sm:p-8 bg-slate-100 flex-grow">
+            <div id="statement-scroll-wrapper" class="overflow-y-auto p-6 sm:p-8 bg-slate-100 flex-grow">
                 <div id="statement-print-area" class="bg-white p-6 sm:p-10 rounded-xl shadow-sm border border-slate-200 max-w-3xl mx-auto text-slate-900">
                     <!-- Bank Statement Header -->
                     <div class="flex flex-col sm:flex-row justify-between items-start border-b-2 border-slate-900 pb-5 mb-5 gap-4">
@@ -240,7 +276,7 @@
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div>
                         <label class="block text-xs font-semibold text-slate-700 mb-1">วันที่จอง <span class="text-rose-500">*</span></label>
-                        <input type="date" id="edit-bk-date" required onchange="renderEditBookingSlots()" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-xs font-semibold text-slate-800 outline-none focus:border-emerald-500">
+                        <input type="date" id="edit-bk-date" required onclick="this.showPicker && this.showPicker()" onchange="renderEditBookingSlots()" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-xs font-semibold text-slate-800 outline-none focus:border-emerald-500 cursor-pointer">
                     </div>
                     <div>
                         <label class="block text-xs font-semibold text-slate-700 mb-1">เลือกสนาม (Court) <span class="text-rose-500">*</span></label>
