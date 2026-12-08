@@ -2037,10 +2037,27 @@
         window.handleAdminBookingsSearch = function() {
             const input = document.getElementById('bookings-search-input');
             const clearBtn = document.getElementById('bookings-search-clear-btn');
-            if (clearBtn && input) {
-                clearBtn.classList.toggle('hidden', input.value.trim().length === 0);
+            const hasSearch = input && input.value.trim().length > 0;
+            if (clearBtn) {
+                clearBtn.classList.toggle('hidden', !hasSearch);
             }
-            renderAdminBookingsList();
+            if (hasSearch) {
+                clearAdminFilterDate();
+                const labelEl = document.getElementById('admin-filter-date-label');
+                if (labelEl) {
+                    labelEl.textContent = `กำลังค้นหาจากรายการจองทั้งหมดทุกวัน: "${input.value.trim()}"`;
+                }
+            } else {
+                setAdminFilterToday();
+            }
+        };
+
+        window.clearAdminBookingsSearch = function() {
+            const input = document.getElementById('bookings-search-input');
+            const clearBtn = document.getElementById('bookings-search-clear-btn');
+            if (input) input.value = '';
+            if (clearBtn) clearBtn.classList.add('hidden');
+            setAdminFilterToday();
         };
 
         window.clearAdminBookingsSearch = function() {
