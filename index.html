@@ -2035,7 +2035,7 @@
                 const canvas = document.createElement('canvas');
                 const width = 760;
                 const extraLinesHeight = Math.max(0, slotsList.length - 1) * 34;
-                const height = 1040 + extraLinesHeight;
+                const height = 1140 + extraLinesHeight;
                 canvas.width = width;
                 canvas.height = height;
 
@@ -2140,7 +2140,7 @@
                 // Status Pill
                 ctx.fillStyle = '#ecfdf5';
                 ctx.beginPath();
-                ctx.roundRect(width / 2 - 155, 238, 310, 44, 22);
+                ctx.roundRect(width / 2 - 190, 232, 380, 56, 28);
                 ctx.fill();
                 ctx.strokeStyle = '#10b981';
                 ctx.lineWidth = 2;
@@ -2148,7 +2148,10 @@
 
                 ctx.fillStyle = '#047857';
                 ctx.font = 'bold 18px Prompt, Inter, sans-serif';
-                ctx.fillText('✓ ชำระเงินและยืนยันการจองแล้ว', width / 2, 267);
+                ctx.fillText('✓ ชำระเงินและยืนยันการจองแล้ว', width / 2, 257);
+                ctx.fillStyle = '#059669';
+                ctx.font = '600 12px Inter, Prompt, sans-serif';
+                ctx.fillText('PAID & BOOKING CONFIRMED', width / 2, 276);
 
                 // Divider
                 const drawDashedLine = (y) => {
@@ -2165,68 +2168,80 @@
 
                 drawDashedLine(312);
 
-                // Details Section
+                // Details Section (Thai + Small English Subtitle)
                 let y = 362;
                 const leftX = 56;
                 const rightX = width - 56;
 
-                const drawRow = (label, value, isBoldValue = true, valueColor = '#0f172a') => {
+                const drawRow = (thLabel, enLabel, value, isBoldValue = true, valueColor = '#0f172a') => {
                     ctx.textAlign = 'left';
-                    ctx.fillStyle = '#64748b';
-                    ctx.font = '500 20px Prompt, Inter, sans-serif';
-                    ctx.fillText(label, leftX, y);
+                    ctx.fillStyle = '#334155';
+                    ctx.font = '600 19px Prompt, Inter, sans-serif';
+                    ctx.fillText(thLabel, leftX, y);
+
+                    ctx.fillStyle = '#94a3b8';
+                    ctx.font = '500 12.5px Inter, Prompt, sans-serif';
+                    ctx.fillText(enLabel, leftX, y + 19);
 
                     ctx.textAlign = 'right';
                     ctx.fillStyle = valueColor;
-                    ctx.font = isBoldValue ? 'bold 20px Prompt, Inter, sans-serif' : '500 20px Prompt, Inter, sans-serif';
-                    ctx.fillText(value, rightX, y);
-                    y += 48;
+                    ctx.font = isBoldValue ? 'bold 20px Prompt, Inter, sans-serif' : '500 19px Prompt, Inter, sans-serif';
+                    ctx.fillText(value, rightX, y + 6);
+                    y += 58;
                 };
 
-                drawRow('รหัสการจอง (Booking ID):', booking.id || '-', true, '#065f46');
-                drawRow('วันที่ทำรายการ:', booking.createdAt || new Date().toLocaleString('th-TH'), false);
-                drawRow('ชื่อผู้จอง:', booking.customerName || '-');
-                drawRow('เบอร์โทรศัพท์:', booking.customerPhone || '-');
-                drawRow('สนามที่เลือก:', booking.court || '-', true, '#047857');
-                drawRow('วันที่เข้าใช้บริการ:', formatThaiDate(booking.date), true, '#0f172a');
+                drawRow('รหัสการจอง', 'Booking ID', booking.id || '-', true, '#065f46');
+                drawRow('วันที่ทำรายการ', 'Transaction Date', booking.createdAt || new Date().toLocaleString('th-TH'), false);
+                drawRow('ชื่อผู้จอง', 'Customer Name', booking.customerName || '-');
+                drawRow('เบอร์โทรศัพท์', 'Phone Number', booking.customerPhone || '-');
+                drawRow('สนามที่เลือก', 'Selected Court', booking.court || '-', true, '#047857');
+                drawRow('วันที่เข้าใช้บริการ', 'Service Date', formatThaiDate(booking.date), true, '#0f172a');
 
                 // Time slots multi-line
                 ctx.textAlign = 'left';
-                ctx.fillStyle = '#64748b';
-                ctx.font = '500 20px Prompt, Inter, sans-serif';
-                ctx.fillText(`รอบเวลาจอง (${slotsList.length} ชม.):`, leftX, y);
+                ctx.fillStyle = '#334155';
+                ctx.font = '600 19px Prompt, Inter, sans-serif';
+                ctx.fillText(`รอบเวลาจอง (${slotsList.length} ชม.)`, leftX, y);
+
+                ctx.fillStyle = '#94a3b8';
+                ctx.font = '500 12.5px Inter, Prompt, sans-serif';
+                ctx.fillText(`Time Slots (${slotsList.length} hr${slotsList.length > 1 ? 's' : ''})`, leftX, y + 19);
 
                 ctx.textAlign = 'right';
                 ctx.fillStyle = '#0f172a';
                 ctx.font = 'bold 20px Prompt, Inter, sans-serif';
                 if (slotsList.length === 0) {
-                    ctx.fillText('-', rightX, y);
-                    y += 48;
+                    ctx.fillText('-', rightX, y + 6);
+                    y += 58;
                 } else {
                     slotsList.forEach((slotText, idx) => {
-                        ctx.fillText(slotText, rightX, y + idx * 34);
+                        ctx.fillText(slotText, rightX, y + 4 + idx * 34);
                     });
-                    y += Math.max(48, slotsList.length * 34 + 14);
+                    y += Math.max(58, slotsList.length * 34 + 24);
                 }
 
                 if (booking.note && booking.note !== '-') {
                     const noteLines = wrapCanvasText(ctx, booking.note, 380);
                     ctx.textAlign = 'left';
-                    ctx.fillStyle = '#64748b';
-                    ctx.font = '500 20px Prompt, Inter, sans-serif';
-                    ctx.fillText('หมายเหตุ:', leftX, y);
+                    ctx.fillStyle = '#334155';
+                    ctx.font = '600 19px Prompt, Inter, sans-serif';
+                    ctx.fillText('หมายเหตุเพิ่มเติม', leftX, y);
+
+                    ctx.fillStyle = '#94a3b8';
+                    ctx.font = '500 12.5px Inter, Prompt, sans-serif';
+                    ctx.fillText('Additional Note', leftX, y + 19);
 
                     ctx.textAlign = 'right';
                     ctx.fillStyle = '#334155';
                     ctx.font = '500 18px Prompt, Inter, sans-serif';
                     noteLines.forEach((line, idx) => {
-                        ctx.fillText(line, rightX, y + idx * 28);
+                        ctx.fillText(line, rightX, y + 4 + idx * 28);
                     });
-                    y += Math.max(48, noteLines.length * 28 + 16);
+                    y += Math.max(58, noteLines.length * 28 + 26);
                 }
 
                 if (booking.slipRefId) {
-                    drawRow('รหัสอ้างอิงสลิป (Ref):', booking.slipRefId, false, '#475569');
+                    drawRow('รหัสอ้างอิงสลิป', 'Slip Reference ID', booking.slipRefId, false, '#475569');
                 }
 
                 drawDashedLine(y + 6);
@@ -2235,7 +2250,7 @@
                 // Total Box
                 ctx.fillStyle = 'rgba(240, 253, 244, 0.92)';
                 ctx.beginPath();
-                ctx.roundRect(48, y - 34, width - 96, 86, 16);
+                ctx.roundRect(48, y - 34, width - 96, 94, 16);
                 ctx.fill();
                 ctx.strokeStyle = '#bbf7d0';
                 ctx.lineWidth = 2;
@@ -2243,22 +2258,35 @@
 
                 ctx.textAlign = 'left';
                 ctx.fillStyle = '#064e3b';
-                ctx.font = 'bold 22px Prompt, Inter, sans-serif';
-                ctx.fillText('ยอดชำระเงินทั้งสิ้น (Total Paid)', leftX + 12, y + 16);
+                ctx.font = 'bold 21px Prompt, Inter, sans-serif';
+                ctx.fillText('ยอดชำระเงินทั้งสิ้น', leftX + 12, y + 8);
+                ctx.fillStyle = '#059669';
+                ctx.font = '600 13px Inter, Prompt, sans-serif';
+                ctx.fillText('Total Amount Paid', leftX + 12, y + 29);
 
                 ctx.textAlign = 'right';
                 ctx.fillStyle = '#047857';
                 ctx.font = 'bold 30px Prompt, Inter, sans-serif';
-                ctx.fillText(`${Number(booking.totalPrice || 0).toLocaleString()} บาท`, rightX - 12, y + 18);
+                ctx.fillText(`${Number(booking.totalPrice || 0).toLocaleString()} บาท`, rightX - 12, y + 14);
+                ctx.fillStyle = '#059669';
+                ctx.font = '600 13px Inter, Prompt, sans-serif';
+                ctx.fillText(`${Number(booking.totalPrice || 0).toLocaleString()} THB`, rightX - 12, y + 34);
 
                 // Footer Note
                 ctx.textAlign = 'center';
-                ctx.fillStyle = '#64748b';
-                ctx.font = '500 16px Prompt, Inter, sans-serif';
-                ctx.fillText('กรุณาแสดงใบเสร็จนี้ต่อเจ้าหน้าที่ก่อนเข้าใช้บริการสนาม', width / 2, height - 86);
+                ctx.fillStyle = '#475569';
+                ctx.font = '600 15.5px Prompt, Inter, sans-serif';
+                ctx.fillText('กรุณาแสดงใบเสร็จนี้ต่อเจ้าหน้าที่ก่อนเข้าใช้บริการสนาม', width / 2, height - 102);
                 ctx.fillStyle = '#94a3b8';
-                ctx.font = '400 14px Prompt, Inter, sans-serif';
-                ctx.fillText('เปิดให้บริการทุกวัน 06.00 - 22.00 น. • ขอบคุณที่ใช้บริการ BUA TENNIS COURT', width / 2, height - 54);
+                ctx.font = '500 12.5px Inter, Prompt, sans-serif';
+                ctx.fillText('Please present this receipt to our staff before entering the court.', width / 2, height - 81);
+
+                ctx.fillStyle = '#64748b';
+                ctx.font = '500 14px Prompt, Inter, sans-serif';
+                ctx.fillText('เปิดให้บริการทุกวัน 06.00 - 22.00 น. • ขอบคุณที่ใช้บริการ BUA TENNIS COURT', width / 2, height - 50);
+                ctx.fillStyle = '#94a3b8';
+                ctx.font = '400 12px Inter, Prompt, sans-serif';
+                ctx.fillText('Open Daily 06:00 - 22:00 • Thank you for playing at BUA TENNIS COURT', width / 2, height - 31);
 
                 const fileName = `RECEIPT-${booking.id || 'BUA-TENNIS'}.png`;
                 const dataUrl = canvas.toDataURL('image/png');
