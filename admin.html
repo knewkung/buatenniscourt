@@ -1915,16 +1915,16 @@
             }
             showConfirmModal(
                 'ยืนยันการลบสนาม',
-                `คุณต้องการลบ "${target.name || target.id}" ออกจากรายการสนามใช่หรือไม่?`,
+                `คุณต้องการลบสนาม "${target.name || target.id}" ออกจากรายการใช่หรือไม่?`,
                 () => {
                     adminState.courts.splice(index, 1);
                     renderCourtsEditor();
-                    showToast(`ลบ "${target.name || target.id}" แล้ว กด "บันทึกการตั้งค่าสนาม (Courts)" เพื่อยืนยัน`, 'info');
+                    showToast(`ลบสนาม "${target.name || target.id}" แล้ว กด "บันทึกการตั้งค่าสนาม (Courts)" เพื่อยืนยัน`, 'info');
                 }
             );
         };
 
-        window.saveCourtsSettings = async function() {
+        window.saveCourtsSettings = function() {
             if (!isCurrentUserAdmin()) return;
             const validCourts = adminState.courts
                 .map((c, idx) => {
@@ -1945,18 +1945,28 @@
                 return;
             }
 
-            try {
-                if (db && currentUser) {
-                    const courtsRef = doc(db, 'artifacts', appId, 'public', 'data', 'settings', 'courts');
-                    await setDoc(courtsRef, { courts: validCourts, updatedAt: Date.now() });
+            const summaryText = validCourts
+                .map(c => `${c.name} (${!c.isOpen ? 'ปิดสนาม' : (c.hasNotice ? c.noticeText : 'เปิดให้จอง')})`)
+                .join(', ');
+
+            showConfirmModal(
+                'ยืนยันการบันทึกการตั้งค่าสนาม',
+                `คุณต้องการบันทึกการตั้งค่าสนามทั้งหมด (${validCourts.length} สนาม: ${summaryText}) และอัปเดตไปยังหน้าเว็บลูกค้าทันทีใช่หรือไม่?`,
+                async () => {
+                    try {
+                        if (db && currentUser) {
+                            const courtsRef = doc(db, 'artifacts', appId, 'public', 'data', 'settings', 'courts');
+                            await setDoc(courtsRef, { courts: validCourts, updatedAt: Date.now() });
+                        }
+                        adminState.courts = validCourts;
+                        renderCourtsEditor();
+                        showToast('บันทึกการตั้งค่าสนาม (Courts) เรียบร้อยแล้ว', 'success');
+                    } catch (err) {
+                        console.error('Save courts error:', err);
+                        showToast('เกิดข้อผิดพลาดในการบันทึกข้อมูลสนาม', 'error');
+                    }
                 }
-                adminState.courts = validCourts;
-                renderCourtsEditor();
-                showToast('บันทึกการตั้งค่าสนาม (Courts) เรียบร้อยแล้ว', 'success');
-            } catch (err) {
-                console.error('Save courts error:', err);
-                showToast('เกิดข้อผิดพลาดในการบันทึกข้อมูลสนาม', 'error');
-            }
+            );
         };
 
         function renderSystemUsersList() {
