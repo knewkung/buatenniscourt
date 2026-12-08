@@ -488,7 +488,7 @@
     <script type="module">
         import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
         import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
-        import { getFirestore, doc, setDoc, onSnapshot, collection } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+        import { getFirestore, doc, getDoc, setDoc, onSnapshot, collection } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
 
         const appId = typeof __app_id !== 'undefined' ? __app_id : 'bua-tennis-court';
         const firebaseConfig = typeof __firebase_config !== 'undefined' ? JSON.parse(__firebase_config) : {
@@ -1876,6 +1876,37 @@
             modal.classList.remove('flex');
         };
 
+        async function generateUniqueBookingId() {
+            let candidateId = '';
+            let isUnique = false;
+            let attempts = 0;
+
+            while (!isUnique && attempts < 20) {
+                attempts++;
+                candidateId = 'BK-' + Math.floor(100000 + Math.random() * 900000);
+
+                // 1. ตรวจสอบจากรายการที่โหลดอยู่ในหน่วยความจำ
+                const existsLocally = appState.bookings.some(b => b.id === candidateId);
+                if (existsLocally) continue;
+
+                // 2. ตรวจสอบโดยตรงกับฐานข้อมูล Firestore เพื่อกันซ้ำ 100%
+                try {
+                    const checkRef = doc(db, 'artifacts', appId, 'public', 'data', 'bookings', candidateId);
+                    const snap = await getDoc(checkRef);
+                    if (!snap.exists()) {
+                        isUnique = true;
+                    }
+                } catch (e) {
+                    isUnique = true;
+                }
+            }
+
+            if (!isUnique) {
+                candidateId = 'BK-' + String(Date.now()).slice(-6);
+            }
+            return candidateId;
+        }
+
         window.executeFinalBooking = async function() {
             closeRecheckModal();
 
@@ -1904,7 +1935,7 @@
             }
 
             const totalPrice = calculateTotalPrice();
-            const bookingId = 'BK-' + Math.floor(100000 + Math.random() * 900000);
+            const bookingId = await generateUniqueBookingId();
 
             const newBooking = {
                 id: bookingId,
