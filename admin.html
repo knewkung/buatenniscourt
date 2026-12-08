@@ -931,9 +931,9 @@
         ];
 
         const DEFAULT_COURTS = [
-            { id: 'Court 1', name: 'Court 1', labelTh: 'สนาม 1', isOpen: true, hasNotice: false, noticeText: '' },
-            { id: 'Court 2', name: 'Court 2', labelTh: 'สนาม 2', isOpen: true, hasNotice: false, noticeText: '' },
-            { id: 'Court 3', name: 'Court 3', labelTh: 'สนาม 3', isOpen: true, hasNotice: false, noticeText: '' }
+            { id: 'Court 1', name: 'Court 1', labelTh: 'สนาม 1', isOpen: true, hasNotice: false, noticeText: '', noticeTextEn: '' },
+            { id: 'Court 2', name: 'Court 2', labelTh: 'สนาม 2', isOpen: true, hasNotice: false, noticeText: '', noticeTextEn: '' },
+            { id: 'Court 3', name: 'Court 3', labelTh: 'สนาม 3', isOpen: true, hasNotice: false, noticeText: '', noticeTextEn: '' }
         ];
 
         const DEFAULT_SYSTEM_USERS = [
@@ -1835,37 +1835,53 @@
                 const isOpen = c.isOpen !== false;
                 const hasNotice = Boolean(c.hasNotice);
                 return `
-                    <div class="p-3.5 rounded-xl border ${isOpen && !hasNotice ? 'border-slate-200 bg-slate-50' : 'border-amber-200 bg-amber-50/40'} space-y-2.5 transition">
+                    <div class="bg-slate-50 p-3.5 rounded-xl border ${!isOpen ? 'border-rose-200 bg-rose-50/30' : (hasNotice ? 'border-amber-200 bg-amber-50/30' : 'border-slate-200')} space-y-2.5 transition">
                         <div class="flex flex-wrap items-center justify-between gap-2">
                             <div class="flex items-center gap-2 flex-grow min-w-[180px]">
                                 <span class="w-6 text-center text-xs font-bold text-slate-400 shrink-0">${idx + 1}.</span>
-                                <input type="text" value="${c.name || c.id}" onchange="updateCourtField(${idx}, 'name', this.value)" placeholder="ชื่อสนาม เช่น Court 1" class="px-3 py-1.5 rounded-lg border border-slate-300 bg-white text-xs sm:text-sm font-bold text-slate-800 outline-none focus:border-emerald-500 w-36 sm:w-44">
-                                <input type="text" value="${c.labelTh || ''}" onchange="updateCourtField(${idx}, 'labelTh', this.value)" placeholder="ชื่อภาษาไทย เช่น สนาม 1" class="px-3 py-1.5 rounded-lg border border-slate-300 bg-white text-xs font-medium text-slate-700 outline-none focus:border-emerald-500 w-32 sm:w-40">
+                                <input type="text" value="${c.name || c.id || ''}" onchange="updateCourtField(${idx}, 'name', this.value)" placeholder="ชื่อสนาม เช่น Court 1" class="px-3 py-1.5 rounded-lg border border-slate-300 bg-white text-xs sm:text-sm font-bold text-slate-800 w-36 sm:w-44 outline-none focus:border-emerald-500">
+                                <input type="text" value="${c.labelTh || ''}" onchange="updateCourtField(${idx}, 'labelTh', this.value)" placeholder="ชื่อภาษาไทย เช่น สนาม 1" class="px-3 py-1.5 rounded-lg border border-slate-300 bg-white text-xs text-slate-700 w-32 sm:w-40 outline-none focus:border-emerald-500">
                             </div>
-
-                            <div class="flex items-center gap-3 shrink-0 ml-auto">
+                            <div class="flex items-center gap-3 ml-auto">
                                 <label class="inline-flex items-center gap-2 cursor-pointer select-none">
                                     <input type="checkbox" ${isOpen ? 'checked' : ''} onchange="updateCourtField(${idx}, 'isOpen', this.checked)" class="sr-only peer">
-                                    <div class="w-9 h-5 bg-slate-300 rounded-full peer peer-checked:bg-emerald-600 relative after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:after:translate-x-4"></div>
-                                    <span class="text-xs font-bold ${isOpen ? 'text-emerald-700' : 'text-rose-600'}">${isOpen ? 'เปิดให้จอง' : 'ปิดสนาม'}</span>
+                                    <div class="w-9 h-5 bg-slate-300 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-emerald-600 relative"></div>
+                                    <span class="text-xs font-bold ${isOpen ? 'text-emerald-700' : 'text-rose-600'}">${isOpen ? 'เปิดสนาม' : 'ปิดสนาม'}</span>
                                 </label>
-
                                 <button type="button" onclick="removeCourtRow(${idx})" class="px-2.5 py-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-600 text-xs font-semibold transition" title="ลบสนามนี้">
                                     <i class="fa-solid fa-trash-can"></i>
                                 </button>
                             </div>
                         </div>
-
-                        <div class="pl-8 flex flex-wrap items-center gap-2.5 pt-1 border-t border-slate-200/60">
+                        <div class="pl-8 flex flex-col gap-2 pt-2 border-t border-slate-200/60">
                             <label class="inline-flex items-center gap-2 cursor-pointer select-none text-xs font-semibold text-slate-700">
                                 <input type="checkbox" ${hasNotice ? 'checked' : ''} onchange="updateCourtField(${idx}, 'hasNotice', this.checked)" class="w-4 h-4 rounded text-amber-600 focus:ring-amber-500 border-slate-300">
                                 <span>แสดงข้อความแจ้งเตือน (ยังไม่เปิดให้จอง)</span>
                             </label>
-                            <input type="text" value="${c.noticeText || ''}" oninput="updateCourtField(${idx}, 'noticeText', this.value)" ${hasNotice ? '' : 'disabled'} placeholder="กรอกข้อความ เช่น เปิดเร็วๆ นี้, ปิดปรับปรุงสนาม" class="flex-grow min-w-[200px] px-3 py-1.5 rounded-lg border ${hasNotice ? 'border-amber-400 bg-white text-slate-800' : 'border-slate-200 bg-slate-100 text-slate-400 cursor-not-allowed'} text-xs font-medium outline-none focus:border-amber-500">
+                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                                <div class="relative">
+                                    <span class="absolute left-2.5 top-1/2 -translate-y-1/2 text-[10px] font-bold px-1.5 py-0.5 rounded bg-slate-200 text-slate-700">TH</span>
+                                    <input type="text" value="${c.noticeText || ''}" oninput="updateCourtField(${idx}, 'noticeText', this.value)" ${hasNotice ? '' : 'disabled'} placeholder="ภาษาไทย เช่น เปิดเร็วๆ นี้" class="w-full pl-11 pr-3 py-1.5 rounded-lg border ${hasNotice ? 'border-amber-400 bg-white text-slate-800' : 'border-slate-200 bg-slate-100 text-slate-400 cursor-not-allowed'} text-xs font-medium outline-none focus:border-amber-500">
+                                </div>
+                                <div class="relative">
+                                    <span class="absolute left-2.5 top-1/2 -translate-y-1/2 text-[10px] font-bold px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800">EN</span>
+                                    <input type="text" value="${c.noticeTextEn || ''}" oninput="updateCourtField(${idx}, 'noticeTextEn', this.value)" ${hasNotice ? '' : 'disabled'} placeholder="English e.g. Opening Soon" class="w-full pl-11 pr-3 py-1.5 rounded-lg border ${hasNotice ? 'border-amber-400 bg-white text-slate-800' : 'border-slate-200 bg-slate-100 text-slate-400 cursor-not-allowed'} text-xs font-medium outline-none focus:border-amber-500">
+                                </div>
+                            </div>
                         </div>
                     </div>
                 `;
             }).join('');
+        }
+
+        function autoTranslateCourtNoticeToEn(thText) {
+            const t = String(thText || '').trim();
+            if (!t) return '';
+            if (t.includes('เปิดเร็ว') || t.includes('เร็วๆ นี้')) return 'Opening Soon';
+            if (t.includes('ปิดปรับปรุง') || t.includes('ซ่อม')) return 'Under Maintenance';
+            if (t.includes('ปิดชั่วคราว')) return 'Temporarily Closed';
+            if (t.includes('เต็ม')) return 'Fully Booked';
+            return t;
         }
 
         window.updateCourtField = function(index, field, value) {
@@ -1878,8 +1894,13 @@
                     adminState.courts[index].name = trimmed;
                 }
             }
-            if (field === 'hasNotice' && value && !adminState.courts[index].noticeText) {
-                adminState.courts[index].noticeText = 'เปิดเร็วๆ นี้';
+            if (field === 'hasNotice' && value) {
+                if (!adminState.courts[index].noticeText) {
+                    adminState.courts[index].noticeText = 'เปิดเร็วๆ นี้';
+                }
+                if (!adminState.courts[index].noticeTextEn) {
+                    adminState.courts[index].noticeTextEn = autoTranslateCourtNoticeToEn(adminState.courts[index].noticeText) || 'Opening Soon';
+                }
             }
             if (field === 'isOpen' || field === 'hasNotice') {
                 renderCourtsEditor();
@@ -1900,7 +1921,8 @@
                 labelTh: `สนาม ${counter}`,
                 isOpen: true,
                 hasNotice: true,
-                noticeText: 'เปิดเร็วๆ นี้'
+                noticeText: 'เปิดเร็วๆ นี้',
+                noticeTextEn: 'Opening Soon'
             });
             renderCourtsEditor();
             showToast(`เพิ่ม "${candidateName}" แล้ว กด "บันทึกการตั้งค่าสนาม (Courts)" เพื่อยืนยัน`, 'info');
@@ -1929,13 +1951,16 @@
             const validCourts = adminState.courts
                 .map((c, idx) => {
                     const cleanName = String(c.name || c.id || `Court ${idx + 1}`).trim();
+                    const thNotice = String(c.noticeText || '').trim() || 'เปิดเร็วๆ นี้';
+                    const enNotice = String(c.noticeTextEn || '').trim() || autoTranslateCourtNoticeToEn(thNotice) || 'Opening Soon';
                     return {
                         id: cleanName,
                         name: cleanName,
                         labelTh: String(c.labelTh || cleanName).trim(),
                         isOpen: c.isOpen !== false,
                         hasNotice: Boolean(c.hasNotice),
-                        noticeText: String(c.noticeText || '').trim() || 'เปิดเร็วๆ นี้'
+                        noticeText: thNotice,
+                        noticeTextEn: enNotice
                     };
                 })
                 .filter(c => c.id);

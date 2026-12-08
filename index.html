@@ -502,9 +502,9 @@
         ];
 
         const DEFAULT_COURTS = [
-            { id: 'Court 1', name: 'Court 1', labelTh: 'สนาม 1', isOpen: true, hasNotice: false, noticeText: '' },
-            { id: 'Court 2', name: 'Court 2', labelTh: 'สนาม 2', isOpen: true, hasNotice: false, noticeText: '' },
-            { id: 'Court 3', name: 'Court 3', labelTh: 'สนาม 3', isOpen: true, hasNotice: false, noticeText: '' }
+            { id: 'Court 1', name: 'Court 1', labelTh: 'สนาม 1', isOpen: true, hasNotice: false, noticeText: '', noticeTextEn: '' },
+            { id: 'Court 2', name: 'Court 2', labelTh: 'สนาม 2', isOpen: true, hasNotice: false, noticeText: '', noticeTextEn: '' },
+            { id: 'Court 3', name: 'Court 3', labelTh: 'สนาม 3', isOpen: true, hasNotice: false, noticeText: '', noticeTextEn: '' }
         ];
 
         // สร้างป้าย QR Code ของ BUA TENNIS COURT (Merchant ID : 3349116) ด้วย SVG ความคมชัดสูง
@@ -1282,6 +1282,26 @@
             return courtObj.isOpen !== false && !courtObj.hasNotice;
         }
 
+        function getLocalizedCourtNotice(courtObj) {
+            if (!courtObj) {
+                return appState.lang === 'en' ? 'Temporarily Closed' : 'ปิดให้บริการชั่วคราว';
+            }
+            if (courtObj.hasNotice) {
+                if (appState.lang === 'en') {
+                    if (courtObj.noticeTextEn && courtObj.noticeTextEn.trim()) {
+                        return courtObj.noticeTextEn.trim();
+                    }
+                    const th = String(courtObj.noticeText || '').trim();
+                    if (th.includes('เปิดเร็ว') || th.includes('เร็วๆ นี้')) return 'Opening Soon';
+                    if (th.includes('ปิดปรับปรุง') || th.includes('ซ่อม')) return 'Under Maintenance';
+                    if (th.includes('ปิดชั่วคราว')) return 'Temporarily Closed';
+                    return th || 'Opening Soon';
+                }
+                return (courtObj.noticeText && courtObj.noticeText.trim()) || 'เปิดเร็วๆ นี้';
+            }
+            return appState.lang === 'en' ? 'Temporarily Closed' : 'ปิดให้บริการชั่วคราว';
+        }
+
         function renderCourtsGrid() {
             const grid = document.getElementById('courts-selection-grid');
             if (!grid) return;
@@ -1293,9 +1313,7 @@
                 const isSelected = bookable && appState.selectedCourt === cId;
 
                 if (!bookable) {
-                    const badgeText = c.hasNotice && c.noticeText
-                        ? c.noticeText
-                        : (appState.lang === 'en' ? 'Temporarily Closed' : 'ปิดให้บริการชั่วคราว');
+                    const badgeText = getLocalizedCourtNotice(c);
                     return `
                         <div class="p-4 rounded-xl border-2 border-amber-200 bg-amber-50/60 text-slate-500 text-left relative cursor-not-allowed select-none">
                             <div class="flex justify-between items-center gap-2">
@@ -1495,8 +1513,8 @@
             const renderGroup = (slotsArray, containerId) => {
                 const container = document.getElementById(containerId);
                 if (!courtOpen) {
-                    const noticeMsg = selectedCourtObj && selectedCourtObj.hasNotice && selectedCourtObj.noticeText
-                        ? selectedCourtObj.noticeText
+                    const noticeMsg = selectedCourtObj
+                        ? getLocalizedCourtNotice(selectedCourtObj)
                         : (appState.lang === 'en' ? 'Court is currently unavailable for booking' : 'ขณะนี้ยังไม่เปิดให้จองสนาม');
                     container.innerHTML = `
                         <div class="col-span-full p-4 rounded-xl border border-amber-200 bg-amber-50/70 text-amber-800 text-xs font-semibold text-center">
