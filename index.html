@@ -1335,10 +1335,17 @@
 
         function getLocalizedCourtNotice(courtObj) {
             if (!courtObj || courtObj.isOpen !== false || !courtObj.hasNotice) return '';
+            const thText = (courtObj.noticeText || 'เปิดเร็วๆ นี้').trim();
             if (appState.lang === 'en') {
-                return (courtObj.noticeTextEn || courtObj.noticeText || 'Coming Soon').trim();
+                const enText = (courtObj.noticeTextEn || '').trim();
+                if (enText) return enText;
+                if (thText.includes('เปิดเร็ว')) return 'Opening Soon';
+                if (thText.includes('ปรับปรุง') || thText.includes('ซ่อม')) return 'Under Maintenance';
+                if (thText.includes('เต็ม')) return 'Fully Booked';
+                if (thText.includes('ปิด')) return 'Temporarily Closed';
+                return 'Coming Soon';
             }
-            return (courtObj.noticeText || 'เปิดเร็วๆ นี้').trim();
+            return thText;
         }
 
         function renderCourtsGrid() {
@@ -1352,14 +1359,12 @@
                 const notice = getLocalizedCourtNotice(c);
 
                 const mainLabel = appState.lang === 'en' ? (c.name || cId) : (c.labelTh || c.name || cId);
-                const subLabel = appState.lang === 'en' ? '' : (c.name || '');
 
                 if (!bookable) {
                     const closedLabel = appState.lang === 'en' ? 'Closed' : 'ปิดให้บริการ';
                     return `
                         <div class="p-4 rounded-xl border border-slate-200 bg-slate-100 text-slate-400 text-center cursor-not-allowed select-none flex flex-col items-center justify-center min-h-[88px]">
-                            <span class="font-bold text-sm text-slate-400">${mainLabel}</span>
-                            ${subLabel && subLabel !== mainLabel ? `<span class="text-[11px] text-slate-400">${subLabel}</span>` : ''}
+                            <span class="font-bold text-base text-slate-400">${mainLabel}</span>
                             ${notice ? `
                                 <span class="mt-1.5 inline-block px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-100 text-amber-800 border border-amber-300">
                                     ${notice}
@@ -1374,7 +1379,6 @@
                 return `
                     <button type="button" onclick="selectCourt('${cId}')" class="p-4 rounded-xl border-2 text-center transition flex flex-col items-center justify-center min-h-[88px] ${isSelected ? 'border-emerald-600 bg-emerald-50/80 text-emerald-900 shadow-sm' : 'border-slate-200 bg-white hover:border-emerald-400 text-slate-700'}">
                         <span class="font-bold text-base ${isSelected ? 'text-emerald-700' : 'text-slate-900'}">${mainLabel}</span>
-                        ${subLabel && subLabel !== mainLabel ? `<span class="text-xs ${isSelected ? 'text-emerald-600 font-semibold' : 'text-slate-400'}">${subLabel}</span>` : ''}
                     </button>
                 `;
             }).join('');
