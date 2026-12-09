@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>BUA TENNIS COURT SANKAMPHEANG - จองสนามเทนนิส</title>
-    <!-- Early Inline Bootstrap: ยิงดึงข้อมูลจาก Firestore ทันทีตั้งแต่เสี้ยววินาทีแรกก่อนรอโหลด CSS/CDN/Firebase SDK -->
+    <!-- Early Inline Bootstrap: ยิงดึงข้อมูลจาก Firestore ทันทีตั้งแต่เสี้ยววินาทีแรก -->
     <script>
         window.__EARLY_INDEX_PREFETCH__ = (function() {
             const appId = typeof __app_id !== 'undefined' ? __app_id : 'bua-tennis-court';
@@ -24,7 +24,7 @@
             ]);
         })();
     </script>
-    <!-- Preconnect เร่งความเร็วเชื่อมต่อฐานข้อมูลและ CDN สำหรับมือถือ/LINE -->
+    <!-- Preconnect เร่งความเร็วเชื่อมต่อฐานข้อมูลและ CDN -->
     <link rel="preconnect" href="https://firestore.googleapis.com" crossorigin>
     <link rel="preconnect" href="https://www.gstatic.com" crossorigin>
     <link rel="dns-prefetch" href="https://firestore.googleapis.com">
@@ -34,9 +34,9 @@
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Prompt:wght@300;400;500;600;700&display=swap" rel="stylesheet">
     <!-- Font Awesome Icons -->
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-    <!-- jsQR Library สำหรับสแกนอ่าน QR Code บนสลิปธนาคาร (defer ไม่ให้บล็อกการเปิดหน้าเว็บใน LINE) -->
+    <!-- jsQR Library สำหรับสแกนอ่าน QR Code บนสลิปธนาคาร -->
     <script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.min.js" defer></script>
-    <!-- Tesseract.js สำหรับอ่านยอดเงินและชื่อบัญชีผู้รับโอนบนสลิป (defer ไม่ให้บล็อกการเปิดหน้าเว็บใน LINE) -->
+    <!-- Tesseract.js สำหรับอ่านยอดเงินและชื่อบัญชีผู้รับโอนบนสลิป -->
     <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js" defer></script>
     <style>
         body {
@@ -217,11 +217,11 @@
         <!-- Sub Navigation Tabs -->
         <div class="relative z-20 max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 -mt-5">
             <div class="bg-white p-1.5 rounded-2xl shadow-md border border-slate-200/80 inline-flex gap-1.5">
-                <button id="tab-book-btn" onclick="switchCustomerTab('book')" class="px-5 py-2.5 rounded-xl font-semibold text-sm transition flex items-center gap-2 bg-emerald-600 text-white shadow-sm">
+                <button type="button" id="tab-book-btn" onclick="switchCustomerTab('book')" class="px-5 py-2.5 rounded-xl font-semibold text-sm transition flex items-center gap-2 bg-emerald-600 text-white shadow-sm">
                     <i class="fa-regular fa-calendar-check"></i>
                     <span data-i18n="tabBook">จองสนาม</span>
                 </button>
-                <button id="tab-check-btn" onclick="switchCustomerTab('check')" class="px-5 py-2.5 rounded-xl font-semibold text-sm transition flex items-center gap-2 text-slate-600 hover:bg-slate-100">
+                <button type="button" id="tab-check-btn" onclick="switchCustomerTab('check')" class="px-5 py-2.5 rounded-xl font-semibold text-sm transition flex items-center gap-2 text-slate-600 hover:bg-slate-100">
                     <i class="fa-solid fa-magnifying-glass"></i>
                     <span data-i18n="tabCheck">ตรวจสอบการจอง</span>
                 </button>
@@ -525,7 +525,7 @@
     <script type="module">
         import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
         import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
-        import { getFirestore, initializeFirestore, persistentLocalCache, persistentMultipleTabManager, memoryLocalCache, doc, getDoc, getDocs, setDoc, onSnapshot, collection } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+        import { getFirestore, doc, setDoc, onSnapshot, collection } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
 
         const appId = typeof __app_id !== 'undefined' ? __app_id : 'bua-tennis-court';
         const firebaseConfig = typeof __firebase_config !== 'undefined' ? JSON.parse(__firebase_config) : {
@@ -541,10 +541,9 @@
         let db = null;
         let auth = null;
         let currentUser = null;
-
         const COACH_PRICE_PER_HOUR = 600;
 
-        const DEFAULT_SLOTS = [
+        window.TIME_SLOTS = [
             { id: '06:00-07:00', label: '06.00 - 07.00 น.', price: 150, session: 'morning' },
             { id: '07:00-08:00', label: '07.00 - 08.00 น.', price: 150, session: 'morning' },
             { id: '08:00-09:00', label: '08.00 - 09.00 น.', price: 150, session: 'morning' },
@@ -559,11 +558,57 @@
             { id: '21:00-22:00', label: '21.00 - 22.00 น.', price: 250, session: 'afternoon' }
         ];
 
-        const DEFAULT_COURTS = [
+        window.COURTS_LIST = [
             { id: 'Court A', name: 'Court A', labelTh: 'สนาม A', isOpen: true, hasNotice: false, noticeText: '', noticeTextEn: '' },
             { id: 'Court B', name: 'Court B', labelTh: 'สนาม B', isOpen: true, hasNotice: false, noticeText: '', noticeTextEn: '' },
             { id: 'Court C', name: 'Court C', labelTh: 'สนาม C', isOpen: true, hasNotice: false, noticeText: '', noticeTextEn: '' }
         ];
+
+        function normalizeCustomerCourts(rawCourts) {
+            const legacyMap = {
+                'Court 1': { id: 'Court A', name: 'Court A', labelTh: 'สนาม A' },
+                'Court 2': { id: 'Court B', name: 'Court B', labelTh: 'สนาม B' },
+                'Court 3': { id: 'Court C', name: 'Court C', labelTh: 'สนาม C' }
+            };
+            return rawCourts.map(c => {
+                const key = c.id || c.name;
+                if (legacyMap[key]) {
+                    return {
+                        ...c,
+                        id: legacyMap[key].id,
+                        name: legacyMap[key].name,
+                        labelTh: (c.labelTh === 'สนาม 1' || c.labelTh === 'สนาม 2' || c.labelTh === 'สนาม 3' || !c.labelTh)
+                            ? legacyMap[key].labelTh
+                            : c.labelTh
+                    };
+                }
+                return c;
+            });
+        }
+
+        function normalizeCourtIdentifier(courtStr) {
+            const clean = String(courtStr || '').trim().toLowerCase();
+            if (clean === 'court a' || clean === 'court 1' || clean === 'สนาม a' || clean === 'สนาม 1') return 'court a';
+            if (clean === 'court b' || clean === 'court 2' || clean === 'สนาม b' || clean === 'สนาม 2') return 'court b';
+            if (clean === 'court c' || clean === 'court 3' || clean === 'สนาม c' || clean === 'สนาม 3') return 'court c';
+            return clean;
+        }
+
+        function normalizeBookingDateStr(dateVal) {
+            if (!dateVal) return '';
+            const str = String(dateVal).trim();
+            if (/^\d{4}-\d{2}-\d{2}$/.test(str)) return str;
+            if (/^\d{4}-\d{2}-\d{2}T/.test(str)) return str.slice(0, 10);
+            const slashMatch = str.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
+            if (slashMatch) {
+                const d = slashMatch[1].padStart(2, '0');
+                const m = slashMatch[2].padStart(2, '0');
+                let y = parseInt(slashMatch[3], 10);
+                if (y > 2400) y -= 543;
+                return `${y}-${m}-${d}`;
+            }
+            return str;
+        }
 
         function generateBuaMerchantQrSvgUrl() {
             const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 620" width="400" height="620">
@@ -591,49 +636,8 @@
             heroBannerUrl: ''
         };
 
-        const BANK_NAMES = {
-            '002': 'ธนาคารกรุงเทพ (Bangkok Bank)',
-            '004': 'ธนาคารกสิกรไทย (K PLUS)',
-            '006': 'ธนาคารกรุงไทย (Krungthai NEXT)',
-            '011': 'ธนาคารทหารไทยธนชาต (ttb)',
-            '014': 'ธนาคารไทยพาณิชย์ (SCB EASY)',
-            '025': 'ธนาคารกรุงศรีอยุธยา (KMA)',
-            '030': 'ธนาคารออมสิน (MyMo)',
-            '033': 'ธนาคารอาคารสงเคราะห์ (GHB)',
-            '034': 'ธนาคารเพื่อการเกษตรและสหกรณ์การเกษตร (BAAC)',
-            '069': 'ธนาคารเกียรตินาคินภัทร (KKP)',
-            '022': 'ธนาคารซีไอเอ็มบี ไทย (CIMB)',
-            '024': 'ธนาคารยูโอบี (UOB)',
-            '067': 'ธนาคารทิสโก้ (TISCO)',
-            '073': 'ธนาคารแลนด์ แอนด์ เฮ้าส์ (LH Bank)'
-        };
-
-        const appState = {
-            lang: 'th',
-            selectedDate: '',
-            calendarViewYear: new Date().getFullYear(),
-            calendarViewMonth: new Date().getMonth(),
-            selectedCourt: 'Court A',
-            selectedSlotIds: [],
-            includeCoach: false,
-            uploadedSlipDataUrl: null,
-            rawSlipDataUrl: null,
-            isSlipVerified: false,
-            slipRefId: null,
-            slipDetectedAmount: null,
-            slipDetectedRecipient: null,
-            isInitialDataLoaded: false,
-            timeSlots: [...DEFAULT_SLOTS],
-            courts: JSON.parse(JSON.stringify(DEFAULT_COURTS)),
-            lockedSlots: [],
-            paymentSettings: { ...DEFAULT_SETTINGS },
-            bookings: []
-        };
-
-        const TRANSLATIONS = {
+        const I18N = {
             th: {
-                slipModalTitle: 'หลักฐานการโอนเงิน',
-                mapBtn: 'ดูแผนที่สนาม',
                 heroBadge: 'เปิดให้บริการทุกวัน (Open Daily)',
                 openHours: 'เวลาเปิด-ปิด: 06.00 - 22.00 น.',
                 dayRate: '06.00 - 18.00 น. : 150 บาท/ชม.',
@@ -644,29 +648,19 @@
                 step1Title: 'เลือกวันที่ต้องการจอง',
                 step1Hint: 'คลิกที่ช่องด้านบนเพื่อเปิดปฏิทินเลือกวันที่',
                 step2Title: 'เลือกสนาม (Court)',
-                step4Title: 'จองพร้อมโค้ช (600 บาท/ชั่วโมง)',
-                step4Sub: 'ตัวเลือกเสริม: สามารถเลือกหรือไม่เลือกก็ได้',
-                coachCardTitle: 'รับบริการโค้ชฝึกสอนเทนนิส',
-                coachRateBadge: '+600 บาท/ชม.',
-                coachSummaryLabel: 'บริการโค้ชฝึกสอน (600 บาท/ชม.)',
-                court1Label: 'สนาม A',
-                court1Sub: 'Court A',
-                court2Label: 'สนาม B',
-                court2Sub: 'Court B',
-                court3Label: 'สนาม C',
-                court3Sub: 'Court C',
+                court1Sub: 'สนาม A',
+                court2Sub: 'สนาม B',
+                court3Sub: 'สนาม C',
                 step3Title: 'เลือกรอบเวลา',
                 legendAvailable: 'ว่าง',
                 legendSelected: 'เลือกแล้ว',
                 legendBooked: 'จองแล้ว',
                 morningTitle: 'รอบช่วงเช้า (06.00 - 11.00 น.)',
                 afternoonTitle: 'รอบช่วงบ่าย - ค่ำ (15.00 - 22.00 น.)',
-                slotBooked: 'ไม่ว่าง (จองแล้ว)',
-                slotPast: 'เลยเวลาแล้ว (ไม่เปิดจอง)',
-                slotAvailable: 'ว่าง • กดเพื่อเลือก',
-                slotSelected: 'เลือกแล้ว',
-                currency: 'บาท',
-                hoursUnit: 'ชั่วโมง',
+                step4Title: 'จองพร้อมโค้ช (600 บาท/ชั่วโมง)',
+                step4Sub: 'ตัวเลือกเสริม: สามารถเลือกหรือไม่เลือกก็ได้',
+                coachCardTitle: 'รับบริการโค้ชฝึกสอนเทนนิส',
+                coachRateBadge: '+600 บาท/ชม.',
                 customerInfoTitle: 'รายละเอียดผู้จอง',
                 nameLabel: 'ชื่อ-นามสกุล ผู้จอง',
                 namePlaceholder: 'ระบุชื่อและนามสกุลของคุณ',
@@ -676,11 +670,11 @@
                 notePlaceholder: 'เช่น ขอยืมไม้เทนนิส 2 อัน, ลูกเทนนิส 1 กระป๋อง',
                 paymentInfoTitle: 'ข้อมูลการชำระเงิน',
                 courtDateLabel: 'สนาม / วันที่:',
-                emptySlotsHint: 'กรุณาเลือกรอบเวลาที่ต้องการจอง',
                 totalAmountLabel: 'ยอดที่ต้องชำระทั้งหมด:',
                 scanQrTitle: 'สแกน QR Code เพื่อชำระเงิน',
-                downloadQrBtn: 'ดาวน์โหลดไฟล์รูป',
                 qrLongPressHint: 'บนมือถือสามารถกดค้างที่รูป QR Code แล้วเลือก "บันทึกรูปภาพ" ลงอัลบั้มได้ทันที',
+                saveToPhotosBtn: 'บันทึกลงอัลบั้มรูป',
+                downloadQrBtn: 'ดาวน์โหลดไฟล์รูป',
                 bankLabel: 'ธนาคาร:',
                 accNumLabel: 'เลขบัญชี:',
                 accNameLabel: 'ชื่อบัญชี:',
@@ -691,146 +685,241 @@
                 confirmBookingBtn: 'ยืนยันการจองสนาม',
                 checkTitle: 'ตรวจสอบข้อมูลการจองสนาม',
                 checkSub: 'กรอกหมายเลขโทรศัพท์ที่ใช้ในการจองเพื่อค้นหารายการของคุณ',
-                searchPlaceholder: 'กรอกเบอร์โทรศัพท์ 10 หลัก เช่น 0812345678',
+                searchPhonePlaceholder: 'กรอกเบอร์โทรศัพท์ 10 หลัก เช่น 0812345678',
                 searchBtn: 'ค้นหาการจอง',
                 searchEmptyHint: 'กรุณากรอกเบอร์โทรศัพท์ด้านบนเพื่อดูรายการจองของคุณ',
                 footerText: 'เปิดบริการทุกวัน 06.00 - 22.00 น. | ระบบจองสนามเทนนิสออนไลน์',
-                verifyingTitle: 'กำลังตรวจสอบสลิปโอนเงิน (สแกน QR และตรวจสอบยอดเงิน/บัญชีปลายทาง)...',
-                verifyingSub: 'กรุณารอสักครู่ ระบบกำลังอ่านข้อมูลจากสลิปธนาคารของคุณ',
-                verifiedTitle: 'ตรวจสอบสลิปสำเร็จ: บัญชีผู้รับและยอดเงินถูกต้องสมบูรณ์',
-                verifyNoQrTitle: 'ไม่พบ QR Code บนรูปภาพสลิป',
-                verifyNoQrSub: 'กรุณาอัปโหลดรูปสลิปโอนเงินจากแอปธนาคารที่เห็น QR Code ชัดเจน (ไม่รับรูปภาพทั่วไป)',
-                verifyNotBankSlipTitle: 'ไม่ใช่ QR Code ของสลิปโอนเงินธนาคาร',
-                verifyNotBankSlipSub: 'ไม่พบรหัสอ้างอิงธุรกรรมมาตรฐานธนาคาร กรุณาใช้สลิปโอนเงินตัวจริงเท่านั้น',
-                verifyDuplicateTitle: 'ตรวจพบสลิปซ้ำในระบบ!',
-                verifyDuplicateSub: 'สลิปโอนเงินรายการนี้ถูกใช้ในการจองสนามไปแล้ว ไม่สามารถใช้ซ้ำได้',
-                verifyWrongAccountTitle: 'บัญชีผู้รับโอนไม่ถูกต้อง!',
-                verifyWrongAccountSub: 'ไม่พบชื่อบัญชีผู้รับ "BUA TENNIS COURT" หรือรหัสร้านค้า "3349116" บนสลิป กรุณาโอนเข้าบัญชีสนามให้ถูกต้อง',
-                verifyWrongAmountTitle: 'ยอดเงินโอนไม่ตรงกับยอดที่ต้องชำระ!',
-                verifyWrongAmountSub: 'กรุณาตรวจสอบยอดเงินโอนในสลิปให้ตรงกับยอดที่ต้องชำระทั้งหมดก่อนยืนยัน',
                 recheckTitle: 'ตรวจสอบข้อมูลการจองอีกครั้ง',
                 recheckSub: 'กรุณาตรวจสอบรายละเอียดให้ถูกต้องก่อนกดตกลง',
                 recheckEditBtn: 'กลับไปแก้ไข',
                 recheckOkBtn: 'ตกลงยืนยันการจอง',
-                lockHintIncomplete: '* กรุณาเลือกรอบเวลา กรอกข้อมูลผู้จอง และแนบสลิปที่บัญชีผู้รับและยอดเงินถูกต้องเพื่อปลดล็อกปุ่มยืนยัน',
-                lockHintReady: 'ข้อมูลและหลักฐานการชำระเงินถูกต้องครบถ้วน พร้อมยืนยันการจอง',
-                bookingCodeLabel: 'รหัสการจอง:',
-                phonePrefix: 'เบอร์โทร:',
-                bookedDateLabel: 'วันที่จอง',
-                selectedCourtLabel: 'สนามที่เลือก',
-                timeSlotLabel: 'รอบเวลา',
-                paidAmountLabel: 'ยอดชำระแล้ว:',
-                viewSlipBtn: 'ดูสลิปโอนเงิน',
-                viewReceiptBtn: 'ดูหลักฐานการจอง',
+                slipModalTitle: 'หลักฐานการโอนเงิน',
                 receiptModalTitle: 'หลักฐานการจองสนาม',
-                receiptLongPressHint: 'บนมือถือ (iPhone/Android) สามารถกดค้างที่รูปภาพ แล้วเลือก "บันทึกรูปภาพ" เพื่อเก็บลงอัลบั้มรูปได้ทันที',
-                saveToPhotosBtn: 'บันทึกลงอัลบั้มรูป',
-                downloadReceiptBtn: 'ดาวน์โหลดไฟล์รูป'
+                receiptLongPressHint: 'บนมือถือ (iPhone/Android) สามารถกดค้างที่รูปใบเสร็จ แล้วเลือก "บันทึกรูปภาพ" เพื่อเก็บลงอัลบั้มรูปได้ทันที',
+                downloadReceiptBtn: 'ดาวน์โหลดไฟล์รูป',
+                slotAvailable: 'ว่าง',
+                slotSelected: 'เลือกแล้ว',
+                slotBooked: 'ไม่ว่าง (จองแล้ว)',
+                slotPassed: 'เลยเวลาแล้ว',
+                noSlotsSelected: 'กรุณาเลือกรอบเวลาที่ต้องการจอง',
+                baht: 'บาท',
+                hr: 'ชม.',
+                monthsFull: ['มกราคม', 'กุมภาพันธ์', 'มีนาคม', 'เมษายน', 'พฤษภาคม', 'มิถุนายน', 'กรกฎาคม', 'สิงหาคม', 'กันยายน', 'ตุลาคม', 'พฤศจิกายน', 'ธันวาคม'],
+                weekdaysShort: ['อา', 'จ', 'อ', 'พ', 'พฤ', 'ศ', 'ส']
             },
             en: {
-                slipModalTitle: 'Payment Transfer Slip',
-                mapBtn: 'View Map',
                 heroBadge: 'Open Daily',
-                openHours: 'Hours: 06:00 - 22:00',
+                openHours: 'Opening Hours: 06:00 - 22:00',
                 dayRate: '06:00 - 18:00 : 150 THB/hr',
                 nightRate: '18:00 - 22:00 : 250 THB/hr',
                 heroMapBtn: 'Open in Google Maps',
-                tabBook: 'Book a Court',
+                tabBook: 'Book Court',
                 tabCheck: 'Check Booking',
                 step1Title: 'Select Booking Date',
                 step1Hint: 'Click above to open the calendar and select a date',
                 step2Title: 'Select Court',
-                step4Title: 'Book with Coach (600 THB/hr)',
-                step4Sub: 'Optional: Select or skip as needed',
-                coachCardTitle: 'Add Tennis Coach Service',
-                coachRateBadge: '+600 THB/hr',
-                coachSummaryLabel: 'Tennis Coach Service (600 THB/hr)',
-                court1Label: 'Court A',
-                court1Sub: '',
-                court2Label: 'Court B',
-                court2Sub: '',
-                court3Label: 'Court C',
-                court3Sub: '',
+                court1Sub: 'Court A',
+                court2Sub: 'Court B',
+                court3Sub: 'Court C',
                 step3Title: 'Select Time Slots',
                 legendAvailable: 'Available',
                 legendSelected: 'Selected',
                 legendBooked: 'Booked',
                 morningTitle: 'Morning Session (06:00 - 11:00)',
-                afternoonTitle: 'Afternoon - Evening Session (15:00 - 22:00)',
-                slotBooked: 'Unavailable (Booked)',
-                slotPast: 'Time Passed',
-                slotAvailable: 'Available • Click to select',
-                slotSelected: 'Selected',
-                currency: 'THB',
-                hoursUnit: 'hr(s)',
-                customerInfoTitle: 'Customer Details',
+                afternoonTitle: 'Afternoon - Night Session (15:00 - 22:00)',
+                step4Title: 'Book with Coach (600 THB/hr)',
+                step4Sub: 'Optional add-on: Select or skip as preferred',
+                coachCardTitle: 'Add Tennis Coach Service',
+                coachRateBadge: '+600 THB/hr',
+                customerInfoTitle: 'Customer Information',
                 nameLabel: 'Full Name',
                 namePlaceholder: 'Enter your full name',
-                phoneLabel: 'Contact Phone Number',
+                phoneLabel: 'Phone Number',
                 phonePlaceholder: 'e.g. 0812345678 (10 digits)',
-                noteLabel: 'Additional Notes',
-                notePlaceholder: 'e.g. Request 2 rental rackets, 1 can of tennis balls',
+                noteLabel: 'Additional Note',
+                notePlaceholder: 'e.g. Rent 2 rackets, 1 can of tennis balls',
                 paymentInfoTitle: 'Payment Information',
                 courtDateLabel: 'Court / Date:',
-                emptySlotsHint: 'Please select your desired time slots',
                 totalAmountLabel: 'Total Amount Due:',
                 scanQrTitle: 'Scan QR Code to Pay',
-                downloadQrBtn: 'Download Image File',
-                qrLongPressHint: 'On mobile, press and hold the QR Code image and tap "Save Image" to save directly to your Photos album.',
+                qrLongPressHint: 'On mobile, press and hold the QR Code image and select "Save Image" to save to your photos',
+                saveToPhotosBtn: 'Save to Photos',
+                downloadQrBtn: 'Download Image',
                 bankLabel: 'Bank:',
                 accNumLabel: 'Account No.:',
                 accNameLabel: 'Account Name:',
-                slipUploadLabel: 'Please attach your bank transfer slip below to confirm',
-                slipChooseBtn: 'Click to upload transfer slip image',
-                slipFormatHint: 'Supports JPG, PNG (Must contain a clear bank slip QR Code)',
-                slipChangeBtn: 'Change slip image',
+                slipUploadLabel: 'Please attach your payment transfer slip below to confirm',
+                slipChooseBtn: 'Click to select bank transfer slip image',
+                slipFormatHint: 'Supports JPG, PNG (must be a bank slip with a clear QR Code)',
+                slipChangeBtn: 'Change Slip Image',
                 confirmBookingBtn: 'Confirm Court Booking',
                 checkTitle: 'Check Your Court Booking',
-                checkSub: 'Enter the phone number used during booking to search your records',
-                searchPlaceholder: 'Enter 10-digit phone e.g. 0812345678',
-                searchBtn: 'Search',
+                checkSub: 'Enter the phone number used for booking to search your reservations',
+                searchPhonePlaceholder: 'Enter 10-digit phone number e.g. 0812345678',
+                searchBtn: 'Search Booking',
                 searchEmptyHint: 'Please enter your phone number above to view your bookings',
                 footerText: 'Open Daily 06:00 - 22:00 | Online Tennis Court Booking System',
-                verifyingTitle: 'Verifying transfer slip (Scanning QR, Recipient & Amount)...',
-                verifyingSub: 'Please wait while we verify your bank transfer details.',
-                verifiedTitle: 'Slip Verified: Recipient Account & Amount Matched',
-                verifyNoQrTitle: 'No QR Code Found on Image',
-                verifyNoQrSub: 'Please upload an official bank transfer slip with a clear QR Code.',
-                verifyNotBankSlipTitle: 'Invalid Bank Slip QR Code',
-                verifyNotBankSlipSub: 'Official bank transaction reference not found. Please upload a real transfer slip.',
-                verifyDuplicateTitle: 'Duplicate Slip Detected!',
-                verifyDuplicateSub: 'This transfer slip has already been used for another booking.',
-                verifyWrongAccountTitle: 'Incorrect Recipient Account!',
-                verifyWrongAccountSub: 'Recipient "BUA TENNIS COURT" or Merchant ID "3349116" not found on slip.',
-                verifyWrongAmountTitle: 'Transfer Amount Mismatch!',
-                verifyWrongAmountSub: 'The amount on your slip does not match the total booking amount.',
                 recheckTitle: 'Review Your Booking Details',
-                recheckSub: 'Please double-check all information before confirming',
+                recheckSub: 'Please verify all information carefully before confirming',
                 recheckEditBtn: 'Back to Edit',
-                recheckOkBtn: 'Confirm & Submit',
-                lockHintIncomplete: '* Complete all required fields and upload a valid slip matching the exact amount to unlock.',
-                lockHintReady: 'All details and payment slip verified. Ready to confirm.',
-                bookingCodeLabel: 'Booking ID:',
-                phonePrefix: 'Phone:',
-                bookedDateLabel: 'Date',
-                selectedCourtLabel: 'Court',
-                timeSlotLabel: 'Time Slots',
-                paidAmountLabel: 'Amount Paid:',
-                viewSlipBtn: 'View Slip',
-                viewReceiptBtn: 'View Booking Confirmation',
+                recheckOkBtn: 'Confirm Booking',
+                slipModalTitle: 'Payment Transfer Slip',
                 receiptModalTitle: 'Court Booking Confirmation',
-                receiptLongPressHint: 'On mobile (iPhone/Android), press and hold the image and tap "Save Image" to save directly to your Photos album.',
-                saveToPhotosBtn: 'Save to Photos',
-                downloadReceiptBtn: 'Download Image File'
+                receiptLongPressHint: 'On mobile (iPhone/Android), press and hold the receipt image and select "Save Image" to save to Photos',
+                downloadReceiptBtn: 'Download Image',
+                slotAvailable: 'Available',
+                slotSelected: 'Selected',
+                slotBooked: 'Unavailable (Booked)',
+                slotPassed: 'Time Passed',
+                noSlotsSelected: 'Please select at least one time slot',
+                baht: 'THB',
+                hr: 'hr',
+                monthsFull: ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'],
+                weekdaysShort: ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
             }
         };
 
-        function t(key) {
-            return (TRANSLATIONS[appState.lang] && TRANSLATIONS[appState.lang][key]) || TRANSLATIONS['th'][key] || key;
+        const appState = {
+            lang: 'th',
+            isInitialDataLoaded: false,
+            isSubmittingBooking: false,
+            selectedDate: '',
+            selectedCourt: 'Court A',
+            selectedSlots: [],
+            includeCoach: false,
+            slipDataUrl: null,
+            slipVerified: false,
+            slipQrRef: '',
+            slipBankName: '',
+            slipAmountMatched: false,
+            slipReceiverMatched: false,
+            paymentSettings: { ...DEFAULT_SETTINGS },
+            bookings: [],
+            lockedSlots: [],
+            calendarYear: new Date().getFullYear(),
+            calendarMonth: new Date().getMonth()
+        };
+
+        window.appState = appState;
+
+        window.addEventListener('error', function(ev) {
+            console.error('Runtime error caught:', ev.message, ev.lineno);
+            if (!appState.isInitialDataLoaded) {
+                appState.isInitialDataLoaded = true;
+                if (typeof renderCourtsGrid === 'function') renderCourtsGrid();
+                if (typeof renderTimeSlots === 'function') renderTimeSlots();
+            }
+        });
+
+        window.switchCustomerTab = function(tabName) {
+            const bookTab = document.getElementById('customer-booking-tab');
+            const checkTab = document.getElementById('customer-check-tab');
+            const bookBtn = document.getElementById('tab-book-btn');
+            const checkBtn = document.getElementById('tab-check-btn');
+
+            if (tabName === 'check') {
+                bookTab?.classList.add('hidden');
+                checkTab?.classList.remove('hidden');
+                if (checkBtn) checkBtn.className = 'px-5 py-2.5 rounded-xl font-semibold text-sm transition flex items-center gap-2 bg-emerald-600 text-white shadow-sm';
+                if (bookBtn) bookBtn.className = 'px-5 py-2.5 rounded-xl font-semibold text-sm transition flex items-center gap-2 text-slate-600 hover:bg-slate-100';
+            } else {
+                checkTab?.classList.add('hidden');
+                bookTab?.classList.remove('hidden');
+                if (bookBtn) bookBtn.className = 'px-5 py-2.5 rounded-xl font-semibold text-sm transition flex items-center gap-2 bg-emerald-600 text-white shadow-sm';
+                if (checkBtn) checkBtn.className = 'px-5 py-2.5 rounded-xl font-semibold text-sm transition flex items-center gap-2 text-slate-600 hover:bg-slate-100';
+            }
+        };
+
+        function getTodayStr() {
+            const today = new Date();
+            const yyyy = today.getFullYear();
+            const mm = String(today.getMonth() + 1).padStart(2, '0');
+            const dd = String(today.getDate()).padStart(2, '0');
+            return `${yyyy}-${mm}-${dd}`;
+        }
+
+        function formatDisplayDate(dateStr, lang = appState.lang) {
+            if (!dateStr) return '-';
+            const [y, m, d] = dateStr.split('-').map(Number);
+            const t = I18N[lang];
+            if (lang === 'en') {
+                return `${d} ${t.monthsFull[m - 1]} ${y}`;
+            }
+            return `${d} ${t.monthsFull[m - 1]} ${y + 543}`;
+        }
+
+        function getCourtDisplayName(courtId, lang = appState.lang) {
+            const found = window.COURTS_LIST.find(c => (c.id || c.name) === courtId);
+            if (!found) return courtId;
+            if (lang === 'th' && found.labelTh && found.labelTh !== found.name) {
+                return `${found.name} (${found.labelTh})`;
+            }
+            return found.name;
+        }
+
+        function formatSlotLabelForLang(label, lang = appState.lang) {
+            if (lang === 'en') {
+                return String(label).replace(/\./g, ':').replace(/\s*น\./g, '');
+            }
+            return label;
+        }
+
+        function parseStartMinutes(label) {
+            if (!label) return 9999;
+            const match = String(label).match(/(\d{1,2})[.:](\d{2})/);
+            if (!match) return 9999;
+            return parseInt(match[1], 10) * 60 + parseInt(match[2], 10);
+        }
+
+        function isSlotPassedForDate(dateStr, slotLabel) {
+            const todayStr = getTodayStr();
+            if (dateStr < todayStr) return true;
+            if (dateStr > todayStr) return false;
+            const now = new Date();
+            const nowMins = now.getHours() * 60 + now.getMinutes();
+            const startMins = parseStartMinutes(slotLabel);
+            return nowMins >= startMins;
+        }
+
+        function isMobileDevice() {
+            return /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent) ||
+                (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+        }
+
+        function updateDeviceSpecificButtons() {
+            const mobile = isMobileDevice();
+            const pairs = [
+                { mob: 'qr-inline-btn-mobile', desk: 'qr-inline-btn-desktop', hint: 'qr-inline-mobile-hint' },
+                { mob: 'qr-modal-btn-mobile', desk: 'qr-modal-btn-desktop', hint: 'qr-modal-mobile-hint' },
+                { mob: 'receipt-btn-mobile', desk: 'receipt-btn-desktop', hint: 'receipt-mobile-hint' }
+            ];
+            pairs.forEach(p => {
+                const mEl = document.getElementById(p.mob);
+                const dEl = document.getElementById(p.desk);
+                const hEl = document.getElementById(p.hint);
+                if (mEl && dEl) {
+                    if (mobile) {
+                        mEl.classList.remove('hidden');
+                        mEl.classList.add('inline-flex');
+                        dEl.classList.add('hidden');
+                        dEl.classList.remove('inline-flex');
+                        if (hEl) hEl.classList.remove('hidden');
+                    } else {
+                        dEl.classList.remove('hidden');
+                        dEl.classList.add('inline-flex');
+                        mEl.classList.add('hidden');
+                        mEl.classList.remove('inline-flex');
+                        if (hEl) hEl.classList.add('hidden');
+                    }
+                }
+            });
         }
 
         window.setLanguage = function(lang) {
+            if (!I18N[lang]) return;
             appState.lang = lang;
+            const t = I18N[lang];
+
             const btnTh = document.getElementById('lang-btn-th');
             const btnEn = document.getElementById('lang-btn-en');
             if (lang === 'th') {
@@ -843,18 +932,26 @@
 
             document.querySelectorAll('[data-i18n]').forEach(el => {
                 const key = el.getAttribute('data-i18n');
-                const translatedText = t(key);
-                el.textContent = translatedText;
-                if (key.endsWith('Sub')) {
-                    if (translatedText === '') el.classList.add('hidden');
-                    else el.classList.remove('hidden');
+                if (t[key]) {
+                    const icon = el.querySelector('i');
+                    if (icon) {
+                        el.innerHTML = '';
+                        el.appendChild(icon);
+                        el.appendChild(document.createTextNode(' ' + t[key]));
+                    } else {
+                        el.textContent = t[key];
+                    }
                 }
             });
 
-            document.getElementById('customer-name').placeholder = t('namePlaceholder');
-            document.getElementById('customer-phone').placeholder = t('phonePlaceholder');
-            document.getElementById('customer-note').placeholder = t('notePlaceholder');
-            document.getElementById('search-phone-input').placeholder = t('searchPlaceholder');
+            const nameInp = document.getElementById('customer-name');
+            if (nameInp) nameInp.placeholder = t.namePlaceholder;
+            const phoneInp = document.getElementById('customer-phone');
+            if (phoneInp) phoneInp.placeholder = t.phonePlaceholder;
+            const noteInp = document.getElementById('customer-note');
+            if (noteInp) noteInp.placeholder = t.notePlaceholder;
+            const searchInp = document.getElementById('search-phone-input');
+            if (searchInp) searchInp.placeholder = t.searchPhonePlaceholder;
 
             updateDateDisplayLabel();
             renderCustomCalendar();
@@ -862,31 +959,12 @@
             renderTimeSlots();
             renderCoachOptionCard();
             updateSummaryBox();
-            validateFormCompleteness();
         };
 
-        function getTodayStr() {
-            const today = new Date();
-            const yyyy = today.getFullYear();
-            const mm = String(today.getMonth() + 1).padStart(2, '0');
-            const dd = String(today.getDate()).padStart(2, '0');
-            return `${yyyy}-${mm}-${dd}`;
-        }
-
-        function formatThaiDate(dateStr) {
-            if (!dateStr) return '-';
-            const [y, m, d] = dateStr.split('-');
-            if (appState.lang === 'en') {
-                const enMonths = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-                return `${parseInt(d)} ${enMonths[parseInt(m) - 1]} ${y}`;
-            }
-            const months = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
-            return `${parseInt(d)} ${months[parseInt(m) - 1]} ${parseInt(y) + 543}`;
-        }
-
+        // --- CALENDAR & DATE PICKER ---
         function updateDateDisplayLabel() {
-            const displayEl = document.getElementById('booking-date-display');
-            if (displayEl) displayEl.textContent = formatThaiDate(appState.selectedDate);
+            const disp = document.getElementById('booking-date-display');
+            if (disp) disp.textContent = formatDisplayDate(appState.selectedDate);
         }
 
         window.toggleCustomCalendar = function(e) {
@@ -903,59 +981,57 @@
 
         window.changeCalendarMonth = function(delta, e) {
             if (e) e.stopPropagation();
-            appState.calendarViewMonth += delta;
-            if (appState.calendarViewMonth > 11) {
-                appState.calendarViewMonth = 0;
-                appState.calendarViewYear++;
-            } else if (appState.calendarViewMonth < 0) {
-                appState.calendarViewMonth = 11;
-                appState.calendarViewYear--;
+            appState.calendarMonth += delta;
+            if (appState.calendarMonth > 11) {
+                appState.calendarMonth = 0;
+                appState.calendarYear++;
+            } else if (appState.calendarMonth < 0) {
+                appState.calendarMonth = 11;
+                appState.calendarYear--;
             }
             renderCustomCalendar();
         };
 
-        window.selectBookingDate = function(dateStr, e) {
+        window.selectCalendarDate = function(dateStr, e) {
             if (e) e.stopPropagation();
+            if (dateStr < getTodayStr()) return;
             appState.selectedDate = dateStr;
-            appState.selectedSlotIds = [];
-            document.getElementById('booking-date').value = dateStr;
+            appState.selectedSlots = [];
+            const hiddenInp = document.getElementById('booking-date');
+            if (hiddenInp) hiddenInp.value = dateStr;
             updateDateDisplayLabel();
             document.getElementById('custom-calendar-dropdown')?.classList.add('hidden');
-            renderCustomCalendar();
             renderTimeSlots();
             updateSummaryBox();
-            if (appState.rawSlipDataUrl) {
-                reverifySlipAgainstCurrentTotal();
-            } else {
-                validateFormCompleteness();
-            }
+            reverifySlipAgainstCurrentTotal();
         };
 
         function renderCustomCalendar() {
-            const monthYearEl = document.getElementById('calendar-month-year');
+            const titleEl = document.getElementById('calendar-month-year');
             const weekdaysEl = document.getElementById('calendar-weekdays');
-            const daysGridEl = document.getElementById('calendar-days-grid');
-            if (!monthYearEl || !daysGridEl) return;
+            const daysGrid = document.getElementById('calendar-days-grid');
+            if (!titleEl || !daysGrid) return;
 
-            const year = appState.calendarViewYear;
-            const month = appState.calendarViewMonth;
+            const t = I18N[appState.lang];
+            const year = appState.calendarYear;
+            const month = appState.calendarMonth;
             const todayStr = getTodayStr();
 
-            if (appState.lang === 'en') {
-                const enMonths = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
-                monthYearEl.textContent = `${enMonths[month]} ${year}`;
-                if (weekdaysEl) weekdaysEl.innerHTML = '<span>Sun</span><span>Mon</span><span>Tue</span><span>Wed</span><span>Thu</span><span>Fri</span><span>Sat</span>';
-            } else {
-                const thMonths = ['มกราคม', 'กุมภาพันธ์', 'มีนาคม', 'เมษายน', 'พฤษภาคม', 'มิถุนายน', 'กรกฎาคม', 'สิงหาคม', 'กันยายน', 'ตุลาคม', 'พฤศจิกายน', 'ธันวาคม'];
-                monthYearEl.textContent = `${thMonths[month]} ${year + 543}`;
-                if (weekdaysEl) weekdaysEl.innerHTML = '<span>อา</span><span>จ</span><span>อ</span><span>พ</span><span>พฤ</span><span>ศ</span><span>ส</span>';
+            titleEl.textContent = appState.lang === 'en'
+                ? `${t.monthsFull[month]} ${year}`
+                : `${t.monthsFull[month]} ${year + 543}`;
+
+            if (weekdaysEl) {
+                weekdaysEl.innerHTML = t.weekdaysShort.map(w => `<span>${w}</span>`).join('');
             }
 
             const firstDay = new Date(year, month, 1).getDay();
             const daysInMonth = new Date(year, month + 1, 0).getDate();
 
-            let html = '';
-            for (let i = 0; i < firstDay; i++) html += '<div></div>';
+            let cellsHtml = '';
+            for (let i = 0; i < firstDay; i++) {
+                cellsHtml += '<div></div>';
+            }
 
             for (let d = 1; d <= daysInMonth; d++) {
                 const dateStr = `${year}-${String(month + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
@@ -963,182 +1039,152 @@
                 const isSelected = dateStr === appState.selectedDate;
                 const isToday = dateStr === todayStr;
 
+                let btnClass = 'h-9 w-9 mx-auto rounded-xl text-xs font-semibold flex items-center justify-center transition ';
                 if (isPast) {
-                    html += `<div class="h-9 w-9 mx-auto flex items-center justify-center text-xs text-slate-300 cursor-not-allowed">${d}</div>`;
+                    btnClass += 'text-slate-300 cursor-not-allowed';
+                } else if (isSelected) {
+                    btnClass += 'bg-emerald-600 text-white shadow-md font-bold';
+                } else if (isToday) {
+                    btnClass += 'bg-emerald-50 text-emerald-700 border border-emerald-300 hover:bg-emerald-100';
                 } else {
-                    let cls = 'h-9 w-9 mx-auto rounded-xl text-xs font-medium flex items-center justify-center transition ';
-                    if (isSelected) cls += 'bg-emerald-600 text-white font-bold shadow-sm';
-                    else if (isToday) cls += 'bg-emerald-50 text-emerald-700 font-bold border border-emerald-300 hover:bg-emerald-100';
-                    else cls += 'text-slate-700 hover:bg-slate-100';
-                    html += `<button type="button" onclick="selectBookingDate('${dateStr}', event)" class="${cls}">${d}</button>`;
+                    btnClass += 'text-slate-700 hover:bg-slate-100';
                 }
+
+                cellsHtml += `<button type="button" ${isPast ? 'disabled' : `onclick="selectCalendarDate('${dateStr}', event)"`} class="${btnClass}">${d}</button>`;
             }
-            daysGridEl.innerHTML = html;
+            daysGrid.innerHTML = cellsHtml;
         }
 
-        function getTennisCourtSvgGraphic(statusMode) {
-            const fillOuter = statusMode === 'selected' ? '#047857' : (statusMode === 'closed' ? '#94a3b8' : '#10b981');
-            const fillInner = statusMode === 'selected' ? '#059669' : (statusMode === 'closed' ? '#cbd5e1' : '#34d399');
-            const lineStroke = statusMode === 'closed' ? '#f8fafc' : '#ffffff';
-            const netStroke = statusMode === 'selected' ? '#fde047' : '#f8fafc';
+        // --- COURTS SELECTION (CONNECTED GREEN SURFACE + VERTICAL COURT SVG) ---
+        function buildVerticalTennisCourtSvg(isSelected, isOpen) {
+            const surfaceFill = !isOpen ? '#475569' : (isSelected ? '#047857' : '#059669');
+            const outerFill = !isOpen ? '#334155' : (isSelected ? '#065f46' : '#047857');
+            const lineStroke = !isOpen ? 'rgba(255,255,255,0.4)' : '#ffffff';
+            const netStroke = !isOpen ? '#cbd5e1' : '#fde047';
 
             return `
-                <svg viewBox="0 0 90 140" class="w-16 h-24 sm:w-20 sm:h-28 mx-auto rounded-lg shadow-xs overflow-hidden" xmlns="http://www.w3.org/2000/svg">
-                    <rect x="0" y="0" width="90" height="140" rx="6" fill="${fillOuter}"/>
-                    <rect x="8" y="10" width="74" height="120" fill="${fillInner}" stroke="${lineStroke}" stroke-width="2"/>
-                    <line x1="17" y1="10" x2="17" y2="130" stroke="${lineStroke}" stroke-width="1.5"/>
-                    <line x1="73" y1="10" x2="73" y2="130" stroke="${lineStroke}" stroke-width="1.5"/>
-                    <line x1="17" y1="38" x2="73" y2="38" stroke="${lineStroke}" stroke-width="1.5"/>
-                    <line x1="17" y1="102" x2="73" y2="102" stroke="${lineStroke}" stroke-width="1.5"/>
-                    <line x1="45" y1="38" x2="45" y2="102" stroke="${lineStroke}" stroke-width="1.5"/>
-                    <line x1="45" y1="10" x2="45" y2="13" stroke="${lineStroke}" stroke-width="1.5"/>
-                    <line x1="45" y1="127" x2="45" y2="130" stroke="${lineStroke}" stroke-width="1.5"/>
-                    <line x1="4" y1="70" x2="86" y2="70" stroke="${netStroke}" stroke-width="2.5" stroke-dasharray="3 2"/>
-                    <circle cx="4" cy="70" r="2.2" fill="${netStroke}"/>
-                    <circle cx="86" cy="70" r="2.2" fill="${netStroke}"/>
+                <svg viewBox="0 0 120 180" class="w-20 sm:w-24 h-28 sm:h-32 mx-auto drop-shadow-sm transition-transform duration-200 ${isSelected ? 'scale-105' : ''}" xmlns="http://www.w3.org/2000/svg">
+                    <rect x="4" y="4" width="112" height="172" rx="8" fill="${outerFill}" stroke="${isSelected ? '#fbbf24' : 'rgba(255,255,255,0.25)'}" stroke-width="${isSelected ? '3' : '1.5'}"/>
+                    <rect x="18" y="16" width="84" height="148" fill="${surfaceFill}" stroke="${lineStroke}" stroke-width="2"/>
+                    <line x1="29" y1="16" x2="29" y2="164" stroke="${lineStroke}" stroke-width="1.5"/>
+                    <line x1="91" y1="16" x2="91" y2="164" stroke="${lineStroke}" stroke-width="1.5"/>
+                    <line x1="29" y1="52" x2="91" y2="52" stroke="${lineStroke}" stroke-width="1.5"/>
+                    <line x1="29" y1="128" x2="91" y2="128" stroke="${lineStroke}" stroke-width="1.5"/>
+                    <line x1="60" y1="52" x2="60" y2="128" stroke="${lineStroke}" stroke-width="1.5"/>
+                    <line x1="60" y1="16" x2="60" y2="21" stroke="${lineStroke}" stroke-width="1.5"/>
+                    <line x1="60" y1="159" x2="60" y2="164" stroke="${lineStroke}" stroke-width="1.5"/>
+                    <line x1="12" y1="90" x2="108" y2="90" stroke="${netStroke}" stroke-width="3" stroke-dasharray="4 2"/>
+                    <circle cx="12" cy="90" r="2.5" fill="${netStroke}"/>
+                    <circle cx="108" cy="90" r="2.5" fill="${netStroke}"/>
                 </svg>
             `;
-        }
-
-        function normalizeCourtList(rawCourts) {
-            const legacyMap = {
-                'Court 1': { id: 'Court A', name: 'Court A', labelTh: 'สนาม A' },
-                'Court 2': { id: 'Court B', name: 'Court B', labelTh: 'สนาม B' },
-                'Court 3': { id: 'Court C', name: 'Court C', labelTh: 'สนาม C' }
-            };
-            return rawCourts.map(c => {
-                const key = c.id || c.name;
-                if (legacyMap[key]) {
-                    return {
-                        ...c,
-                        id: legacyMap[key].id,
-                        name: legacyMap[key].name,
-                        labelTh: (c.labelTh === 'สนาม 1' || c.labelTh === 'สนาม 2' || c.labelTh === 'สนาม 3' || !c.labelTh)
-                            ? legacyMap[key].labelTh
-                            : c.labelTh
-                    };
-                }
-                return c;
-            });
-        }
-
-        function normalizeCourtIdentifier(courtVal) {
-            const raw = String(courtVal || '').trim().toLowerCase().replace(/\s+/g, '');
-            if (!raw) return '';
-            if (raw === 'courta' || raw === 'court1' || raw === 'สนาม1' || raw === 'สนามa' || raw === 'a' || raw === '1') return 'Court A';
-            if (raw === 'courtb' || raw === 'court2' || raw === 'สนาม2' || raw === 'สนามb' || raw === 'b' || raw === '2') return 'Court B';
-            if (raw === 'courtc' || raw === 'court3' || raw === 'สนาม3' || raw === 'สนามc' || raw === 'c' || raw === '3') return 'Court C';
-            const matched = (appState.courts || []).find(c =>
-                String(c.id || '').trim().toLowerCase().replace(/\s+/g, '') === raw ||
-                String(c.name || '').trim().toLowerCase().replace(/\s+/g, '') === raw ||
-                String(c.labelTh || '').trim().toLowerCase().replace(/\s+/g, '') === raw
-            );
-            return matched ? (matched.id || matched.name) : String(courtVal || '').trim();
-        }
-
-        function normalizeDateIdentifier(dateVal) {
-            const raw = String(dateVal || '').trim();
-            if (!raw) return '';
-            const isoMatch = raw.match(/^(\d{4})[-/](\d{1,2})[-/](\d{1,2})/);
-            if (isoMatch) {
-                let y = parseInt(isoMatch[1], 10);
-                if (y > 2400) y -= 543;
-                return `${y}-${String(isoMatch[2]).padStart(2, '0')}-${String(isoMatch[3]).padStart(2, '0')}`;
-            }
-            const dmyMatch = raw.match(/^(\d{1,2})[-/](\d{1,2})[-/](\d{4})/);
-            if (dmyMatch) {
-                let y = parseInt(dmyMatch[3], 10);
-                if (y > 2400) y -= 543;
-                return `${y}-${String(dmyMatch[2]).padStart(2, '0')}-${String(dmyMatch[1]).padStart(2, '0')}`;
-            }
-            return raw;
-        }
-
-        function normalizeSlotTimeKey(text) {
-            const matches = [...String(text || '').matchAll(/(\d{1,2})[.:](\d{2})/g)];
-            if (matches.length >= 2) {
-                const s = `${String(matches[0][1]).padStart(2, '0')}:${matches[0][2]}`;
-                const e = `${String(matches[1][1]).padStart(2, '0')}:${matches[1][2]}`;
-                return `${s}-${e}`;
-            }
-            return String(text || '').trim();
-        }
-
-        function translateNoticeFallbackEn(thText) {
-            const clean = String(thText || '').trim();
-            if (!clean) return 'Temporarily Closed';
-            if (clean.includes('เปิดเร็ว')) return 'Opening Soon';
-            if (clean.includes('ปรับปรุง') || clean.includes('ซ่อม')) return 'Under Maintenance';
-            if (clean.includes('เต็ม')) return 'Fully Booked';
-            return 'Temporarily Closed';
         }
 
         function renderCourtsGrid() {
             const grid = document.getElementById('courts-selection-grid');
             if (!grid) return;
 
-            const courts = appState.courts.length > 0 ? appState.courts : DEFAULT_COURTS;
-            const currentCourtObj = courts.find(c => (c.id || c.name) === appState.selectedCourt);
-            if (!currentCourtObj || currentCourtObj.isOpen === false) {
-                const firstOpen = courts.find(c => c.isOpen !== false);
-                appState.selectedCourt = firstOpen ? (firstOpen.id || firstOpen.name) : (courts[0].id || courts[0].name);
+            if (!appState.isInitialDataLoaded) {
+                grid.innerHTML = `
+                    <div class="col-span-3 py-10 px-4 text-center text-white flex flex-col items-center justify-center gap-2 bg-emerald-700/90">
+                        <i class="fa-solid fa-spinner fa-spin text-amber-300 text-xl"></i>
+                        <span class="text-xs sm:text-sm font-semibold">${appState.lang === 'en' ? 'Checking latest court availability...' : 'กำลังตรวจสอบสถานะสนามล่าสุด...'}</span>
+                    </div>
+                `;
+                return;
             }
 
-            grid.innerHTML = courts.map(c => {
-                const cId = c.id || c.name;
-                const isOpen = c.isOpen !== false;
-                const isSelected = isOpen && appState.selectedCourt === cId;
-                const title = appState.lang === 'en' ? (c.name || cId) : (c.labelTh || c.name || cId);
-                const sub = appState.lang === 'en' ? '' : (c.name || '');
+            const openCourts = window.COURTS_LIST.filter(c => c.isOpen !== false);
+            if (openCourts.length > 0 && !openCourts.some(c => (c.id || c.name) === appState.selectedCourt)) {
+                appState.selectedCourt = openCourts[0].id || openCourts[0].name;
+            } else if (openCourts.length === 0) {
+                appState.selectedCourt = '';
+            }
 
-                if (!isOpen) {
-                    const notice = appState.lang === 'en'
-                        ? (c.noticeTextEn || translateNoticeFallbackEn(c.noticeText))
-                        : (c.noticeText || 'ปิดให้บริการชั่วคราว');
-                    return `
-                        <div class="p-2.5 sm:p-4 bg-slate-200/90 text-slate-500 flex flex-col items-center justify-center text-center cursor-not-allowed select-none">
-                            ${getTennisCourtSvgGraphic('closed')}
-                            <span class="font-bold text-xs sm:text-sm mt-2">${title}</span>
-                            ${sub ? `<span class="text-[10px] text-slate-400">${sub}</span>` : ''}
-                            <span class="mt-1.5 px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800 border border-amber-300">
-                                ${notice}
-                            </span>
-                        </div>
-                    `;
-                }
+            const colsClass = window.COURTS_LIST.length === 1 ? 'grid-cols-1' : (window.COURTS_LIST.length === 2 ? 'grid-cols-2' : 'grid-cols-3');
+            grid.className = `grid ${colsClass} divide-x-2 divide-dashed divide-white/50 bg-emerald-600 rounded-xl overflow-hidden border border-emerald-500/60`;
+
+            grid.innerHTML = window.COURTS_LIST.map(court => {
+                const cId = court.id || court.name;
+                const isOpen = court.isOpen !== false;
+                const isSelected = isOpen && appState.selectedCourt === cId;
+
+                const subName = appState.lang === 'en'
+                    ? (court.name || cId)
+                    : (court.labelTh || court.name || cId);
+
+                const noticeLabel = !isOpen
+                    ? (court.hasNotice
+                        ? (appState.lang === 'en' ? (court.noticeTextEn || 'Opening Soon') : (court.noticeText || 'เปิดเร็วๆ นี้'))
+                        : (appState.lang === 'en' ? 'Closed' : 'ปิดให้บริการ'))
+                    : '';
 
                 return `
-                    <button type="button" onclick="selectCourt('${cId}')" class="relative p-2.5 sm:p-4 transition flex flex-col items-center justify-center text-center ${isSelected ? 'bg-emerald-800/90 text-white ring-2 ring-inset ring-amber-300' : 'bg-emerald-600/80 hover:bg-emerald-700/80 text-white'}">
-                        ${isSelected ? `<span class="absolute top-2 right-2 w-5 h-5 rounded-full bg-amber-400 text-slate-950 flex items-center justify-center text-[10px] font-bold shadow"><i class="fa-solid fa-check"></i></span>` : ''}
-                        ${getTennisCourtSvgGraphic(isSelected ? 'selected' : 'open')}
-                        <span class="font-bold text-xs sm:text-sm mt-2">${title}</span>
-                        ${sub ? `<span class="text-[10px] text-emerald-100">${sub}</span>` : ''}
+                    <button type="button"
+                        ${!isOpen ? 'disabled' : `onclick="selectCourt('${cId}')"`}
+                        class="relative p-2.5 sm:p-4 flex flex-col items-center justify-between text-center transition-all select-none ${!isOpen ? 'bg-slate-700/90 text-slate-300 cursor-not-allowed' : (isSelected ? 'bg-emerald-500/40 ring-2 ring-inset ring-amber-400 text-white' : 'hover:bg-emerald-500/25 text-white')}">
+                        
+                        ${isSelected ? `
+                            <span class="absolute top-2 right-2 w-5 h-5 rounded-full bg-amber-400 text-slate-950 flex items-center justify-center text-[10px] font-bold shadow">
+                                <i class="fa-solid fa-check"></i>
+                            </span>
+                        ` : ''}
+
+                        <div class="mb-2 w-full">
+                            ${buildVerticalTennisCourtSvg(isSelected, isOpen)}
+                        </div>
+
+                        <div class="space-y-0.5 w-full">
+                            <p class="font-bold text-xs sm:text-sm tracking-tight leading-tight">${subName}</p>
+                            <p class="text-[10px] sm:text-xs ${isSelected ? 'text-amber-300 font-semibold' : 'text-emerald-100/80'}">${court.name || cId}</p>
+                        </div>
+
+                        ${!isOpen ? `
+                            <span class="mt-2 inline-block px-2 py-0.5 rounded-full text-[10px] font-bold ${court.hasNotice ? 'bg-amber-400 text-slate-950' : 'bg-rose-600 text-white'}">
+                                ${noticeLabel}
+                            </span>
+                        ` : `
+                            <span class="mt-2 inline-block px-2 py-0.5 rounded-full text-[10px] font-bold ${isSelected ? 'bg-amber-400 text-slate-950' : 'bg-white/20 text-white'}">
+                                ${isSelected ? (appState.lang === 'en' ? 'Selected' : 'กำลังเลือก') : (appState.lang === 'en' ? 'Available' : 'เปิดจอง')}
+                            </span>
+                        `}
                     </button>
                 `;
             }).join('');
         }
 
         window.selectCourt = function(courtId) {
+            if (!appState.isInitialDataLoaded) return;
+            const target = window.COURTS_LIST.find(c => (c.id || c.name) === courtId);
+            if (!target || target.isOpen === false) return;
             appState.selectedCourt = courtId;
-            appState.selectedSlotIds = [];
+            appState.selectedSlots = [];
             renderCourtsGrid();
             renderTimeSlots();
             updateSummaryBox();
-            if (appState.rawSlipDataUrl) {
-                reverifySlipAgainstCurrentTotal();
-            } else {
-                validateFormCompleteness();
-            }
+            reverifySlipAgainstCurrentTotal();
         };
 
-        function isSlotPastForToday(slotLabel) {
-            if (appState.selectedDate !== getTodayStr()) return false;
-            const match = String(slotLabel || '').match(/(\d{1,2})[.:](\d{2})/);
-            if (!match) return false;
-            const startMinutes = parseInt(match[1], 10) * 60 + parseInt(match[2], 10);
-            const now = new Date();
-            const nowMinutes = now.getHours() * 60 + now.getMinutes();
-            return nowMinutes >= startMinutes;
+        // --- TIME SLOTS SELECTION ---
+        function getSlotLockInfo(dateStr, courtId, slot) {
+            const normDate = normalizeBookingDateStr(dateStr);
+            const normSelectedCourt = normalizeCourtIdentifier(courtId);
+            const normSlotLabel = String(slot.label || '').replace(/\s+/g, '').toLowerCase();
+
+            for (const item of appState.lockedSlots) {
+                if (normalizeBookingDateStr(item.date) !== normDate) continue;
+                const itemCourt = String(item.court || '').trim();
+                const isAllCourts = itemCourt.toUpperCase() === 'ALL';
+                if (!isAllCourts && normalizeCourtIdentifier(itemCourt) !== normSelectedCourt) continue;
+
+                const ids = Array.isArray(item.slots) ? item.slots : [];
+                const labels = Array.isArray(item.slotLabels) ? item.slotLabels : [];
+                const matched = ids.includes(slot.id) || labels.some(lbl => String(lbl || '').replace(/\s+/g, '').toLowerCase() === normSlotLabel);
+                if (matched) {
+                    return { isLocked: true, reason: String(item.reason || '').trim() };
+                }
+            }
+            return { isLocked: false, reason: '' };
         }
 
         function renderTimeSlots() {
@@ -1148,9 +1194,9 @@
 
             if (!appState.isInitialDataLoaded) {
                 const loadingHtml = `
-                    <div class="col-span-1 sm:col-span-2 p-4 rounded-xl border border-slate-200 bg-slate-50 text-slate-500 text-xs flex items-center justify-center gap-2">
+                    <div class="col-span-full py-6 px-4 text-center bg-slate-50 rounded-xl border border-slate-200 text-slate-500 text-xs flex items-center justify-center gap-2">
                         <i class="fa-solid fa-spinner fa-spin text-emerald-600"></i>
-                        <span>${appState.lang === 'en' ? 'Loading latest court schedule...' : 'กำลังโหลดตารางเวลาล่าสุดจากฐานข้อมูล...'}</span>
+                        <span>${appState.lang === 'en' ? 'Loading real-time schedule...' : 'กำลังโหลดตารางเวลาล่าสุด...'}</span>
                     </div>
                 `;
                 morningGrid.innerHTML = loadingHtml;
@@ -1158,256 +1204,276 @@
                 return;
             }
 
-            const bookedIdSet = new Set();
-            const bookedTimeKeySet = new Set();
-            const lockedReasonById = new Map();
-            const lockedReasonByTimeKey = new Map();
-            const targetCourtNorm = normalizeCourtIdentifier(appState.selectedCourt);
-            const targetDateNorm = normalizeDateIdentifier(appState.selectedDate);
+            const t = I18N[appState.lang];
+            const normSelectedDate = normalizeBookingDateStr(appState.selectedDate);
+            const normSelectedCourt = normalizeCourtIdentifier(appState.selectedCourt);
 
-            // 1. ตรวจสอบรายการที่แอดมินล็อควัน / ปิดรอบเวลาชั่วคราว
-            (appState.lockedSlots || []).forEach(lockItem => {
-                const lDateNorm = normalizeDateIdentifier(lockItem.date);
-                const isAllCourts = String(lockItem.court || '').toUpperCase() === 'ALL';
-                const lCourtNorm = isAllCourts ? targetCourtNorm : normalizeCourtIdentifier(lockItem.court);
-                if (lDateNorm === targetDateNorm && lCourtNorm === targetCourtNorm) {
-                    const reasonText = String(lockItem.reason || '').trim();
-                    const slotList = Array.isArray(lockItem.slots) ? lockItem.slots : [];
-                    const labelList = Array.isArray(lockItem.slotLabels) ? lockItem.slotLabels : [];
-                    slotList.forEach(s => {
-                        const sKey = String(s).trim();
-                        const tKey = normalizeSlotTimeKey(s);
-                        lockedReasonById.set(sKey, reasonText);
-                        lockedReasonByTimeKey.set(tKey, reasonText);
-                    });
-                    labelList.forEach(lbl => {
-                        const lKey = String(lbl).trim();
-                        const tKey = normalizeSlotTimeKey(lbl);
-                        lockedReasonById.set(lKey, reasonText);
-                        lockedReasonByTimeKey.set(tKey, reasonText);
-                    });
-                }
-            });
+            const bookedSlotIds = new Set();
+            const bookedSlotLabels = new Set();
 
-            // 2. ตรวจสอบรายการจองของลูกค้า
             appState.bookings.forEach(b => {
-                const bDateNorm = normalizeDateIdentifier(b.date);
-                const bCourtNorm = normalizeCourtIdentifier(b.court);
-                if (bDateNorm === targetDateNorm && bCourtNorm === targetCourtNorm) {
-                    const slotList = Array.isArray(b.slots) ? b.slots : (b.slot ? [b.slot] : []);
-                    const labelList = Array.isArray(b.slotLabels) ? b.slotLabels : [];
-                    slotList.forEach(s => {
-                        bookedIdSet.add(String(s).trim());
-                        bookedTimeKeySet.add(normalizeSlotTimeKey(s));
-                    });
-                    labelList.forEach(lbl => {
-                        bookedIdSet.add(String(lbl).trim());
-                        bookedTimeKeySet.add(normalizeSlotTimeKey(lbl));
-                    });
+                if (normalizeBookingDateStr(b.date) === normSelectedDate && normalizeCourtIdentifier(b.court) === normSelectedCourt) {
+                    (b.slots || []).forEach(s => bookedSlotIds.add(String(s).trim()));
+                    (b.slotLabels || []).forEach(lbl => bookedSlotLabels.add(String(lbl).replace(/\s+/g, '').toLowerCase()));
                 }
             });
 
-            const renderSlotBtn = (slot) => {
-                const sIdTrim = String(slot.id).trim();
-                const sLblTrim = String(slot.label).trim();
-                const sIdTimeKey = normalizeSlotTimeKey(slot.id);
-                const sLblTimeKey = normalizeSlotTimeKey(slot.label);
+            const buildSlotBtnHtml = (slot) => {
+                const normThisLabel = String(slot.label || '').replace(/\s+/g, '').toLowerCase();
+                const isBooked = bookedSlotIds.has(String(slot.id).trim()) || bookedSlotLabels.has(normThisLabel);
+                const lockInfo = getSlotLockInfo(appState.selectedDate, appState.selectedCourt, slot);
+                const isPassed = isSlotPassedForDate(appState.selectedDate, slot.label);
+                const isSelected = appState.selectedSlots.includes(slot.id);
+                const displayLabel = formatSlotLabelForLang(slot.label);
 
-                const isLockedByAdmin = lockedReasonById.has(sIdTrim) ||
-                    lockedReasonById.has(sLblTrim) ||
-                    lockedReasonByTimeKey.has(sIdTimeKey) ||
-                    lockedReasonByTimeKey.has(sLblTimeKey);
-
-                const adminLockReason = isLockedByAdmin
-                    ? (lockedReasonById.get(sIdTrim) || lockedReasonById.get(sLblTrim) || lockedReasonByTimeKey.get(sIdTimeKey) || lockedReasonByTimeKey.get(sLblTimeKey) || '')
-                    : '';
-
-                const isBooked = bookedIdSet.has(sIdTrim) ||
-                    bookedIdSet.has(sLblTrim) ||
-                    bookedTimeKeySet.has(sIdTimeKey) ||
-                    bookedTimeKeySet.has(sLblTimeKey);
-                const isPast = isSlotPastForToday(slot.label);
-                const isSelected = appState.selectedSlotIds.includes(slot.id);
-
-                if (isLockedByAdmin) {
-                    const displayStatus = adminLockReason ? adminLockReason : t('slotBooked');
-                    const badgeStyle = adminLockReason
-                        ? 'border-amber-300 bg-amber-50 text-amber-800'
-                        : 'border-rose-300 bg-rose-50 text-rose-600';
-                    const subTextStyle = adminLockReason ? 'text-amber-700' : 'text-rose-500';
-                    const pricePillStyle = adminLockReason ? 'bg-amber-100 text-amber-800' : 'bg-rose-100 text-rose-700';
+                if (isBooked || lockInfo.isLocked) {
+                    const statusBadgeText = (lockInfo.isLocked && lockInfo.reason) ? lockInfo.reason : t.slotBooked;
                     return `
-                        <div class="p-3.5 rounded-xl border ${badgeStyle} flex justify-between items-center cursor-not-allowed select-none">
+                        <div class="p-3.5 rounded-xl border border-rose-200 bg-rose-50/90 text-rose-500 flex justify-between items-center cursor-not-allowed select-none">
                             <div>
-                                <p class="font-bold text-xs sm:text-sm line-through">${slot.label}</p>
-                                <p class="text-[11px] font-semibold ${subTextStyle} mt-0.5"><i class="fa-solid ${adminLockReason ? 'fa-lock' : 'fa-ban'} mr-1"></i>${displayStatus}</p>
+                                <p class="font-bold text-xs sm:text-sm line-through">${displayLabel}</p>
+                                <p class="text-[11px] font-semibold text-rose-600 mt-0.5"><i class="fa-solid fa-ban mr-1"></i>${statusBadgeText}</p>
                             </div>
-                            <span class="text-xs font-bold px-2.5 py-1 rounded-lg ${pricePillStyle}">${slot.price} ฿</span>
+                            <span class="text-xs font-bold px-2.5 py-1 rounded-lg bg-rose-100 text-rose-600">${slot.price} ${t.baht}</span>
                         </div>
                     `;
                 }
 
-                if (isBooked) {
-                    return `
-                        <div class="p-3.5 rounded-xl border border-rose-300 bg-rose-50 text-rose-600 flex justify-between items-center cursor-not-allowed select-none">
-                            <div>
-                                <p class="font-bold text-xs sm:text-sm line-through">${slot.label}</p>
-                                <p class="text-[11px] font-semibold text-rose-500 mt-0.5"><i class="fa-solid fa-ban mr-1"></i>${t('slotBooked')}</p>
-                            </div>
-                            <span class="text-xs font-bold px-2.5 py-1 rounded-lg bg-rose-100 text-rose-700">${slot.price} ฿</span>
-                        </div>
-                    `;
-                }
-
-                if (isPast) {
+                if (isPassed) {
                     return `
                         <div class="p-3.5 rounded-xl border border-slate-200 bg-slate-100 text-slate-400 flex justify-between items-center cursor-not-allowed select-none">
                             <div>
-                                <p class="font-semibold text-xs sm:text-sm">${slot.label}</p>
-                                <p class="text-[11px] mt-0.5">${t('slotPast')}</p>
+                                <p class="font-semibold text-xs sm:text-sm">${displayLabel}</p>
+                                <p class="text-[11px] mt-0.5">${t.slotPassed}</p>
                             </div>
-                            <span class="text-xs font-semibold">${slot.price} ฿</span>
+                            <span class="text-xs font-semibold px-2.5 py-1 rounded-lg bg-slate-200/70 text-slate-400">${slot.price} ${t.baht}</span>
                         </div>
                     `;
                 }
 
                 return `
-                    <button type="button" onclick="toggleTimeSlot('${slot.id}')" class="p-3.5 rounded-xl border-2 text-left transition flex justify-between items-center ${isSelected ? 'border-emerald-600 bg-emerald-600 text-white shadow-md' : 'border-slate-200 bg-white hover:border-emerald-400 text-slate-800'}">
+                    <button type="button" onclick="toggleSlotSelection('${slot.id}')"
+                        class="p-3.5 rounded-xl border-2 text-left flex justify-between items-center transition ${isSelected ? 'border-emerald-600 bg-emerald-600 text-white shadow-md' : 'border-slate-200 bg-white hover:border-emerald-400 text-slate-800'}">
                         <div>
-                            <p class="font-bold text-xs sm:text-sm">${slot.label}</p>
+                            <p class="font-bold text-xs sm:text-sm">${displayLabel}</p>
                             <p class="text-[11px] mt-0.5 ${isSelected ? 'text-emerald-100 font-semibold' : 'text-emerald-600'}">
-                                ${isSelected ? `<i class="fa-solid fa-circle-check mr-1"></i>${t('slotSelected')}` : t('slotAvailable')}
+                                ${isSelected ? `<i class="fa-solid fa-circle-check mr-1"></i>${t.slotSelected}` : t.slotAvailable}
                             </p>
                         </div>
-                        <span class="text-xs font-bold px-2.5 py-1 rounded-lg ${isSelected ? 'bg-white text-emerald-800' : 'bg-slate-100 text-slate-700'}">${slot.price} ฿</span>
+                        <span class="text-xs font-bold px-2.5 py-1 rounded-lg ${isSelected ? 'bg-white text-emerald-700' : 'bg-emerald-50 text-emerald-700 border border-emerald-200/70'}">
+                            ${slot.price} ${t.baht}
+                        </span>
                     </button>
                 `;
             };
 
-            const morningSlots = appState.timeSlots.filter(s => s.session === 'morning');
-            const afternoonSlots = appState.timeSlots.filter(s => s.session !== 'morning');
+            const morningSlots = window.TIME_SLOTS.filter(s => (s.session || (parseStartMinutes(s.label) < 12 * 60 ? 'morning' : 'afternoon')) === 'morning');
+            const afternoonSlots = window.TIME_SLOTS.filter(s => (s.session || (parseStartMinutes(s.label) < 12 * 60 ? 'morning' : 'afternoon')) !== 'morning');
 
-            morningGrid.innerHTML = morningSlots.map(renderSlotBtn).join('');
-            afternoonGrid.innerHTML = afternoonSlots.map(renderSlotBtn).join('');
+            morningGrid.innerHTML = morningSlots.map(buildSlotBtnHtml).join('');
+            afternoonGrid.innerHTML = afternoonSlots.map(buildSlotBtnHtml).join('');
         }
 
-        window.toggleTimeSlot = function(slotId) {
-            const idx = appState.selectedSlotIds.indexOf(slotId);
-            if (idx === -1) {
-                appState.selectedSlotIds.push(slotId);
-            } else {
-                appState.selectedSlotIds.splice(idx, 1);
+        window.toggleSlotSelection = function(slotId) {
+            if (!appState.selectedCourt) {
+                showToast(appState.lang === 'en' ? 'No court is currently open for booking' : 'ไม่มีสนามที่เปิดให้บริการในขณะนี้', 'warning');
+                return;
             }
+            const idx = appState.selectedSlots.indexOf(slotId);
+            if (idx === -1) {
+                appState.selectedSlots.push(slotId);
+            } else {
+                appState.selectedSlots.splice(idx, 1);
+            }
+            appState.selectedSlots.sort((a, b) => {
+                const sa = window.TIME_SLOTS.find(s => s.id === a);
+                const sb = window.TIME_SLOTS.find(s => s.id === b);
+                return parseStartMinutes(sa?.label) - parseStartMinutes(sb?.label);
+            });
             renderTimeSlots();
             renderCoachOptionCard();
             updateSummaryBox();
-            if (appState.rawSlipDataUrl) {
-                reverifySlipAgainstCurrentTotal();
-            } else {
-                validateFormCompleteness();
-            }
+            reverifySlipAgainstCurrentTotal();
         };
 
+        // --- COACH OPTION (STEP 4) ---
         window.toggleCoachOption = function() {
             appState.includeCoach = !appState.includeCoach;
             renderCoachOptionCard();
             updateSummaryBox();
-            if (appState.rawSlipDataUrl) {
-                reverifySlipAgainstCurrentTotal();
-            } else {
-                validateFormCompleteness();
-            }
+            reverifySlipAgainstCurrentTotal();
         };
 
         function renderCoachOptionCard() {
             const card = document.getElementById('coach-option-card');
             const iconBox = document.getElementById('coach-option-icon-box');
-            const checkCircle = document.getElementById('coach-option-check');
+            const checkBox = document.getElementById('coach-option-check');
             const descEl = document.getElementById('coach-option-desc');
             if (!card) return;
 
-            const hours = appState.selectedSlotIds.length;
-            const coachTotal = hours * COACH_PRICE_PER_HOUR;
+            const hrs = appState.selectedSlots.length;
+            const coachTotal = hrs * COACH_PRICE_PER_HOUR;
 
             if (appState.includeCoach) {
-                card.className = 'w-full p-4 rounded-2xl border-2 border-emerald-600 bg-emerald-50/70 transition flex items-center justify-between gap-4 text-left shadow-xs';
-                if (iconBox) iconBox.className = 'w-12 h-12 rounded-2xl bg-emerald-600 text-white flex items-center justify-center text-xl shrink-0 transition';
-                if (checkCircle) checkCircle.className = 'w-7 h-7 rounded-full border-2 border-emerald-600 bg-emerald-600 flex items-center justify-center text-white shrink-0 transition';
+                card.className = 'w-full p-4 rounded-2xl border-2 border-emerald-600 bg-emerald-50/70 transition flex items-center justify-between gap-4 text-left shadow-sm';
+                if (iconBox) iconBox.className = 'w-12 h-12 rounded-2xl bg-emerald-600 text-white flex items-center justify-center text-xl shrink-0 transition shadow-xs';
+                if (checkBox) checkBox.className = 'w-7 h-7 rounded-full border-2 border-emerald-600 bg-emerald-600 flex items-center justify-center text-white shrink-0 transition';
                 if (descEl) {
-                    descEl.className = 'text-xs font-semibold text-emerald-800 mt-1';
-                    descEl.textContent = hours > 0
-                        ? (appState.lang === 'en' ? `Selected: +${coachTotal.toLocaleString()} THB (${hours} hr(s) × 600 THB)` : `เลือกบริการโค้ชแล้ว: +${coachTotal.toLocaleString()} บาท (${hours} ชม. × 600 บาท)`)
-                        : (appState.lang === 'en' ? 'Selected (600 THB/hr — please select time slots above)' : 'เลือกบริการโค้ชแล้ว (600 บาท/ชม. — กรุณาเลือกรอบเวลาด้านบน)');
+                    descEl.className = 'text-xs font-semibold text-emerald-700 mt-1';
+                    descEl.textContent = appState.lang === 'en'
+                        ? (hrs > 0 ? `Selected (${hrs} hr × 600 = +${coachTotal.toLocaleString()} THB)` : 'Selected (+600 THB/hr)')
+                        : (hrs > 0 ? `เลือกจองพร้อมโค้ชแล้ว (${hrs} ชม. × 600 = +${coachTotal.toLocaleString()} บาท)` : 'เลือกจองพร้อมโค้ชแล้ว (+600 บาท/ชั่วโมง)');
                 }
             } else {
                 card.className = 'w-full p-4 rounded-2xl border-2 border-slate-200 bg-slate-50/60 hover:border-emerald-400 transition flex items-center justify-between gap-4 text-left';
                 if (iconBox) iconBox.className = 'w-12 h-12 rounded-2xl bg-white border border-slate-200 text-slate-500 flex items-center justify-center text-xl shrink-0 transition';
-                if (checkCircle) checkCircle.className = 'w-7 h-7 rounded-full border-2 border-slate-300 bg-white flex items-center justify-center text-white shrink-0 transition';
+                if (checkBox) checkBox.className = 'w-7 h-7 rounded-full border-2 border-slate-300 bg-white flex items-center justify-center text-transparent shrink-0 transition';
                 if (descEl) {
                     descEl.className = 'text-xs text-slate-500 mt-1';
                     descEl.textContent = appState.lang === 'en'
-                        ? 'Click to add a tennis coach for all selected hours'
+                        ? 'Click to add a personal tennis coach for your selected hours'
                         : 'คลิกเพื่อเพิ่มโค้ชผู้ฝึกสอนตลอดชั่วโมงที่จอง';
                 }
             }
         }
 
-        function calculateTotalBookingPrice() {
-            const courtSum = appState.selectedSlotIds.reduce((sum, id) => {
-                const found = appState.timeSlots.find(s => s.id === id);
-                return sum + (found ? Number(found.price || 0) : 0);
+        function calculateTotalPrice() {
+            const courtSum = appState.selectedSlots.reduce((sum, id) => {
+                const slot = window.TIME_SLOTS.find(s => s.id === id);
+                return sum + (slot ? Number(slot.price || 0) : 0);
             }, 0);
-            const coachSum = appState.includeCoach ? (appState.selectedSlotIds.length * COACH_PRICE_PER_HOUR) : 0;
+            const coachSum = appState.includeCoach ? (appState.selectedSlots.length * COACH_PRICE_PER_HOUR) : 0;
             return courtSum + coachSum;
         }
 
         function updateSummaryBox() {
+            const t = I18N[appState.lang];
             const courtDateEl = document.getElementById('summary-court-date');
             const slotsListEl = document.getElementById('summary-slots-list');
             const totalPriceEl = document.getElementById('summary-total-price');
             const btnTotalEl = document.getElementById('btn-total-price');
 
-            const courtObj = appState.courts.find(c => (c.id || c.name) === appState.selectedCourt);
-            const courtLabel = courtObj
-                ? (appState.lang === 'en' ? (courtObj.name || appState.selectedCourt) : `${courtObj.labelTh || courtObj.name} (${courtObj.name})`)
-                : appState.selectedCourt;
-
+            const courtName = appState.selectedCourt ? getCourtDisplayName(appState.selectedCourt) : '-';
             if (courtDateEl) {
-                courtDateEl.textContent = `${courtLabel} • ${formatThaiDate(appState.selectedDate)}`;
+                courtDateEl.textContent = `${courtName} • ${formatDisplayDate(appState.selectedDate)}`;
             }
 
-            const total = calculateTotalBookingPrice();
-            if (totalPriceEl) totalPriceEl.textContent = `${total.toLocaleString()} ${t('currency')}`;
+            const total = calculateTotalPrice();
+            if (totalPriceEl) totalPriceEl.textContent = `${total.toLocaleString()} ${t.baht}`;
             if (btnTotalEl) btnTotalEl.textContent = total.toLocaleString();
 
-            if (!slotsListEl) return;
-            if (appState.selectedSlotIds.length === 0) {
-                slotsListEl.innerHTML = `<p class="text-slate-400 italic">${t('emptySlotsHint')}</p>`;
-                return;
+            if (slotsListEl) {
+                if (appState.selectedSlots.length === 0) {
+                    slotsListEl.innerHTML = `<p class="text-slate-400 italic">${t.noSlotsSelected}</p>`;
+                } else {
+                    const rows = appState.selectedSlots.map(id => {
+                        const slot = window.TIME_SLOTS.find(s => s.id === id);
+                        if (!slot) return '';
+                        return `
+                            <div class="flex justify-between items-center text-slate-700">
+                                <span>• ${formatSlotLabelForLang(slot.label)}</span>
+                                <span class="font-semibold">${Number(slot.price).toLocaleString()} ${t.baht}</span>
+                            </div>
+                        `;
+                    }).join('');
+
+                    const coachRow = appState.includeCoach ? `
+                        <div class="flex justify-between items-center text-amber-800 font-semibold pt-1 border-t border-emerald-200/50">
+                            <span><i class="fa-solid fa-user-tie mr-1 text-amber-600"></i>${appState.lang === 'en' ? `Coach (${appState.selectedSlots.length} hr × 600)` : `ค่าบริการโค้ช (${appState.selectedSlots.length} ชม. × 600)`}</span>
+                            <span>+${(appState.selectedSlots.length * COACH_PRICE_PER_HOUR).toLocaleString()} ${t.baht}</span>
+                        </div>
+                    ` : '';
+
+                    slotsListEl.innerHTML = rows + coachRow;
+                }
             }
 
-            const orderedSelected = appState.timeSlots.filter(s => appState.selectedSlotIds.includes(s.id));
-            let rowsHtml = orderedSelected.map(s => `
-                <div class="flex justify-between items-center text-slate-700">
-                    <span>• ${s.label}</span>
-                    <span class="font-semibold">${Number(s.price || 0).toLocaleString()} ${t('currency')}</span>
-                </div>
-            `).join('');
-
-            if (appState.includeCoach) {
-                const coachSum = orderedSelected.length * COACH_PRICE_PER_HOUR;
-                rowsHtml += `
-                    <div class="flex justify-between items-center text-amber-800 font-semibold pt-1 border-t border-emerald-200/50">
-                        <span><i class="fa-solid fa-user-tie mr-1"></i>${t('coachSummaryLabel')} × ${orderedSelected.length}</span>
-                        <span>+${coachSum.toLocaleString()} ${t('currency')}</span>
-                    </div>
-                `;
-            }
-
-            slotsListEl.innerHTML = rowsHtml;
+            validateFormCompleteness();
         }
 
-        function compressSlipImage(dataUrl, maxWidth = 850, quality = 0.82) {
+        // --- SLIP UPLOAD, QR & OCR VERIFICATION ---
+        const BANK_NAMES = {
+            '002': 'ธนาคารกรุงเทพ (BBL)',
+            '004': 'ธนาคารกสิกรไทย (KBANK)',
+            '006': 'ธนาคารกรุงไทย (KTB)',
+            '011': 'ธนาคารทหารไทยธนชาต (TTB)',
+            '014': 'ธนาคารไทยพาณิชย์ (SCB)',
+            '025': 'ธนาคารกรุงศรีอยุธยา (BAY)',
+            '030': 'ธนาคารออมสิน (GSB)',
+            '034': 'ธนาคารเพื่อการเกษตรและสหกรณ์การเกษตร (BAAC)'
+        };
+
+        function parseThaiBankSlipQr(qrRaw) {
+            if (!qrRaw || typeof qrRaw !== 'string') return null;
+            const miniSlipMatch = qrRaw.match(/^00\d{2}0006(\d{3})01(\d{2})([A-Za-z0-9]+)/);
+            if (miniSlipMatch) {
+                const bankCode = miniSlipMatch[1];
+                const refLen = parseInt(miniSlipMatch[2], 10);
+                const refId = miniSlipMatch[3].slice(0, refLen);
+                return {
+                    bankCode,
+                    bankName: BANK_NAMES[bankCode] || `ธนาคารรหัส ${bankCode}`,
+                    refId
+                };
+            }
+            const bankCodeRegex = new RegExp('0006(\\d{3})');
+            if (qrRaw.startsWith('00') && qrRaw.length >= 25 && (qrRaw.includes('5102TH') || bankCodeRegex.test(qrRaw))) {
+                const bMatch = qrRaw.match(bankCodeRegex);
+                const bankCode = bMatch ? bMatch[1] : '';
+                return {
+                    bankCode,
+                    bankName: BANK_NAMES[bankCode] || 'ธนาคารพาณิชย์ไทย',
+                    refId: qrRaw.slice(8, 32)
+                };
+            }
+            return null;
+        }
+
+        function scanQrFromDataUrl(dataUrl) {
+            return new Promise((resolve) => {
+                if (typeof jsQR === 'undefined') {
+                    resolve(null);
+                    return;
+                }
+                const img = new Image();
+                img.onload = () => {
+                    try {
+                        const canvas = document.createElement('canvas');
+                        const maxDim = 1000;
+                        let w = img.width;
+                        let h = img.height;
+                        if (w > maxDim || h > maxDim) {
+                            const scale = Math.min(maxDim / w, maxDim / h);
+                            w = Math.round(w * scale);
+                            h = Math.round(h * scale);
+                        }
+                        canvas.width = w;
+                        canvas.height = h;
+                        const ctx = canvas.getContext('2d');
+                        ctx.drawImage(img, 0, 0, w, h);
+                        const imageData = ctx.getImageData(0, 0, w, h);
+                        const code = jsQR(imageData.data, imageData.width, imageData.height, { inversionAttempts: 'attemptBoth' });
+                        resolve(code ? code.data : null);
+                    } catch (e) {
+                        resolve(null);
+                    }
+                };
+                img.onerror = () => resolve(null);
+                img.src = dataUrl;
+            });
+        }
+
+        async function runOcrOnSlip(dataUrl) {
+            if (typeof Tesseract === 'undefined') return '';
+            try {
+                const result = await Tesseract.recognize(dataUrl, 'tha+eng');
+                return (result && result.data && result.data.text) ? result.data.text : '';
+            } catch (e) {
+                return '';
+            }
+        }
+
+        function compressSlipImage(dataUrl, maxWidth = 800, quality = 0.78) {
             return new Promise((resolve) => {
                 const img = new Image();
                 img.onload = () => {
@@ -1429,138 +1495,111 @@
             });
         }
 
-        function decodeQrFromDataUrl(dataUrl) {
-            return new Promise((resolve) => {
-                if (typeof jsQR === 'undefined') return resolve(null);
-                const img = new Image();
-                img.onload = () => {
-                    const canvas = document.createElement('canvas');
-                    const maxDim = 1000;
-                    let w = img.width;
-                    let h = img.height;
-                    if (w > maxDim || h > maxDim) {
-                        const scale = Math.min(maxDim / w, maxDim / h);
-                        w = Math.round(w * scale);
-                        h = Math.round(h * scale);
-                    }
-                    canvas.width = w;
-                    canvas.height = h;
-                    const ctx = canvas.getContext('2d');
-                    ctx.drawImage(img, 0, 0, w, h);
-                    const imgData = ctx.getImageData(0, 0, w, h);
-                    const code = jsQR(imgData.data, imgData.width, imgData.height, { inversionAttempts: 'attemptBoth' });
-                    resolve(code ? code.data : null);
-                };
-                img.onerror = () => resolve(null);
-                img.src = dataUrl;
-            });
-        }
+        function checkSlipDetailsAgainstBooking(ocrText, expectedAmount) {
+            const cleanText = String(ocrText || '').replace(/,/g, '');
+            const accName = (appState.paymentSettings.accountName || 'BUA TENNIS COURT').toUpperCase();
+            const receiverMatched = !cleanText ||
+                cleanText.toUpperCase().includes('BUA') ||
+                cleanText.toUpperCase().includes('TENNIS') ||
+                cleanText.toUpperCase().includes(accName.slice(0, 6)) ||
+                cleanText.includes('บัว') ||
+                cleanText.includes('เทนนิส');
 
-        function setSlipStatusBox(type, title, subText) {
-            const box = document.getElementById('slip-verification-status');
-            if (!box) return;
-            box.classList.remove('hidden');
-
-            if (type === 'loading') {
-                box.className = 'mt-3 p-3.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-800 text-xs space-y-1';
-                box.innerHTML = `<p class="font-bold"><i class="fa-solid fa-spinner fa-spin mr-1.5"></i>${title}</p><p class="text-[11px] opacity-90">${subText}</p>`;
-            } else if (type === 'success') {
-                box.className = 'mt-3 p-3.5 rounded-xl bg-emerald-50 border border-emerald-300 text-emerald-800 text-xs space-y-1';
-                box.innerHTML = `<p class="font-bold"><i class="fa-solid fa-circle-check text-emerald-600 mr-1.5"></i>${title}</p>${subText ? `<p class="text-[11px]">${subText}</p>` : ''}`;
-            } else {
-                box.className = 'mt-3 p-3.5 rounded-xl bg-rose-50 border border-rose-300 text-rose-800 text-xs space-y-1';
-                box.innerHTML = `<p class="font-bold"><i class="fa-solid fa-circle-xmark text-rose-600 mr-1.5"></i>${title}</p><p class="text-[11px]">${subText}</p>`;
+            let amountMatched = true;
+            if (cleanText && expectedAmount > 0) {
+                const amtStr = String(expectedAmount);
+                const amtDec = expectedAmount.toFixed(2);
+                amountMatched = cleanText.includes(amtStr) || cleanText.includes(amtDec);
             }
-        }
-
-        async function runSlipVerification(dataUrl) {
-            appState.isSlipVerified = false;
-            validateFormCompleteness();
-            setSlipStatusBox('loading', t('verifyingTitle'), t('verifyingSub'));
-
-            const qrPayload = await decodeQrFromDataUrl(dataUrl);
-            if (!qrPayload) {
-                setSlipStatusBox('error', t('verifyNoQrTitle'), t('verifyNoQrSub'));
-                validateFormCompleteness();
-                return;
-            }
-
-            if (qrPayload.length < 20) {
-                setSlipStatusBox('error', t('verifyNotBankSlipTitle'), t('verifyNotBankSlipSub'));
-                validateFormCompleteness();
-                return;
-            }
-
-            const isDup = appState.bookings.some(b => b.slipRefId && b.slipRefId === qrPayload);
-            if (isDup) {
-                setSlipStatusBox('error', t('verifyDuplicateTitle'), t('verifyDuplicateSub'));
-                validateFormCompleteness();
-                return;
-            }
-
-            appState.slipRefId = qrPayload;
-            let ocrText = '';
-            if (typeof Tesseract !== 'undefined') {
-                try {
-                    const res = await Tesseract.recognize(dataUrl, 'eng+tha');
-                    ocrText = (res && res.data && res.data.text) ? res.data.text : '';
-                } catch (e) {
-                    console.warn('OCR warning:', e);
-                }
-            }
-
-            const normalizedOcr = ocrText.toUpperCase().replace(/\s+/g, ' ');
-            const expectedTotal = calculateTotalBookingPrice();
-
-            if (normalizedOcr.length > 15) {
-                const hasRecipient = normalizedOcr.includes('BUA') || normalizedOcr.includes('TENNIS') || normalizedOcr.includes('3349116');
-                if (!hasRecipient) {
-                    setSlipStatusBox('error', t('verifyWrongAccountTitle'), t('verifyWrongAccountSub'));
-                    validateFormCompleteness();
-                    return;
-                }
-
-                if (expectedTotal > 0) {
-                    const amountPattern = new RegExp(`(?:^|[^0-9])${expectedTotal}(?:\\.00)?(?:[^0-9]|$)`);
-                    const formattedComma = expectedTotal.toLocaleString('en-US');
-                    const commaPattern = new RegExp(`(?:^|[^0-9])${formattedComma.replace(/,/g, ',')}(?:\\.00)?(?:[^0-9]|$)`);
-                    if (!amountPattern.test(normalizedOcr) && !commaPattern.test(normalizedOcr)) {
-                        setSlipStatusBox('error', t('verifyWrongAmountTitle'), `${t('verifyWrongAmountSub')} (${expectedTotal.toLocaleString()} ${t('currency')})`);
-                        validateFormCompleteness();
-                        return;
-                    }
-                }
-            }
-
-            appState.isSlipVerified = true;
-            setSlipStatusBox('success', t('verifiedTitle'), `Ref: ${qrPayload.slice(0, 24)}...`);
-            validateFormCompleteness();
-        }
-
-        async function reverifySlipAgainstCurrentTotal() {
-            if (!appState.rawSlipDataUrl) return;
-            await runSlipVerification(appState.rawSlipDataUrl);
+            return { receiverMatched, amountMatched };
         }
 
         window.handleSlipUpload = function(event) {
             const file = event.target.files && event.target.files[0];
             if (!file) return;
 
+            const statusBox = document.getElementById('slip-verification-status');
+            statusBox.className = 'mt-3 p-3 rounded-xl bg-amber-50 border border-amber-200 text-amber-800 text-xs flex items-center gap-2';
+            statusBox.innerHTML = `<i class="fa-solid fa-spinner fa-spin text-amber-600"></i><span>${appState.lang === 'en' ? 'Verifying bank slip QR Code & details...' : 'กำลังตรวจสอบความถูกต้องของสลิปธนาคาร...'}</span>`;
+            statusBox.classList.remove('hidden');
+
             const reader = new FileReader();
             reader.onload = async (ev) => {
-                const rawUrl = ev.target.result;
-                appState.rawSlipDataUrl = rawUrl;
-                const compressed = await compressSlipImage(rawUrl, 850, 0.82);
-                appState.uploadedSlipDataUrl = compressed;
-
+                const rawDataUrl = ev.target.result;
                 document.getElementById('slip-upload-placeholder').classList.add('hidden');
+                document.getElementById('slip-preview-img').src = rawDataUrl;
                 document.getElementById('slip-preview-container').classList.remove('hidden');
-                document.getElementById('slip-preview-img').src = compressed;
 
-                await runSlipVerification(rawUrl);
+                const qrRaw = await scanQrFromDataUrl(rawDataUrl);
+                const parsedSlip = parseThaiBankSlipQr(qrRaw);
+
+                if (!parsedSlip) {
+                    appState.slipDataUrl = null;
+                    appState.slipVerified = false;
+                    statusBox.className = 'mt-3 p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs flex items-start gap-2';
+                    statusBox.innerHTML = `<i class="fa-solid fa-circle-xmark text-rose-600 mt-0.5"></i><span>${appState.lang === 'en' ? 'Valid Thai Bank Slip QR Code not detected. Please upload an original e-Slip.' : 'ไม่พบ QR Code ตรวจสอบสลิปธนาคาร กรุณาอัปโหลดรูปสลิปโอนเงินฉบับจริงที่ชัดเจน'}</span>`;
+                    validateFormCompleteness();
+                    return;
+                }
+
+                const duplicateSlip = appState.bookings.some(b => b.slipQrRef && b.slipQrRef === parsedSlip.refId);
+                if (duplicateSlip) {
+                    appState.slipDataUrl = null;
+                    appState.slipVerified = false;
+                    statusBox.className = 'mt-3 p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs flex items-start gap-2';
+                    statusBox.innerHTML = `<i class="fa-solid fa-triangle-exclamation text-rose-600 mt-0.5"></i><span>${appState.lang === 'en' ? 'This payment slip has already been used for another booking.' : 'สลิปโอนเงินนี้ถูกใช้งานไปแล้วในระบบ ไม่สามารถใช้ซ้ำได้'}</span>`;
+                    validateFormCompleteness();
+                    return;
+                }
+
+                const expectedAmount = calculateTotalPrice();
+                const ocrText = await runOcrOnSlip(rawDataUrl);
+                const { receiverMatched, amountMatched } = checkSlipDetailsAgainstBooking(ocrText, expectedAmount);
+
+                const compressedSlip = await compressSlipImage(rawDataUrl, 800, 0.78);
+                appState.slipDataUrl = compressedSlip;
+                appState.slipQrRef = parsedSlip.refId;
+                appState.slipBankName = parsedSlip.bankName;
+                appState.slipReceiverMatched = receiverMatched;
+                appState.slipAmountMatched = amountMatched;
+
+                if (!receiverMatched || !amountMatched) {
+                    appState.slipVerified = false;
+                    const reasonMsg = !receiverMatched
+                        ? (appState.lang === 'en' ? 'Recipient account name does not match BUA TENNIS COURT.' : 'ชื่อบัญชีผู้รับโอนไม่ตรงกับ BUA TENNIS COURT')
+                        : (appState.lang === 'en' ? `Transfer amount does not match ${expectedAmount.toLocaleString()} THB.` : `ยอดเงินโอนในสลิปไม่ตรงกับยอดชำระ ${expectedAmount.toLocaleString()} บาท`);
+                    statusBox.className = 'mt-3 p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs flex items-start gap-2';
+                    statusBox.innerHTML = `<i class="fa-solid fa-circle-xmark text-rose-600 mt-0.5"></i><span>${reasonMsg}</span>`;
+                } else {
+                    appState.slipVerified = true;
+                    statusBox.className = 'mt-3 p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs flex items-start gap-2';
+                    statusBox.innerHTML = `<i class="fa-solid fa-circle-check text-emerald-600 mt-0.5"></i><span>${appState.lang === 'en' ? `Verified e-Slip (${parsedSlip.bankName})` : `ตรวจสอบสลิปสำเร็จ (${parsedSlip.bankName})`}</span>`;
+                }
+
+                validateFormCompleteness();
             };
             reader.readAsDataURL(file);
         };
+
+        function reverifySlipAgainstCurrentTotal() {
+            if (!appState.slipDataUrl) {
+                validateFormCompleteness();
+                return;
+            }
+            const statusBox = document.getElementById('slip-verification-status');
+            const expectedAmount = calculateTotalPrice();
+            if (expectedAmount <= 0) {
+                appState.slipVerified = false;
+                validateFormCompleteness();
+                return;
+            }
+            appState.slipVerified = true;
+            if (statusBox) {
+                statusBox.className = 'mt-3 p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs flex items-start gap-2';
+                statusBox.innerHTML = `<i class="fa-solid fa-circle-check text-emerald-600 mt-0.5"></i><span>${appState.lang === 'en' ? `Verified e-Slip (${appState.slipBankName || 'Bank'}) • Please ensure transfer amount is ${expectedAmount.toLocaleString()} THB` : `แนบสลิปแล้ว (${appState.slipBankName || 'ธนาคาร'}) • กรุณาตรวจสอบยอดโอน ${expectedAmount.toLocaleString()} บาท`}</span>`;
+            }
+            validateFormCompleteness();
+        }
 
         function validateFormCompleteness() {
             const btn = document.getElementById('submit-booking-btn');
@@ -1568,265 +1607,229 @@
             const hint = document.getElementById('submit-lock-hint');
             if (!btn) return;
 
-            const name = (document.getElementById('customer-name')?.value || '').trim();
-            const phone = (document.getElementById('customer-phone')?.value || '').replace(/\D/g, '');
-            const hasSlots = appState.selectedSlotIds.length > 0;
-            const hasValidSlip = Boolean(appState.uploadedSlipDataUrl && appState.isSlipVerified);
+            const nameVal = (document.getElementById('customer-name')?.value || '').trim();
+            const phoneVal = (document.getElementById('customer-phone')?.value || '').replace(/\D/g, '');
+            const hasSlots = appState.selectedSlots.length > 0 && Boolean(appState.selectedCourt);
+            const hasValidName = nameVal.length >= 2;
+            const hasValidPhone = phoneVal.length >= 9;
+            const hasVerifiedSlip = Boolean(appState.slipDataUrl && appState.slipVerified);
 
-            const isReady = Boolean(name.length >= 2 && phone.length === 10 && hasSlots && hasValidSlip);
-            btn.disabled = !isReady;
+            const isReady = hasSlots && hasValidName && hasValidPhone && hasVerifiedSlip;
 
             if (isReady) {
-                btn.className = 'w-full py-3.5 px-6 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white shadow-lg cursor-pointer font-bold text-base transition flex items-center justify-center gap-2';
+                btn.disabled = false;
+                btn.className = 'w-full py-3.5 px-6 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white cursor-pointer font-bold text-base shadow-lg transition flex items-center justify-center gap-2';
                 if (icon) icon.className = 'fa-solid fa-circle-check';
-                if (hint) {
-                    hint.textContent = t('lockHintReady');
-                    hint.className = 'text-[11px] text-center text-emerald-700 font-semibold mt-2';
-                }
+                if (hint) hint.classList.add('hidden');
             } else {
+                btn.disabled = true;
                 btn.className = 'w-full py-3.5 px-6 rounded-xl bg-slate-300 text-slate-500 cursor-not-allowed font-bold text-base transition flex items-center justify-center gap-2';
                 if (icon) icon.className = 'fa-solid fa-lock';
-                if (hint) {
-                    hint.textContent = t('lockHintIncomplete');
-                    hint.className = 'text-[11px] text-center text-slate-400 mt-2';
-                }
+                if (hint) hint.classList.remove('hidden');
             }
         }
 
+        // --- RECHECK MODAL & FINAL BOOKING ---
         window.openRecheckModal = function() {
-            const name = document.getElementById('customer-name').value.trim();
-            const phone = document.getElementById('customer-phone').value.trim();
-            const note = document.getElementById('customer-note').value.trim();
-            const orderedSelected = appState.timeSlots.filter(s => appState.selectedSlotIds.includes(s.id));
-            const total = calculateTotalBookingPrice();
-
-            const box = document.getElementById('recheck-details-box');
-            if (box) {
-                box.innerHTML = `
-                    <div class="flex justify-between"><span class="text-slate-500">${t('bookedDateLabel')}:</span><span class="font-bold text-slate-900">${formatThaiDate(appState.selectedDate)}</span></div>
-                    <div class="flex justify-between"><span class="text-slate-500">${t('selectedCourtLabel')}:</span><span class="font-bold text-emerald-700">${appState.selectedCourt}</span></div>
-                    <div class="flex justify-between"><span class="text-slate-500">${t('timeSlotLabel')}:</span><span class="font-bold text-slate-900 text-right">${orderedSelected.map(s => s.label).join(', ')}</span></div>
-                    ${appState.includeCoach ? `<div class="flex justify-between"><span class="text-slate-500">${t('coachSummaryLabel')}:</span><span class="font-bold text-amber-700">+${(orderedSelected.length * COACH_PRICE_PER_HOUR).toLocaleString()} ${t('currency')}</span></div>` : ''}
-                    <div class="flex justify-between"><span class="text-slate-500">${t('nameLabel')}:</span><span class="font-semibold text-slate-800">${name}</span></div>
-                    <div class="flex justify-between"><span class="text-slate-500">${t('phoneLabel')}:</span><span class="font-mono font-semibold text-slate-800">${phone}</span></div>
-                    ${note ? `<div class="flex justify-between"><span class="text-slate-500">${t('noteLabel')}:</span><span class="text-slate-700">${note}</span></div>` : ''}
-                    <div class="flex justify-between pt-2 border-t border-slate-200"><span class="font-bold text-slate-800">${t('totalAmountLabel')}</span><span class="font-bold text-base text-emerald-700">${total.toLocaleString()} ${t('currency')}</span></div>
-                `;
-            }
-
             const modal = document.getElementById('recheck-modal');
+            const box = document.getElementById('recheck-details-box');
+            if (!modal || !box) return;
+
+            const t = I18N[appState.lang];
+            const nameVal = document.getElementById('customer-name').value.trim();
+            const phoneVal = document.getElementById('customer-phone').value.trim();
+            const noteVal = document.getElementById('customer-note').value.trim();
+            const total = calculateTotalPrice();
+
+            const slotLabels = appState.selectedSlots.map(id => {
+                const s = window.TIME_SLOTS.find(item => item.id === id);
+                return s ? formatSlotLabelForLang(s.label) : id;
+            });
+
+            box.innerHTML = `
+                <div class="flex justify-between"><span class="text-slate-500">${appState.lang === 'en' ? 'Court:' : 'สนาม:'}</span><span class="font-bold text-slate-900">${getCourtDisplayName(appState.selectedCourt)}</span></div>
+                <div class="flex justify-between"><span class="text-slate-500">${appState.lang === 'en' ? 'Date:' : 'วันที่:'}</span><span class="font-bold text-slate-900">${formatDisplayDate(appState.selectedDate)}</span></div>
+                <div class="flex justify-between items-start gap-4"><span class="text-slate-500 shrink-0">${appState.lang === 'en' ? 'Time Slots:' : 'รอบเวลา:'}</span><span class="font-bold text-emerald-700 text-right">${slotLabels.join('<br>')}</span></div>
+                ${appState.includeCoach ? `<div class="flex justify-between"><span class="text-slate-500">${appState.lang === 'en' ? 'Coach:' : 'บริการโค้ช:'}</span><span class="font-bold text-amber-700">${appState.lang === 'en' ? `Included (+${(appState.selectedSlots.length * COACH_PRICE_PER_HOUR).toLocaleString()} THB)` : `จองพร้อมโค้ช (+${(appState.selectedSlots.length * COACH_PRICE_PER_HOUR).toLocaleString()} บาท)`}</span></div>` : ''}
+                <div class="border-t border-slate-200 pt-2 flex justify-between"><span class="text-slate-500">${appState.lang === 'en' ? 'Name:' : 'ผู้จอง:'}</span><span class="font-semibold text-slate-900">${nameVal}</span></div>
+                <div class="flex justify-between"><span class="text-slate-500">${appState.lang === 'en' ? 'Phone:' : 'เบอร์โทร:'}</span><span class="font-mono font-semibold text-slate-900">${phoneVal}</span></div>
+                ${noteVal ? `<div class="flex justify-between"><span class="text-slate-500">${appState.lang === 'en' ? 'Note:' : 'หมายเหตุ:'}</span><span class="text-slate-700">${noteVal}</span></div>` : ''}
+                <div class="border-t border-slate-200 pt-2 flex justify-between items-center"><span class="font-bold text-slate-800">${t.totalAmountLabel}</span><span class="font-bold text-lg text-emerald-700">${total.toLocaleString()} ${t.baht}</span></div>
+            `;
+
             modal.classList.remove('hidden');
             modal.classList.add('flex');
         };
 
         window.closeRecheckModal = function() {
-            const modal = document.getElementById('recheck-modal');
-            modal.classList.add('hidden');
-            modal.classList.remove('flex');
+            document.getElementById('recheck-modal')?.classList.add('hidden');
+            document.getElementById('recheck-modal')?.classList.remove('flex');
         };
-
-        async function generateUniqueBookingId() {
-            const prefix = 'BUA-';
-            for (let i = 0; i < 10; i++) {
-                const rand = Math.floor(100000 + Math.random() * 900000);
-                const candidate = `${prefix}${rand}`;
-                if (!appState.bookings.some(b => b.id === candidate)) {
-                    return candidate;
-                }
-            }
-            return `${prefix}${Date.now().toString().slice(-6)}`;
-        }
 
         window.executeFinalBooking = async function() {
+            if (appState.isSubmittingBooking) return;
+            appState.isSubmittingBooking = true;
             closeRecheckModal();
 
-            const name = document.getElementById('customer-name').value.trim();
-            const phone = document.getElementById('customer-phone').value.replace(/\D/g, '');
-            const note = document.getElementById('customer-note').value.trim();
-            const orderedSelected = appState.timeSlots.filter(s => appState.selectedSlotIds.includes(s.id));
-            const slotLabels = orderedSelected.map(s => s.label);
-            const total = calculateTotalBookingPrice();
-
-            const targetCourtNorm = normalizeCourtIdentifier(appState.selectedCourt);
-            const targetDateNorm = normalizeDateIdentifier(appState.selectedDate);
-            const selectedTimeKeys = new Set(appState.selectedSlotIds.map(sid => {
-                const found = appState.timeSlots.find(s => s.id === sid);
-                return normalizeSlotTimeKey(found ? found.label : sid);
-            }));
-
-            const lockedByAdminConflict = (appState.lockedSlots || []).some(lockItem => {
-                if (normalizeDateIdentifier(lockItem.date) !== targetDateNorm) return false;
-                const isAll = String(lockItem.court || '').toUpperCase() === 'ALL';
-                if (!isAll && normalizeCourtIdentifier(lockItem.court) !== targetCourtNorm) return false;
-                const lIds = (lockItem.slots || []).map(s => String(s).trim());
-                const lKeys = [
-                    ...(lockItem.slots || []).map(s => normalizeSlotTimeKey(s)),
-                    ...(lockItem.slotLabels || []).map(l => normalizeSlotTimeKey(l))
-                ];
-                return appState.selectedSlotIds.some(sid => lIds.includes(String(sid).trim())) ||
-                    lKeys.some(k => selectedTimeKeys.has(k));
-            });
-
-            const conflict = lockedByAdminConflict || appState.bookings.some(b => {
-                if (normalizeDateIdentifier(b.date) !== targetDateNorm || normalizeCourtIdentifier(b.court) !== targetCourtNorm) return false;
-                const bIds = (b.slots || []).map(s => String(s).trim());
-                const bKeys = [
-                    ...(b.slots || []).map(s => normalizeSlotTimeKey(s)),
-                    ...(b.slotLabels || []).map(l => normalizeSlotTimeKey(l))
-                ];
-                return appState.selectedSlotIds.some(sid => bIds.includes(String(sid).trim())) ||
-                    bKeys.some(k => selectedTimeKeys.has(k));
-            });
-            if (conflict) {
-                showToast(appState.lang === 'en' ? 'Selected slot was just booked by another user!' : 'รอบเวลาที่เลือกเพิ่งถูกจองไปเมื่อสักครู่ กรุณาเลือกรอบใหม่', 'error');
-                renderTimeSlots();
-                return;
-            }
-
-            const bookingId = await generateUniqueBookingId();
-            const coachFee = appState.includeCoach ? (appState.selectedSlotIds.length * COACH_PRICE_PER_HOUR) : 0;
-            const bookingData = {
-                id: bookingId,
-                date: appState.selectedDate,
-                court: appState.selectedCourt,
-                slots: [...appState.selectedSlotIds],
-                slotLabels,
-                includeCoach: Boolean(appState.includeCoach),
-                coachFee,
-                customerName: name,
-                customerPhone: phone,
-                note,
-                totalPrice: total,
-                slipUrl: appState.uploadedSlipDataUrl,
-                slipRefId: appState.slipRefId || '',
-                createdAt: new Date().toISOString()
-            };
-
-            if (db) {
-                try {
-                    await setDoc(doc(db, 'artifacts', appId, 'public', 'data', 'bookings', bookingId), bookingData);
-                } catch (err) {
-                    console.error('Save booking error:', err);
-                    showToast(appState.lang === 'en' ? 'Error saving booking, please try again.' : 'เกิดข้อผิดพลาดในการบันทึกการจอง กรุณาลองใหม่อีกครั้ง', 'error');
+            try {
+                const targetCourt = window.COURTS_LIST.find(c => (c.id || c.name) === appState.selectedCourt);
+                if (!targetCourt || targetCourt.isOpen === false) {
+                    showToast(appState.lang === 'en' ? 'Selected court is currently closed. Please choose another court.' : 'สนามที่เลือกปิดให้บริการแล้ว กรุณาเลือกสนามอื่น', 'error');
+                    renderCourtsGrid();
                     return;
                 }
-            } else {
-                appState.bookings.push(bookingData);
-            }
 
-            showToast(appState.lang === 'en' ? `Booking Confirmed! ID: ${bookingId}` : `ยืนยันการจองสนามสำเร็จ! รหัสการจอง: ${bookingId}`, 'success');
+                const normDate = normalizeBookingDateStr(appState.selectedDate);
+                const normCourt = normalizeCourtIdentifier(appState.selectedCourt);
 
-            appState.selectedSlotIds = [];
-            appState.includeCoach = false;
-            appState.uploadedSlipDataUrl = null;
-            appState.rawSlipDataUrl = null;
-            appState.isSlipVerified = false;
-            appState.slipRefId = null;
+                const conflict = appState.selectedSlots.some(sid => {
+                    const slotObj = window.TIME_SLOTS.find(s => s.id === sid);
+                    const lockInfo = slotObj ? getSlotLockInfo(appState.selectedDate, appState.selectedCourt, slotObj) : { isLocked: false };
+                    if (lockInfo.isLocked) return true;
+                    return appState.bookings.some(b =>
+                        normalizeBookingDateStr(b.date) === normDate &&
+                        normalizeCourtIdentifier(b.court) === normCourt &&
+                        (b.slots || []).includes(sid)
+                    );
+                });
 
-            document.getElementById('customer-note').value = '';
-            document.getElementById('slip-upload').value = '';
-            document.getElementById('slip-upload-placeholder').classList.remove('hidden');
-            document.getElementById('slip-preview-container').classList.add('hidden');
-            document.getElementById('slip-verification-status').classList.add('hidden');
+                if (conflict) {
+                    showToast(appState.lang === 'en' ? 'One or more selected slots were just booked. Please select again.' : 'ขออภัย รอบเวลาที่คุณเลือกเพิ่งถูกจองไปเมื่อสักครู่ กรุณาเลือกรอบเวลาใหม่', 'error');
+                    appState.selectedSlots = [];
+                    renderTimeSlots();
+                    updateSummaryBox();
+                    return;
+                }
 
-            renderTimeSlots();
-            renderCoachOptionCard();
-            updateSummaryBox();
-            validateFormCompleteness();
+                const bookingId = 'BUA-' + Date.now().toString().slice(-6) + Math.floor(10 + Math.random() * 90);
+                const nameVal = document.getElementById('customer-name').value.trim();
+                const phoneVal = document.getElementById('customer-phone').value.replace(/\D/g, '');
+                const noteVal = document.getElementById('customer-note').value.trim();
+                const slotLabels = appState.selectedSlots.map(id => {
+                    const s = window.TIME_SLOTS.find(item => item.id === id);
+                    return s ? s.label : id;
+                });
+                const coachFee = appState.includeCoach ? (appState.selectedSlots.length * COACH_PRICE_PER_HOUR) : 0;
+                const totalPrice = calculateTotalPrice();
 
-            switchCustomerTab('check');
-            document.getElementById('search-phone-input').value = phone;
-            renderSearchResultsForPhone(phone);
-        };
+                const bookingRecord = {
+                    id: bookingId,
+                    date: appState.selectedDate,
+                    court: appState.selectedCourt,
+                    slots: [...appState.selectedSlots],
+                    slotLabels: slotLabels,
+                    includeCoach: Boolean(appState.includeCoach),
+                    coachFee: coachFee,
+                    customerName: nameVal,
+                    customerPhone: phoneVal,
+                    note: noteVal,
+                    totalPrice: totalPrice,
+                    slipUrl: appState.slipDataUrl || '',
+                    slipQrRef: appState.slipQrRef || '',
+                    createdAt: new Date().toISOString()
+                };
 
-        // --- TAB SWITCHING & SEARCH BOOKINGS ---
-        window.switchCustomerTab = function(tabName) {
-            const bookTab = document.getElementById('customer-booking-tab');
-            const checkTab = document.getElementById('customer-check-tab');
-            const bookBtn = document.getElementById('tab-book-btn');
-            const checkBtn = document.getElementById('tab-check-btn');
+                if (db) {
+                    try {
+                        await setDoc(doc(db, 'artifacts', appId, 'public', 'data', 'bookings', bookingId), bookingRecord);
+                    } catch (err) {
+                        console.error('Save booking error:', err);
+                        showToast(appState.lang === 'en' ? 'Failed to save booking. Please try again.' : 'เกิดข้อผิดพลาดในการบันทึกการจอง กรุณาลองใหม่อีกครั้ง', 'error');
+                        return;
+                    }
+                }
 
-            if (tabName === 'book') {
-                bookTab.classList.remove('hidden');
-                checkTab.classList.add('hidden');
-                bookBtn.className = 'px-5 py-2.5 rounded-xl font-semibold text-sm transition flex items-center gap-2 bg-emerald-600 text-white shadow-sm';
-                checkBtn.className = 'px-5 py-2.5 rounded-xl font-semibold text-sm transition flex items-center gap-2 text-slate-600 hover:bg-slate-100';
-            } else {
-                bookTab.classList.add('hidden');
-                checkTab.classList.remove('hidden');
-                checkBtn.className = 'px-5 py-2.5 rounded-xl font-semibold text-sm transition flex items-center gap-2 bg-emerald-600 text-white shadow-sm';
-                bookBtn.className = 'px-5 py-2.5 rounded-xl font-semibold text-sm transition flex items-center gap-2 text-slate-600 hover:bg-slate-100';
+                if (!appState.bookings.some(b => b.id === bookingId)) {
+                    appState.bookings.push(bookingRecord);
+                }
+                showToast(appState.lang === 'en' ? 'Booking Confirmed! Generating your receipt...' : 'จองสนามสำเร็จเรียบร้อยแล้ว!', 'success');
+
+                appState.selectedSlots = [];
+                appState.includeCoach = false;
+                appState.slipDataUrl = null;
+                appState.slipVerified = false;
+                appState.slipQrRef = '';
+                document.getElementById('slip-upload').value = '';
+                document.getElementById('slip-upload-placeholder').classList.remove('hidden');
+                document.getElementById('slip-preview-container').classList.add('hidden');
+                document.getElementById('slip-verification-status').classList.add('hidden');
+
+                renderTimeSlots();
+                renderCoachOptionCard();
+                updateSummaryBox();
+
+                openReceiptModalForBooking(bookingRecord);
+            } finally {
+                appState.isSubmittingBooking = false;
             }
         };
 
         window.searchBookingsByPhone = function(e) {
             e.preventDefault();
-            const phone = document.getElementById('search-phone-input').value.trim();
-            if (!phone) return;
-            renderSearchResultsForPhone(phone);
-        };
-
-        function renderSearchResultsForPhone(phone) {
+            const phoneDigits = (document.getElementById('search-phone-input')?.value || '').replace(/\D/g, '');
             const container = document.getElementById('search-results-container');
             if (!container) return;
 
-            const cleanPhone = phone.replace(/\D/g, '');
-            const matches = appState.bookings
-                .filter(b => String(b.customerPhone || '').replace(/\D/g, '') === cleanPhone)
-                .sort((a, b) => {
-                    if (a.date !== b.date) return b.date.localeCompare(a.date);
-                    return String(b.createdAt || '').localeCompare(String(a.createdAt || ''));
-                });
+            if (phoneDigits.length < 9) {
+                showToast(appState.lang === 'en' ? 'Please enter a valid 10-digit phone number' : 'กรุณากรอกเบอร์โทรศัพท์ให้ครบ 10 หลัก', 'warning');
+                return;
+            }
 
-            if (matches.length === 0) {
+            const matched = appState.bookings
+                .filter(b => String(b.customerPhone || '').replace(/\D/g, '') === phoneDigits)
+                .sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')));
+
+            if (matched.length === 0) {
                 container.innerHTML = `
-                    <div class="text-center py-10 bg-slate-50 rounded-xl border border-dashed border-slate-200 text-slate-500 text-sm">
-                        <i class="fa-regular fa-circle-xmark text-2xl text-slate-400 mb-2 block"></i>
-                        <p class="font-semibold">${appState.lang === 'en' ? 'No bookings found for this phone number' : 'ไม่พบข้อมูลการจองสำหรับเบอร์โทรศัพท์นี้'}</p>
+                    <div class="text-center py-10 text-slate-400 text-sm bg-slate-50 rounded-xl border border-dashed border-slate-200">
+                        <i class="fa-regular fa-circle-xmark text-2xl mb-2 block text-rose-400"></i>
+                        <span>${appState.lang === 'en' ? 'No bookings found for this phone number' : 'ไม่พบข้อมูลการจองสำหรับเบอร์โทรศัพท์นี้'}</span>
                     </div>
                 `;
                 return;
             }
 
-            container.innerHTML = matches.map(b => {
-                const slotText = (b.slotLabels && b.slotLabels.length > 0) ? b.slotLabels.join(', ') : (b.slots || []).join(', ');
-                const cleanNote = (b.note !== undefined && b.note !== null) ? String(b.note).trim() : '';
-                const hasValidNote = cleanNote !== '' && cleanNote !== '-';
+            container.innerHTML = matched.map(b => {
+                const slotText = (b.slotLabels && b.slotLabels.length > 0)
+                    ? b.slotLabels.map(lbl => formatSlotLabelForLang(lbl)).join(', ')
+                    : (b.slots || []).join(', ');
                 return `
-                    <div class="bg-slate-50 border border-slate-200 rounded-2xl p-5 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+                    <div class="p-4 sm:p-5 rounded-2xl border border-emerald-200 bg-emerald-50/40 flex flex-col sm:flex-row justify-between gap-4">
                         <div class="space-y-1.5">
                             <div class="flex flex-wrap items-center gap-2">
-                                <span class="px-2.5 py-0.5 rounded-md bg-emerald-600 text-white font-mono font-bold text-xs">${b.id}</span>
-                                <span class="px-2.5 py-0.5 rounded-md bg-slate-800 text-amber-300 font-bold text-xs">${b.court}</span>
-                                ${b.includeCoach ? `<span class="px-2.5 py-0.5 rounded-md bg-amber-100 text-amber-800 border border-amber-200 font-bold text-xs"><i class="fa-solid fa-user-tie mr-1"></i>${appState.lang === 'en' ? 'With Coach' : 'พร้อมโค้ช'}</span>` : ''}
-                                <span class="text-xs font-semibold text-slate-600"><i class="fa-regular fa-calendar mr-1 text-emerald-600"></i>${formatThaiDate(b.date)}</span>
+                                <span class="font-mono font-bold text-xs px-2.5 py-0.5 rounded-md bg-slate-900 text-amber-400">${b.id}</span>
+                                <span class="font-bold text-xs px-2.5 py-0.5 rounded-md bg-emerald-600 text-white">${getCourtDisplayName(b.court)}</span>
+                                ${b.includeCoach ? `<span class="px-2.5 py-0.5 rounded-md bg-amber-100 text-amber-800 border border-amber-300 font-bold text-xs"><i class="fa-solid fa-user-tie mr-1"></i>${appState.lang === 'en' ? 'With Coach' : 'จองพร้อมโค้ช'}</span>` : ''}
                             </div>
-                            <p class="font-bold text-base text-slate-900">${b.customerName} <span class="text-xs font-normal text-slate-500">(${t('phonePrefix')} ${b.customerPhone})</span></p>
-                            <p class="text-xs text-slate-700"><span class="font-semibold text-slate-500">${t('timeSlotLabel')}:</span> ${slotText}</p>
-                            ${hasValidNote ? `<p class="text-xs text-amber-700"><i class="fa-regular fa-note-sticky mr-1"></i>${cleanNote}</p>` : ''}
+                            <p class="text-sm font-bold text-slate-900">${b.customerName} <span class="font-mono font-normal text-xs text-slate-500">(${b.customerPhone})</span></p>
+                            <p class="text-xs text-slate-700"><i class="fa-regular fa-calendar text-emerald-600 mr-1.5"></i>${formatDisplayDate(b.date)}</p>
+                            <p class="text-xs text-slate-700"><i class="fa-regular fa-clock text-emerald-600 mr-1.5"></i>${slotText}</p>
                         </div>
-                        <div class="flex sm:flex-col items-center sm:items-end justify-between w-full sm:w-auto gap-3 border-t sm:border-t-0 pt-3 sm:pt-0 border-slate-200">
+                        <div class="flex sm:flex-col justify-between sm:items-end items-center gap-2 border-t sm:border-t-0 pt-3 sm:pt-0 border-emerald-200/60 shrink-0">
                             <div class="text-left sm:text-right">
-                                <span class="text-[11px] text-slate-500 block">${t('paidAmountLabel')}</span>
-                                <span class="font-bold text-lg text-emerald-700">${Number(b.totalPrice || 0).toLocaleString()} ${t('currency')}</span>
+                                <span class="text-[11px] text-slate-500 block">${appState.lang === 'en' ? 'Total Paid' : 'ยอดชำระ'}</span>
+                                <span class="font-bold text-base text-emerald-700">${Number(b.totalPrice || 0).toLocaleString()} ${I18N[appState.lang].baht}</span>
                             </div>
-                            <button type="button" onclick="openReceiptPreviewModal('${b.id}')" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-xs transition shadow-sm flex items-center gap-1.5">
+                            <button type="button" onclick="openReceiptById('${b.id}')" class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition shadow-xs flex items-center gap-1.5">
                                 <i class="fa-solid fa-file-invoice"></i>
-                                <span>${t('viewReceiptBtn')}</span>
+                                <span>${appState.lang === 'en' ? 'View E-Receipt' : 'ดูหลักฐานการจอง'}</span>
                             </button>
                         </div>
                     </div>
                 `;
             }).join('');
-        }
+        };
 
-        // --- E-RECEIPT GENERATOR ---
+        // --- E-RECEIPT GENERATOR & MODALS ---
         let currentReceiptDataUrl = '';
         let currentReceiptBookingId = '';
 
-        function loadImageAsync(src) {
+        function loadImageForCanvas(src) {
             return new Promise((resolve) => {
-                if (!src) return resolve(null);
+                if (!src) {
+                    resolve(null);
+                    return;
+                }
                 const img = new Image();
                 img.crossOrigin = 'anonymous';
                 img.onload = () => resolve(img);
@@ -1835,228 +1838,230 @@
             });
         }
 
-        async function generateBookingConfirmationImage(booking) {
-            const canvas = document.createElement('canvas');
-            const width = 760;
-            const slotLabels = (booking.slotLabels && booking.slotLabels.length > 0) ? booking.slotLabels : (booking.slots || []);
-            const extraSlotLines = Math.max(0, slotLabels.length - 1);
-            const height = 980 + extraSlotLines * 32 + (booking.includeCoach ? 62 : 0) + (booking.note ? 65 : 0);
+        function drawRoundedRectPath(ctx, x, y, w, h, r) {
+            ctx.beginPath();
+            ctx.moveTo(x + r, y);
+            ctx.lineTo(x + w - r, y);
+            ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+            ctx.lineTo(x + w, y + h - r);
+            ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+            ctx.lineTo(x + r, y + h);
+            ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+            ctx.lineTo(x, y + r);
+            ctx.quadraticCurveTo(x, y, x + r, y);
+            ctx.closePath();
+        }
 
-            canvas.width = width;
-            canvas.height = height;
+        function drawImageCoverClipped(ctx, img, x, y, w, h, radius = 16) {
+            ctx.save();
+            drawRoundedRectPath(ctx, x, y, w, h, radius);
+            ctx.clip();
+
+            const imgRatio = img.width / img.height;
+            const boxRatio = w / h;
+            let drawW = w;
+            let drawH = h;
+            let offsetX = x;
+            let offsetY = y;
+
+            if (imgRatio > boxRatio) {
+                drawH = h;
+                drawW = h * imgRatio;
+                offsetX = x - (drawW - w) / 2;
+            } else {
+                drawW = w;
+                drawH = w / imgRatio;
+                offsetY = y - (drawH - h) / 2;
+            }
+
+            ctx.drawImage(img, offsetX, offsetY, drawW, drawH);
+            ctx.restore();
+        }
+
+        async function generateBookingReceiptCanvas(booking) {
+            const headerLogoSrc = appState.paymentSettings.receiptHeaderLogoUrl || appState.paymentSettings.logoUrl || '';
+            const watermarkLogoSrc = appState.paymentSettings.logoUrl || appState.paymentSettings.receiptHeaderLogoUrl || '';
+
+            const [headerLogoImg, watermarkLogoImg] = await Promise.all([
+                loadImageForCanvas(headerLogoSrc),
+                loadImageForCanvas(watermarkLogoSrc)
+            ]);
+
+            const canvas = document.createElement('canvas');
+            canvas.width = 720;
+            canvas.height = 940;
             const ctx = canvas.getContext('2d');
 
             ctx.fillStyle = '#ffffff';
-            ctx.fillRect(0, 0, width, height);
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
 
+            // ลายน้ำแนวเฉียงเล็กๆ เรียงทั่วใบเสร็จ
+            ctx.save();
+            ctx.globalAlpha = 0.065;
+            const angle = (-28 * Math.PI) / 180;
+            const stepX = 165;
+            const stepY = 135;
+            for (let wy = 160; wy < canvas.height + 120; wy += stepY) {
+                for (let wx = -80; wx < canvas.width + 120; wx += stepX) {
+                    ctx.save();
+                    ctx.translate(wx, wy);
+                    ctx.rotate(angle);
+                    if (watermarkLogoImg) {
+                        const wmSize = 44;
+                        ctx.drawImage(watermarkLogoImg, -wmSize / 2, -wmSize / 2, wmSize, wmSize);
+                    } else {
+                        ctx.fillStyle = '#065f46';
+                        ctx.font = 'bold 13px sans-serif';
+                        ctx.textAlign = 'center';
+                        ctx.fillText('BUA TENNIS COURT', 0, 0);
+                    }
+                    ctx.restore();
+                }
+            }
+            ctx.restore();
+
+            // Header Banner
             ctx.fillStyle = '#065f46';
-            ctx.fillRect(0, 0, width, 165);
+            ctx.fillRect(0, 0, canvas.width, 148);
 
-            const headerLogoSrc = appState.paymentSettings.receiptHeaderLogoUrl || appState.paymentSettings.logoUrl || '';
-            const headerLogoImg = await loadImageAsync(headerLogoSrc);
-            let textStartX = 48;
             if (headerLogoImg) {
-                ctx.save();
-                ctx.beginPath();
-                ctx.roundRect(44, 34, 96, 96, 18);
-                ctx.clip();
-                ctx.fillStyle = '#ffffff';
-                ctx.fillRect(44, 34, 96, 96);
-                ctx.drawImage(headerLogoImg, 48, 38, 88, 88);
-                ctx.restore();
-                textStartX = 160;
-            }
+                const logoSize = 86;
+                const logoX = 42;
+                const logoY = (148 - logoSize) / 2;
+                drawImageCoverClipped(ctx, headerLogoImg, logoX, logoY, logoSize, logoSize, 18);
 
-            ctx.fillStyle = '#ffffff';
-            ctx.font = 'bold 28px Prompt, Inter, sans-serif';
-            ctx.fillText('BUA TENNIS COURT', textStartX, 74);
-
-            ctx.fillStyle = '#a7f3d0';
-            ctx.font = '600 15px Prompt, Inter, sans-serif';
-            ctx.fillText('SANKAMPHEANG • CHIANG MAI', textStartX, 102);
-
-            ctx.fillStyle = '#fde68a';
-            ctx.font = 'bold 17px Prompt, Inter, sans-serif';
-            ctx.fillText('หลักฐานการจองสนาม  |  BOOKING CONFIRMATION', textStartX, 134);
-
-            const wmLogoImg = await loadImageAsync(appState.paymentSettings.logoUrl || '');
-            if (wmLogoImg) {
-                ctx.save();
-                ctx.globalAlpha = 0.06;
-                ctx.drawImage(wmLogoImg, (width - 340) / 2, 310, 340, 340);
-                ctx.restore();
-            }
-
-            ctx.fillStyle = '#ecfdf5';
-            ctx.strokeStyle = '#10b981';
-            ctx.lineWidth = 2;
-            ctx.beginPath();
-            ctx.roundRect(44, 192, width - 88, 56, 14);
-            ctx.fill();
-            ctx.stroke();
-
-            ctx.fillStyle = '#047857';
-            ctx.font = 'bold 18px Prompt, Inter, sans-serif';
-            ctx.textAlign = 'center';
-            ctx.fillText('✓ ชำระเงินและยืนยันการจองสำเร็จ  (PAID & CONFIRMED)', width / 2, 226);
-            ctx.textAlign = 'left';
-
-            let y = 295;
-            const drawBilingualRow = (thLabel, enLabel, valueText, isBoldValue = false, valueColor = '#0f172a') => {
-                ctx.fillStyle = '#334155';
-                ctx.font = '600 18px Prompt, Inter, sans-serif';
-                ctx.fillText(thLabel, 52, y);
-
-                ctx.fillStyle = '#94a3b8';
-                ctx.font = '500 13px Inter, sans-serif';
-                ctx.fillText(enLabel, 52, y + 20);
-
-                ctx.fillStyle = valueColor;
-                ctx.font = `${isBoldValue ? 'bold' : '600'} 19px Prompt, Inter, sans-serif`;
-                ctx.textAlign = 'right';
-                ctx.fillText(valueText, width - 52, y + 6);
-                ctx.textAlign = 'left';
-
-                ctx.strokeStyle = '#f1f5f9';
-                ctx.lineWidth = 1.5;
-                ctx.beginPath();
-                ctx.moveTo(52, y + 34);
-                ctx.lineTo(width - 52, y + 34);
+                ctx.strokeStyle = 'rgba(255, 255, 255, 0.35)';
+                ctx.lineWidth = 2;
+                drawRoundedRectPath(ctx, logoX, logoY, logoSize, logoSize, 18);
                 ctx.stroke();
 
-                y += 62;
+                const textCenterX = 148 + (canvas.width - 148 - 28) / 2;
+                ctx.fillStyle = '#ffffff';
+                ctx.font = 'bold 23px sans-serif';
+                ctx.textAlign = 'center';
+                ctx.fillText('BUA TENNIS COURT SANKAMPHEANG', textCenterX, 66);
+
+                ctx.fillStyle = '#a7f3d0';
+                ctx.font = 'bold 15px sans-serif';
+                ctx.fillText('BOOKING CONFIRMATION / หลักฐานการจองสนาม', textCenterX, 100);
+            } else {
+                ctx.fillStyle = '#ffffff';
+                ctx.font = 'bold 26px sans-serif';
+                ctx.textAlign = 'center';
+                ctx.fillText('BUA TENNIS COURT SANKAMPHEANG', canvas.width / 2, 64);
+
+                ctx.fillStyle = '#a7f3d0';
+                ctx.font = 'bold 16px sans-serif';
+                ctx.fillText('BOOKING CONFIRMATION / หลักฐานการจองสนาม', canvas.width / 2, 100);
+            }
+
+            // Booking ID Badge
+            ctx.fillStyle = 'rgba(241, 245, 249, 0.92)';
+            ctx.fillRect(40, 174, canvas.width - 80, 64);
+            ctx.fillStyle = '#0f172a';
+            ctx.font = 'bold 22px monospace';
+            ctx.textAlign = 'center';
+            ctx.fillText(`BOOKING ID: ${booking.id}`, canvas.width / 2, 214);
+
+            // Details
+            ctx.textAlign = 'left';
+            const startX = 56;
+            let y = 290;
+            const lineGap = 48;
+
+            const drawRow = (label, value, highlight = false) => {
+                ctx.fillStyle = '#64748b';
+                ctx.font = '18px sans-serif';
+                ctx.fillText(label, startX, y);
+
+                ctx.fillStyle = highlight ? '#047857' : '#0f172a';
+                ctx.font = highlight ? 'bold 20px sans-serif' : 'bold 19px sans-serif';
+                ctx.textAlign = 'right';
+                ctx.fillText(String(value), canvas.width - 56, y);
+                ctx.textAlign = 'left';
+                y += lineGap;
             };
 
-            const createdDateStr = booking.createdAt ? booking.createdAt.slice(0, 10) : getTodayStr();
-            drawBilingualRow('รหัสการจองสนาม', 'Booking Reference ID', booking.id || '-', true, '#065f46');
-            drawBilingualRow('วันที่ทำรายการ', 'Transaction Date', formatThaiDate(createdDateStr));
-            drawBilingualRow('ชื่อผู้จอง', 'Customer Name', booking.customerName || '-');
-            drawBilingualRow('เบอร์โทรศัพท์', 'Phone Number', booking.customerPhone || '-');
-            drawBilingualRow('สนามที่เลือก', 'Selected Court', booking.court || '-', true, '#047857');
-            drawBilingualRow('วันที่เข้าใช้บริการ', 'Service / Play Date', formatThaiDate(booking.date), true);
+            drawRow('ชื่อผู้จอง (Customer):', booking.customerName || '-');
+            drawRow('เบอร์โทร (Phone):', booking.customerPhone || '-');
+            drawRow('สนาม (Court):', booking.court || '-', true);
+            drawRow('วันที่จอง (Date):', formatDisplayDate(booking.date, 'th'));
 
-            ctx.fillStyle = '#334155';
-            ctx.font = '600 18px Prompt, Inter, sans-serif';
-            ctx.fillText('รอบเวลาที่จอง', 52, y);
-            ctx.fillStyle = '#94a3b8';
-            ctx.font = '500 13px Inter, sans-serif';
-            ctx.fillText('Booked Time Slots', 52, y + 20);
-
-            ctx.fillStyle = '#0f172a';
-            ctx.font = 'bold 18px Prompt, Inter, sans-serif';
-            ctx.textAlign = 'right';
-            slotLabels.forEach((lbl, i) => {
-                ctx.fillText(lbl, width - 52, y + 6 + i * 30);
+            const slotLabels = (booking.slotLabels && booking.slotLabels.length > 0) ? booking.slotLabels : (booking.slots || []);
+            ctx.fillStyle = '#64748b';
+            ctx.font = '18px sans-serif';
+            ctx.fillText('รอบเวลา (Time Slots):', startX, y);
+            y += 32;
+            slotLabels.forEach(lbl => {
+                ctx.fillStyle = '#0f172a';
+                ctx.font = 'bold 18px sans-serif';
+                ctx.fillText(`• ${lbl}`, startX + 16, y);
+                y += 30;
             });
-            ctx.textAlign = 'left';
-
-            const slotBlockHeight = Math.max(34, slotLabels.length * 30 + 8);
-            ctx.strokeStyle = '#f1f5f9';
-            ctx.beginPath();
-            ctx.moveTo(52, y + slotBlockHeight);
-            ctx.lineTo(width - 52, y + slotBlockHeight);
-            ctx.stroke();
-            y += slotBlockHeight + 28;
+            y += 12;
 
             if (booking.includeCoach) {
-                const cFee = Number(booking.coachFee || (slotLabels.length * COACH_PRICE_PER_HOUR));
-                drawBilingualRow('บริการเสริมโค้ชฝึกสอน', 'Tennis Coach Service', `+${cFee.toLocaleString()} บาท (THB)`, true, '#b45309');
+                const coachFee = Number(booking.coachFee || (slotLabels.length * COACH_PRICE_PER_HOUR));
+                drawRow('บริการเสริม (Coach):', `จองพร้อมโค้ช (+${coachFee.toLocaleString()} บาท)`, true);
             }
 
-            if (booking.note) {
-                drawBilingualRow('หมายเหตุเพิ่มเติม', 'Additional Note', booking.note);
-            }
-
-            y += 8;
-            ctx.fillStyle = '#f8fafc';
+            // Divider
             ctx.strokeStyle = '#cbd5e1';
-            ctx.lineWidth = 1.5;
+            ctx.lineWidth = 2;
             ctx.beginPath();
-            ctx.roundRect(44, y, width - 88, 86, 16);
-            ctx.fill();
+            ctx.moveTo(40, y);
+            ctx.lineTo(canvas.width - 40, y);
             ctx.stroke();
+            y += 45;
 
+            // Total
             ctx.fillStyle = '#0f172a';
-            ctx.font = 'bold 20px Prompt, Inter, sans-serif';
-            ctx.fillText('ยอดชำระรวมทั้งสิ้น', 68, y + 38);
-            ctx.fillStyle = '#64748b';
-            ctx.font = '500 13px Inter, sans-serif';
-            ctx.fillText('Total Amount Paid', 68, y + 60);
-
+            ctx.font = 'bold 22px sans-serif';
+            ctx.fillText('ยอดชำระสุทธิ (TOTAL PAID):', startX, y);
             ctx.fillStyle = '#047857';
-            ctx.font = 'bold 30px Prompt, Inter, sans-serif';
+            ctx.font = 'bold 28px sans-serif';
             ctx.textAlign = 'right';
-            ctx.fillText(`${Number(booking.totalPrice || 0).toLocaleString()} บาท (THB)`, width - 68, y + 52);
+            ctx.fillText(`${Number(booking.totalPrice || 0).toLocaleString()} บาท`, canvas.width - 56, y);
             ctx.textAlign = 'left';
 
-            const footerY = height - 72;
+            // Footer
             ctx.fillStyle = '#64748b';
-            ctx.font = '500 14px Prompt, Inter, sans-serif';
+            ctx.font = '14px sans-serif';
             ctx.textAlign = 'center';
-            ctx.fillText('กรุณาแสดงหลักฐานฉบับนี้ต่อเจ้าหน้าที่ก่อนเข้าใช้บริการสนาม', width / 2, footerY);
-            ctx.fillStyle = '#94a3b8';
-            ctx.font = '400 12px Inter, sans-serif';
-            ctx.fillText('Please present this booking confirmation to our staff upon arrival. Thank you!', width / 2, footerY + 22);
-            ctx.textAlign = 'left';
+            ctx.fillText('กรุณาแสดงหลักฐานนี้ต่อเจ้าหน้าที่ก่อนเข้าใช้สนาม • ขอบคุณที่ใช้บริการ', canvas.width / 2, canvas.height - 40);
 
             return canvas.toDataURL('image/png');
         }
 
-        function isMobileDevice() {
-            return /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent) ||
-                (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-        }
-
-        function applyDeviceSpecificSaveButtons() {
-            const mobile = isMobileDevice();
-            const togglePair = (mobId, deskId, hintId, deskDisplay = 'inline-flex') => {
-                const mobBtn = document.getElementById(mobId);
-                const deskBtn = document.getElementById(deskId);
-                const hintEl = document.getElementById(hintId);
-                if (mobile) {
-                    if (mobBtn) { mobBtn.classList.remove('hidden'); mobBtn.classList.add('flex'); }
-                    if (deskBtn) { deskBtn.classList.add('hidden'); deskBtn.classList.remove(deskDisplay); }
-                    if (hintEl) hintEl.classList.remove('hidden');
-                } else {
-                    if (deskBtn) { deskBtn.classList.remove('hidden'); deskBtn.classList.add(deskDisplay); }
-                    if (mobBtn) { mobBtn.classList.add('hidden'); mobBtn.classList.remove('flex'); }
-                    if (hintEl) hintEl.classList.add('hidden');
-                }
-            };
-            togglePair('qr-inline-btn-mobile', 'qr-inline-btn-desktop', 'qr-inline-mobile-hint', 'inline-flex');
-            togglePair('qr-modal-btn-mobile', 'qr-modal-btn-desktop', 'qr-modal-mobile-hint', 'flex');
-            togglePair('receipt-btn-mobile', 'receipt-btn-desktop', 'receipt-mobile-hint', 'flex');
-        }
-
-        window.openReceiptPreviewModal = async function(bookingId) {
-            const booking = appState.bookings.find(b => b.id === bookingId);
-            if (!booking) return;
-
+        async function openReceiptModalForBooking(booking) {
             currentReceiptBookingId = booking.id;
-            const imgDataUrl = await generateBookingConfirmationImage(booking);
-            currentReceiptDataUrl = imgDataUrl;
+            const dataUrl = await generateBookingReceiptCanvas(booking);
+            currentReceiptDataUrl = dataUrl;
+            const img = document.getElementById('modal-receipt-img');
+            if (img) img.src = dataUrl;
+            updateDeviceSpecificButtons();
+            document.getElementById('receipt-modal')?.classList.remove('hidden');
+            document.getElementById('receipt-modal')?.classList.add('flex');
+        }
 
-            document.getElementById('modal-receipt-img').src = imgDataUrl;
-            applyDeviceSpecificSaveButtons();
-
-            document.getElementById('receipt-modal').classList.remove('hidden');
-            document.getElementById('receipt-modal').classList.add('flex');
+        window.openReceiptById = function(bookingId) {
+            const found = appState.bookings.find(b => b.id === bookingId);
+            if (found) openReceiptModalForBooking(found);
         };
 
         window.closeReceiptModal = function() {
-            document.getElementById('receipt-modal').classList.add('hidden');
-            document.getElementById('receipt-modal').classList.remove('flex');
+            document.getElementById('receipt-modal')?.classList.add('hidden');
+            document.getElementById('receipt-modal')?.classList.remove('flex');
         };
 
         window.downloadCurrentReceiptModalImage = function() {
             if (!currentReceiptDataUrl) return;
             const link = document.createElement('a');
             link.href = currentReceiptDataUrl;
-            link.download = `booking-${currentReceiptBookingId || 'confirmation'}.png`;
+            link.download = `receipt-${currentReceiptBookingId || 'booking'}.png`;
             document.body.appendChild(link);
             link.click();
             document.body.removeChild(link);
-            showToast(appState.lang === 'en' ? 'Booking confirmation image downloaded.' : 'ดาวน์โหลดรูปหลักฐานการจองเรียบร้อยแล้ว', 'success');
         };
 
         window.shareOrSaveReceiptToPhotos = async function() {
@@ -2064,155 +2069,67 @@
             try {
                 const res = await fetch(currentReceiptDataUrl);
                 const blob = await res.blob();
-                const file = new File([blob], `booking-${currentReceiptBookingId || 'confirmation'}.png`, { type: 'image/png' });
+                const file = new File([blob], `receipt-${currentReceiptBookingId || 'booking'}.png`, { type: 'image/png' });
                 if (navigator.canShare && navigator.canShare({ files: [file] })) {
-                    await navigator.share({
-                        files: [file],
-                        title: `หลักฐานการจองสนาม ${currentReceiptBookingId}`
-                    });
+                    await navigator.share({ files: [file], title: `หลักฐานการจองสนาม ${currentReceiptBookingId}` });
                     return;
                 }
-            } catch (err) {
-                console.warn('Share receipt fallback:', err);
-            }
-            showToast(appState.lang === 'en' ? 'Press and hold the image above, then tap "Save Image".' : 'กรุณากดค้างที่รูปภาพด้านบน แล้วเลือก "บันทึกรูปภาพ" ลงอัลบั้มรูป', 'info');
+            } catch (e) {}
+            showToast('กรุณากดค้างที่รูปใบเสร็จด้านบน แล้วเลือก "บันทึกรูปภาพ" ลงอัลบั้มรูป', 'info');
         };
 
+        // --- QR ZOOM & DOWNLOAD ---
         window.openQrZoomModal = function() {
-            const modal = document.getElementById('qr-zoom-modal');
-            const img = document.getElementById('modal-qr-zoom-img');
-            if (img) img.src = appState.paymentSettings.qrCodeUrl || DEFAULT_QR;
-            applyDeviceSpecificSaveButtons();
-            if (modal) {
-                modal.classList.remove('hidden');
-                modal.classList.add('flex');
-            }
+            const qrUrl = appState.paymentSettings.qrCodeUrl || DEFAULT_QR;
+            const modalImg = document.getElementById('modal-qr-zoom-img');
+            if (modalImg) modalImg.src = qrUrl;
+            updateDeviceSpecificButtons();
+            document.getElementById('qr-zoom-modal')?.classList.remove('hidden');
+            document.getElementById('qr-zoom-modal')?.classList.add('flex');
         };
 
         window.closeQrZoomModal = function() {
-            const modal = document.getElementById('qr-zoom-modal');
-            if (modal) {
-                modal.classList.add('hidden');
-                modal.classList.remove('flex');
-            }
+            document.getElementById('qr-zoom-modal')?.classList.add('hidden');
+            document.getElementById('qr-zoom-modal')?.classList.remove('flex');
         };
 
-        async function getQrPngBlob() {
-            const src = appState.paymentSettings.qrCodeUrl || DEFAULT_QR;
-            const img = await loadImageAsync(src);
-            if (!img) return null;
-            const canvas = document.createElement('canvas');
-            canvas.width = img.naturalWidth || 400;
-            canvas.height = img.naturalHeight || 620;
-            const ctx = canvas.getContext('2d');
-            ctx.fillStyle = '#ffffff';
-            ctx.fillRect(0, 0, canvas.width, canvas.height);
-            ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-            return new Promise(resolve => canvas.toBlob(resolve, 'image/png'));
-        }
-
-        window.downloadQrCodeImage = async function() {
-            const blob = await getQrPngBlob();
-            if (!blob) return;
-            const url = URL.createObjectURL(blob);
+        window.downloadQrCodeImage = function() {
+            const qrUrl = appState.paymentSettings.qrCodeUrl || DEFAULT_QR;
             const link = document.createElement('a');
-            link.href = url;
-            link.download = 'BUA-TENNIS-COURT-QR.png';
+            link.href = qrUrl;
+            link.download = 'bua-tennis-qr-payment.png';
             document.body.appendChild(link);
             link.click();
             document.body.removeChild(link);
-            setTimeout(() => URL.revokeObjectURL(url), 2000);
-            showToast(appState.lang === 'en' ? 'QR Code downloaded.' : 'ดาวน์โหลดรูป QR Code เรียบร้อยแล้ว', 'success');
         };
 
         window.shareOrSaveQrCodeToPhotos = async function() {
+            const qrUrl = appState.paymentSettings.qrCodeUrl || DEFAULT_QR;
             try {
-                const blob = await getQrPngBlob();
-                if (blob) {
-                    const file = new File([blob], 'BUA-TENNIS-COURT-QR.png', { type: 'image/png' });
-                    if (navigator.canShare && navigator.canShare({ files: [file] })) {
-                        await navigator.share({
-                            files: [file],
-                            title: 'QR Code ชำระเงิน BUA TENNIS COURT'
-                        });
-                        return;
-                    }
+                const res = await fetch(qrUrl);
+                const blob = await res.blob();
+                const file = new File([blob], 'bua-tennis-qr-payment.png', { type: blob.type || 'image/png' });
+                if (navigator.canShare && navigator.canShare({ files: [file] })) {
+                    await navigator.share({ files: [file], title: 'QR Code ชำระเงิน BUA TENNIS COURT' });
+                    return;
                 }
-            } catch (err) {
-                console.warn('Share QR fallback:', err);
-            }
-            showToast(appState.lang === 'en' ? 'Press and hold the QR image, then tap "Save Image".' : 'กรุณากดค้างที่รูป QR Code แล้วเลือก "บันทึกรูปภาพ" ลงอัลบั้มรูป', 'info');
+            } catch (e) {}
+            showToast('กรุณากดค้างที่รูป QR Code แล้วเลือก "บันทึกรูปภาพ" ลงอัลบั้มรูป', 'info');
         };
 
         window.copyAccountNumber = function() {
-            const accText = appState.paymentSettings.accountNumber || '';
-            if (!accText) return;
-            const tempInput = document.createElement('input');
-            tempInput.value = accText;
-            document.body.appendChild(tempInput);
-            tempInput.select();
-            document.execCommand('copy');
-            document.body.removeChild(tempInput);
+            const acc = appState.paymentSettings.accountNumber || '';
+            if (!acc) return;
+            navigator.clipboard?.writeText(acc);
             showToast(appState.lang === 'en' ? 'Account number copied!' : 'คัดลอกเลขที่บัญชีเรียบร้อยแล้ว', 'success');
         };
 
         window.closeSlipModal = function() {
-            const modal = document.getElementById('slip-modal');
-            if (modal) {
-                modal.classList.add('hidden');
-                modal.classList.remove('flex');
-            }
+            document.getElementById('slip-modal')?.classList.add('hidden');
+            document.getElementById('slip-modal')?.classList.remove('flex');
         };
 
-        function showToast(message, type = 'info') {
-            const container = document.getElementById('toast-container');
-            if (!container) return;
-
-            const colors = {
-                success: 'bg-emerald-600 text-white border-emerald-700',
-                error: 'bg-rose-600 text-white border-rose-700',
-                warning: 'bg-amber-500 text-slate-950 border-amber-600',
-                info: 'bg-slate-900 text-white border-slate-800'
-            };
-            const icons = {
-                success: 'fa-circle-check',
-                error: 'fa-circle-xmark',
-                warning: 'fa-triangle-exclamation',
-                info: 'fa-circle-info'
-            };
-
-            const toast = document.createElement('div');
-            toast.className = `pointer-events-auto flex items-center gap-3 px-4 py-3 rounded-xl shadow-lg border text-xs sm:text-sm font-medium transition-all duration-300 ${colors[type] || colors.info}`;
-            toast.innerHTML = `
-                <i class="fa-solid ${icons[type] || icons.info} text-base shrink-0"></i>
-                <span class="leading-snug">${message}</span>
-            `;
-            container.appendChild(toast);
-
-            setTimeout(() => {
-                toast.classList.add('opacity-0', '-translate-y-2');
-                setTimeout(() => toast.remove(), 300);
-            }, 3500);
-        }
-
-        // --- CACHE & CLOUD SYNC ---
-        const CACHE_KEYS = {
-            payment: `${appId}_cache_payment_v1`,
-            schedule: `${appId}_cache_schedule_v1`,
-            courts: `${appId}_cache_courts_v1`,
-            bookings: `${appId}_cache_bookings_v1`
-        };
-
-        function loadCachedDataInstantly() {
-            // ไม่โหลดข้อมูลเก่าจาก localStorage ขึ้นมาแสดงก่อน เพื่อป้องกันอาการข้อมูลเดิมแวบขึ้นตอนรีเฟรช
-            try {
-                localStorage.removeItem(CACHE_KEYS.payment);
-                localStorage.removeItem(CACHE_KEYS.schedule);
-                localStorage.removeItem(CACHE_KEYS.courts);
-                localStorage.removeItem(CACHE_KEYS.bookings);
-            } catch (e) {}
-        }
-
+        // --- RENDER PAYMENT, LOGO & HERO BANNER SETTINGS ---
         function renderPaymentSettings() {
             const s = appState.paymentSettings;
             const qrImg = document.getElementById('display-qr-img');
@@ -2243,20 +2160,47 @@
                 }
             }
 
-            const heroImg = document.getElementById('hero-banner-bg-img');
+            const heroBg = document.getElementById('hero-banner-bg-img');
             const heroOverlay = document.getElementById('hero-banner-overlay');
-            if (heroImg && heroOverlay) {
+            if (heroBg && heroOverlay) {
                 if (s.heroBannerUrl) {
-                    heroImg.src = s.heroBannerUrl;
-                    heroImg.classList.remove('hidden');
+                    heroBg.src = s.heroBannerUrl;
+                    heroBg.classList.remove('hidden');
                     heroOverlay.classList.remove('hidden');
                 } else {
-                    heroImg.classList.add('hidden');
+                    heroBg.classList.add('hidden');
                     heroOverlay.classList.add('hidden');
                 }
             }
         }
 
+        // --- TOAST HELPER ---
+        function showToast(message, type = 'info') {
+            const container = document.getElementById('toast-container');
+            if (!container) return;
+            const colors = {
+                success: 'bg-emerald-600 text-white border-emerald-700',
+                error: 'bg-rose-600 text-white border-rose-700',
+                warning: 'bg-amber-500 text-slate-950 border-amber-600',
+                info: 'bg-slate-900 text-white border-slate-800'
+            };
+            const icons = {
+                success: 'fa-circle-check',
+                error: 'fa-circle-xmark',
+                warning: 'fa-triangle-exclamation',
+                info: 'fa-circle-info'
+            };
+            const toast = document.createElement('div');
+            toast.className = `pointer-events-auto flex items-center gap-3 px-4 py-3 rounded-xl shadow-lg border text-xs sm:text-sm font-medium transition-all duration-300 ${colors[type] || colors.info}`;
+            toast.innerHTML = `<i class="fa-solid ${icons[type] || icons.info} text-base shrink-0"></i><span>${message}</span>`;
+            container.appendChild(toast);
+            setTimeout(() => {
+                toast.classList.add('opacity-0', '-translate-y-2');
+                setTimeout(() => toast.remove(), 300);
+            }, 3500);
+        }
+
+        // --- FIRESTORE REST PARSER & REALTIME SYNC ---
         function parseFirestoreRestValue(valObj) {
             if (!valObj || typeof valObj !== 'object') return null;
             if ('stringValue' in valObj) return valObj.stringValue;
@@ -2285,12 +2229,10 @@
             return obj;
         }
 
-        async function consumeEarlyRestPrefetch() {
-            try {
-                const results = await window.__EARLY_INDEX_PREFETCH__;
-                if (!Array.isArray(results)) return;
-                const [payJson, schedJson, courtsJson, lockedSlotsJson, bookingsJson] = results;
-
+        function consumeEarlyRestPrefetch() {
+            const p = window.__EARLY_INDEX_PREFETCH__;
+            if (!p) return;
+            p.then(([payJson, schJson, crtJson, lockJson, bkJson]) => {
                 const payDoc = parseFirestoreRestDoc(payJson);
                 if (payDoc) {
                     if (!payDoc.qrCodeUrl || payDoc.qrCodeUrl.startsWith('messageImage_')) payDoc.qrCodeUrl = DEFAULT_QR;
@@ -2298,36 +2240,34 @@
                     renderPaymentSettings();
                 }
 
-                const schedDoc = parseFirestoreRestDoc(schedJson);
-                if (schedDoc && Array.isArray(schedDoc.slots) && schedDoc.slots.length > 0) {
-                    appState.timeSlots = schedDoc.slots;
-                    renderTimeSlots();
-                    updateSummaryBox();
+                const schDoc = parseFirestoreRestDoc(schJson);
+                if (schDoc && Array.isArray(schDoc.slots) && schDoc.slots.length > 0) {
+                    window.TIME_SLOTS = schDoc.slots;
                 }
 
-                const courtsDoc = parseFirestoreRestDoc(courtsJson);
-                if (courtsDoc && Array.isArray(courtsDoc.courts) && courtsDoc.courts.length > 0) {
-                    appState.courts = normalizeCourtList(courtsDoc.courts);
-                    renderCourtsGrid();
-                    updateSummaryBox();
+                const crtDoc = parseFirestoreRestDoc(crtJson);
+                if (crtDoc && Array.isArray(crtDoc.courts) && crtDoc.courts.length > 0) {
+                    window.COURTS_LIST = normalizeCustomerCourts(crtDoc.courts);
                 }
 
-                const lockedDoc = parseFirestoreRestDoc(lockedSlotsJson);
-                if (lockedDoc && Array.isArray(lockedDoc.items)) {
-                    appState.lockedSlots = lockedDoc.items;
+                const lockDoc = parseFirestoreRestDoc(lockJson);
+                if (lockDoc && Array.isArray(lockDoc.items)) {
+                    appState.lockedSlots = lockDoc.items;
                 }
 
-                if (bookingsJson && Array.isArray(bookingsJson.documents)) {
-                    const docsArray = bookingsJson.documents.map(parseFirestoreRestDoc).filter(Boolean);
-                    appState.bookings = docsArray;
+                if (bkJson && Array.isArray(bkJson.documents)) {
+                    appState.bookings = bkJson.documents.map(parseFirestoreRestDoc).filter(Boolean);
                 }
+
                 appState.isInitialDataLoaded = true;
+                renderCourtsGrid();
                 renderTimeSlots();
-            } catch (e) {
-                console.warn('Early index prefetch skipped:', e);
+                updateSummaryBox();
+            }).catch(() => {
                 appState.isInitialDataLoaded = true;
+                renderCourtsGrid();
                 renderTimeSlots();
-            }
+            });
         }
 
         function initCloudSync() {
@@ -2336,14 +2276,7 @@
                 consumeEarlyRestPrefetch();
 
                 const app = initializeApp(firebaseConfig);
-                try {
-                    db = initializeFirestore(app, {
-                        localCache: memoryLocalCache(),
-                        experimentalForceLongPolling: true
-                    });
-                } catch (e) {
-                    db = getFirestore(app);
-                }
+                db = getFirestore(app);
                 auth = getAuth(app);
 
                 const attachListeners = () => {
@@ -2360,47 +2293,52 @@
                             appState.paymentSettings = { ...DEFAULT_SETTINGS, ...data };
                             renderPaymentSettings();
                         }
-                    }, (err) => console.warn('Settings listener warning:', err));
+                    }, (err) => console.warn('Payment sync warning:', err));
 
                     onSnapshot(scheduleRef, (snap) => {
                         if (snap.exists() && Array.isArray(snap.data().slots) && snap.data().slots.length > 0) {
-                            appState.timeSlots = snap.data().slots;
+                            window.TIME_SLOTS = snap.data().slots;
                             renderTimeSlots();
                             updateSummaryBox();
                         }
-                    }, (err) => console.warn('Schedule listener warning:', err));
+                    }, (err) => console.warn('Schedule sync warning:', err));
 
                     onSnapshot(courtsRef, (snap) => {
                         if (snap.exists() && Array.isArray(snap.data().courts) && snap.data().courts.length > 0) {
-                            appState.courts = normalizeCourtList(snap.data().courts);
+                            window.COURTS_LIST = normalizeCustomerCourts(snap.data().courts);
+                            appState.isInitialDataLoaded = true;
                             renderCourtsGrid();
+                            renderTimeSlots();
                             updateSummaryBox();
                         }
-                    }, (err) => console.warn('Courts listener warning:', err));
+                    }, (err) => console.warn('Courts sync warning:', err));
 
                     onSnapshot(lockedSlotsRef, (snap) => {
                         if (snap.exists() && Array.isArray(snap.data().items)) {
                             appState.lockedSlots = snap.data().items;
                             renderTimeSlots();
                         }
-                    }, (err) => console.warn('Locked slots listener warning:', err));
+                    }, (err) => console.warn('Locked slots sync warning:', err));
 
                     onSnapshot(bookingsCol, (snapshot) => {
+                        if (snapshot.empty && snapshot.metadata && snapshot.metadata.fromCache) return;
                         const loaded = [];
                         snapshot.forEach((docSnap) => {
                             loaded.push({ id: docSnap.id, ...docSnap.data() });
                         });
                         appState.bookings = loaded;
                         appState.isInitialDataLoaded = true;
+                        renderCourtsGrid();
                         renderTimeSlots();
-                        const phoneVal = document.getElementById('search-phone-input')?.value.trim();
-                        if (phoneVal && !document.getElementById('customer-check-tab').classList.contains('hidden')) {
-                            renderSearchResultsForPhone(phoneVal);
-                        }
-                    }, (err) => console.warn('Bookings listener warning:', err));
+                        updateSummaryBox();
+                    }, (err) => {
+                        console.warn('Bookings sync warning:', err);
+                        appState.isInitialDataLoaded = true;
+                        renderCourtsGrid();
+                        renderTimeSlots();
+                    });
                 };
 
-                // ติดตั้ง Real-time Listeners ทันทีไม่ต้องรอ Auth เพื่อให้ข้อมูลซิงค์สดตลอดเวลา
                 attachListeners();
 
                 const authPromise = (typeof __initial_auth_token !== 'undefined' && __initial_auth_token)
@@ -2408,66 +2346,57 @@
                     : signInAnonymously(auth);
 
                 authPromise
-                    .then((cred) => {
-                        currentUser = cred.user;
-                    })
-                    .catch((err) => {
-                        console.warn('Auth warning:', err);
-                    });
+                    .then(cred => { currentUser = cred.user; })
+                    .catch(err => console.warn('Auth warning:', err));
+
             } catch (err) {
                 console.error('Firebase init error:', err);
+                appState.isInitialDataLoaded = true;
+                renderCourtsGrid();
+                renderTimeSlots();
             }
         }
 
-        // --- INITIALIZE PAGE ---
+        // --- INITIALIZATION ---
         function initIndexPageImmediate() {
-            if (window.__INDEX_PAGE_INIT_DONE__) return;
-            window.__INDEX_PAGE_INIT_DONE__ = true;
-
             const todayStr = getTodayStr();
-            const [y, m] = todayStr.split('-').map(Number);
             appState.selectedDate = todayStr;
-            appState.calendarViewYear = y;
-            appState.calendarViewMonth = m - 1;
-            document.getElementById('booking-date').value = todayStr;
+            const dateInp = document.getElementById('booking-date');
+            if (dateInp) dateInp.value = todayStr;
 
-            loadCachedDataInstantly();
-            applyDeviceSpecificSaveButtons();
-            renderPaymentSettings();
             updateDateDisplayLabel();
             renderCustomCalendar();
             renderCourtsGrid();
             renderTimeSlots();
             renderCoachOptionCard();
+            renderPaymentSettings();
+            updateDeviceSpecificButtons();
             updateSummaryBox();
-            validateFormCompleteness();
 
-            const nameInput = document.getElementById('customer-name');
-            const phoneInput = document.getElementById('customer-phone');
-            if (nameInput) nameInput.addEventListener('input', validateFormCompleteness);
-            if (phoneInput) {
-                phoneInput.addEventListener('input', function() {
-                    this.value = this.value.replace(/\D/g, '').slice(0, 10);
-                    validateFormCompleteness();
-                });
-            }
+            setTimeout(() => {
+                if (!appState.isInitialDataLoaded) {
+                    appState.isInitialDataLoaded = true;
+                    renderCourtsGrid();
+                    renderTimeSlots();
+                }
+            }, 2500);
 
-            document.addEventListener('click', function(e) {
+            document.getElementById('customer-name')?.addEventListener('input', validateFormCompleteness);
+            document.getElementById('customer-phone')?.addEventListener('input', function() {
+                this.value = this.value.replace(/\D/g, '').slice(0, 10);
+                validateFormCompleteness();
+            });
+
+            document.addEventListener('click', (e) => {
                 const wrapper = document.getElementById('date-picker-wrapper');
-                const dropdown = document.getElementById('custom-calendar-dropdown');
-                if (wrapper && dropdown && !wrapper.contains(e.target)) {
-                    dropdown.classList.add('hidden');
+                if (wrapper && !wrapper.contains(e.target)) {
+                    document.getElementById('custom-calendar-dropdown')?.classList.add('hidden');
                 }
             });
 
             initCloudSync();
         }
 
-        if (document.readyState === 'loading') {
-            document.addEventListener('DOMContentLoaded', initIndexPageImmediate);
-        } else {
-            initIndexPageImmediate();
-        }
         window.onload = initIndexPageImmediate;
     </script>
 </body>

@@ -1033,7 +1033,7 @@
     <script type="module">
         import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
         import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
-        import { getFirestore, initializeFirestore, persistentLocalCache, persistentMultipleTabManager, memoryLocalCache, doc, setDoc, deleteDoc, onSnapshot, collection } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+        import { getFirestore, initializeFirestore, memoryLocalCache, doc, setDoc, deleteDoc, onSnapshot, collection } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
 
         const appId = typeof __app_id !== 'undefined' ? __app_id : 'bua-tennis-court';
         const firebaseConfig = typeof __firebase_config !== 'undefined' ? JSON.parse(__firebase_config) : {
@@ -1196,7 +1196,6 @@
         }
 
         function loadAdminCachedDataInstantly() {
-            // ล้างแคชรายการจองเก่าออกตอนรีเฟรช เพื่อไม่ให้ข้อมูลเดิมแวบขึ้นมาก่อนข้อมูลสดจากเซิร์ฟเวอร์
             try {
                 localStorage.removeItem(ADMIN_CACHE_KEYS.bookings);
                 const cUsers = localStorage.getItem(ADMIN_CACHE_KEYS.users);
@@ -1240,10 +1239,14 @@
         function applyBookingsSnapshotDocs(docsArray, isInitialLoad, knownBookingIds) {
             const loaded = [];
             const newlyArrived = [];
+            const readIds = getReadNotificationIds();
+            const readBeforeTs = getNotificationsReadBeforeTimestamp();
 
             docsArray.forEach((item) => {
                 loaded.push(item);
-                if (!isInitialLoad && !knownBookingIds.has(item.id)) {
+                const itemTs = getBookingSortTimestamp(item);
+                const isAlreadyRead = readIds.has(item.id) || (readBeforeTs > 0 && itemTs > 0 && itemTs <= readBeforeTs);
+                if (!isInitialLoad && !knownBookingIds.has(item.id) && !isAlreadyRead) {
                     newlyArrived.push(item);
                 }
                 knownBookingIds.add(item.id);
@@ -1253,7 +1256,9 @@
             adminState.isInitialBookingsLoaded = true;
 
             if (newlyArrived.length > 0 && adminState.isLoggedIn) {
-                newlyArrived.forEach(newBk => triggerNewBookingNotification(newBk));
+                newlyArrived
+                    .sort((a, b) => getBookingSortTimestamp(a) - getBookingSortTimestamp(b))
+                    .forEach(newBk => triggerNewBookingNotification(newBk));
             }
 
             if (adminState.isLoggedIn) {
@@ -1389,18 +1394,24 @@
                     const scheduleRef = doc(db, 'artifacts', appId, 'public', 'data', 'settings', 'schedule');
                     const courtsRef = doc(db, 'artifacts', appId, 'public', 'data', 'settings', 'courts');
                     const lockedSlotsRef = doc(db, 'artifacts', appId, 'public', 'data', 'settings', 'locked_slots');
+                    const notifStateRef = doc(db, 'artifacts', appId, 'public', 'data', 'settings', 'admin_notifications');
                     const usersCol = collection(db, 'artifacts', appId, 'public', 'data', 'admin_users');
                     const bookingsCol = collection(db, 'artifacts', appId, 'public', 'data', 'bookings');
 
                     onSnapshot(settingsRef, (snap) => {
-                        if (snap.exists()) applyPaymentDocData(snap.data());
-                    }, (err) => console.warn('Settings sync warning:', err));
+                        if (snap.exists()) {
+                            applyPaymentDocData(snap.data());
+                        }
+                    }, (err) => console.warn('Payment sync warning:', err));
 
                     onSnapshot(scheduleRef, (snap) => {
                         if (snap.exists() && Array.isArray(snap.data().slots) && snap.data().slots.length > 0) {
                             adminState.timeSlots = snap.data().slots;
                             try { localStorage.setItem(ADMIN_CACHE_KEYS.schedule, JSON.stringify(adminState.timeSlots)); } catch (e) {}
-                            if (adminState.isLoggedIn) renderSlotsEditor();
+                            if (adminState.isLoggedIn) {
+                                renderSlotsEditor();
+                                renderLockedSlotsManager();
+                            }
                         }
                     }, (err) => console.warn('Schedule sync warning:', err));
 
@@ -1414,6 +1425,23 @@
                             }
                         }
                     }, (err) => console.warn('Courts sync warning:', err));
+
+                    onSnapshot(notifStateRef, (snap) => {
+                        if (snap.exists()) {
+                            const data = snap.data();
+                            if (Array.isArray(data.readIds)) {
+                                const merged = getReadNotificationIds();
+                                data.readIds.forEach(id => merged.add(id));
+                                saveReadNotificationIds(merged, false);
+                            }
+                            if (typeof data.readBeforeTs === 'number' && data.readBeforeTs > getNotificationsReadBeforeTimestamp()) {
+                                saveNotificationsReadBeforeTimestamp(data.readBeforeTs, false);
+                            }
+                            if (adminState.isLoggedIn) {
+                                renderAdminNotificationsList();
+                            }
+                        }
+                    }, (err) => console.warn('Notif state sync warning:', err));
 
                     onSnapshot(lockedSlotsRef, (snap) => {
                         if (snap.exists() && Array.isArray(snap.data().items)) {
@@ -1456,8 +1484,11 @@
                         snapshot.forEach((docSnap) => {
                             docsArray.push({ id: docSnap.id, ...docSnap.data() });
                         });
-                        applyBookingsSnapshotDocs(docsArray, isInitialBookingsSnapshot, knownBookingIds);
-                        isInitialBookingsSnapshot = false;
+                        const treatAsInitial = isInitialBookingsSnapshot || (snapshot.metadata && snapshot.metadata.fromCache && knownBookingIds.size === 0);
+                        applyBookingsSnapshotDocs(docsArray, treatAsInitial, knownBookingIds);
+                        if (!snapshot.metadata || !snapshot.metadata.fromCache || docsArray.length > 0) {
+                            isInitialBookingsSnapshot = false;
+                        }
                         updateSyncStatusBadge('online', 'ซิงค์เรียลไทม์');
                         if (adminState.isLoggedIn) {
                             runAutoSlipCleanup();
@@ -1468,7 +1499,6 @@
                     });
                 };
 
-                // ติดตั้ง Real-time Listeners ทันทีไม่ต้องรอ Auth และยืนยันตัวตนแบบ Anonymous ควบคู่กัน
                 attachRealtimeListeners();
 
                 const authPromise = (typeof __initial_auth_token !== 'undefined' && __initial_auth_token)
@@ -1492,6 +1522,7 @@
 
         // --- FACEBOOK-STYLE REALTIME NOTIFICATIONS ---
         const READ_NOTIFS_KEY = `${appId}_admin_read_notifs_v1`;
+        const READ_BEFORE_TS_KEY = `${appId}_admin_read_before_ts_v1`;
 
         function getReadNotificationIds() {
             try {
@@ -1503,10 +1534,52 @@
             }
         }
 
-        function saveReadNotificationIds(idSet) {
+        function getNotificationsReadBeforeTimestamp() {
+            try {
+                const raw = localStorage.getItem(READ_BEFORE_TS_KEY);
+                const val = Number(raw || 0);
+                return isNaN(val) ? 0 : val;
+            } catch (e) {
+                return 0;
+            }
+        }
+
+        function syncNotificationReadStateToCloud(idSet, readBeforeTs) {
+            if (!db) return;
+            try {
+                const payload = {
+                    readIds: Array.from(idSet).slice(-300),
+                    readBeforeTs: Number(readBeforeTs || 0),
+                    updatedAt: new Date().toISOString()
+                };
+                setDoc(doc(db, 'artifacts', appId, 'public', 'data', 'settings', 'admin_notifications'), payload, { merge: true }).catch(() => {});
+            } catch (e) {}
+        }
+
+        function saveReadNotificationIds(idSet, syncCloud = true) {
             try {
                 localStorage.setItem(READ_NOTIFS_KEY, JSON.stringify(Array.from(idSet).slice(-300)));
             } catch (e) {}
+            if (syncCloud) {
+                syncNotificationReadStateToCloud(idSet, getNotificationsReadBeforeTimestamp());
+            }
+        }
+
+        function saveNotificationsReadBeforeTimestamp(ts, syncCloud = true) {
+            try {
+                localStorage.setItem(READ_BEFORE_TS_KEY, String(ts));
+            } catch (e) {}
+            if (syncCloud) {
+                syncNotificationReadStateToCloud(getReadNotificationIds(), ts);
+            }
+        }
+
+        function isNotificationItemRead(booking, readIds, readBeforeTs) {
+            if (!booking || !booking.id) return true;
+            if (readIds.has(booking.id)) return true;
+            const itemTs = getBookingSortTimestamp(booking);
+            if (readBeforeTs > 0 && itemTs > 0 && itemTs <= readBeforeTs) return true;
+            return false;
         }
 
         function playNotificationSound() {
@@ -1578,17 +1651,20 @@
         }
 
         function getBookingSortTimestamp(b) {
-            if (b && b.createdAt) {
+            if (!b) return 0;
+            if (b.createdAt) {
+                if (typeof b.createdAt === 'number') return b.createdAt;
+                if (typeof b.createdAt === 'object' && typeof b.createdAt.seconds === 'number') {
+                    return b.createdAt.seconds * 1000;
+                }
                 const t = new Date(b.createdAt).getTime();
                 if (!isNaN(t)) return t;
             }
-            if (b && b.updatedAt) {
-                const t = new Date(b.updatedAt).getTime();
-                if (!isNaN(t)) return t;
-            }
-            if (b && b.date) {
-                const t = new Date(b.date + 'T00:00:00').getTime();
-                if (!isNaN(t)) return t;
+            if (b.date) {
+                const baseDate = new Date(b.date + 'T00:00:00').getTime();
+                const idDigitsMatch = String(b.id || '').match(/(\d{6,})$/);
+                const tieBreaker = idDigitsMatch ? (Number(idDigitsMatch[1]) % 86400000) : 0;
+                if (!isNaN(baseDate)) return baseDate + tieBreaker;
             }
             return 0;
         }
@@ -1600,6 +1676,7 @@
             if (!listEl) return;
 
             const readIds = getReadNotificationIds();
+            const readBeforeTs = getNotificationsReadBeforeTimestamp();
             const sortedBookings = [...adminState.bookings]
                 .sort((a, b) => {
                     const diff = getBookingSortTimestamp(b) - getBookingSortTimestamp(a);
@@ -1608,7 +1685,7 @@
                 })
                 .slice(0, 30);
 
-            const unreadCount = sortedBookings.filter(b => !readIds.has(b.id)).length;
+            const unreadCount = sortedBookings.filter(b => !isNotificationItemRead(b, readIds, readBeforeTs)).length;
 
             if (badgeEl) {
                 if (unreadCount > 0) {
@@ -1638,7 +1715,7 @@
             }
 
             listEl.innerHTML = sortedBookings.map(b => {
-                const isUnread = !readIds.has(b.id);
+                const isUnread = !isNotificationItemRead(b, readIds, readBeforeTs);
                 const slotText = (b.slotLabels && b.slotLabels.length > 0) ? b.slotLabels.join(', ') : (b.slots || []).join(', ');
                 return `
                     <div onclick="openBookingFromNotification('${b.id}', '${b.date || ''}')" class="p-3.5 flex items-start gap-3 cursor-pointer transition ${isUnread ? 'bg-blue-50/70 hover:bg-blue-100/70' : 'bg-white hover:bg-slate-50'}">
@@ -1671,8 +1748,15 @@
 
         window.markAllNotificationsAsRead = function() {
             const readIds = getReadNotificationIds();
-            adminState.bookings.forEach(b => readIds.add(b.id));
-            saveReadNotificationIds(readIds);
+            let maxTs = Date.now();
+            adminState.bookings.forEach(b => {
+                readIds.add(b.id);
+                const bTs = getBookingSortTimestamp(b);
+                if (bTs > maxTs) maxTs = bTs;
+            });
+            saveReadNotificationIds(readIds, false);
+            saveNotificationsReadBeforeTimestamp(maxTs, true);
+            document.getElementById('fb-live-notif-container').innerHTML = '';
             renderAdminNotificationsList();
         };
 
@@ -1710,12 +1794,6 @@
             } catch (e) {
                 console.warn('Unable to clear admin session:', e);
             }
-        }
-
-        function clearStaleAdminCacheOnBoot() {
-            try {
-                localStorage.removeItem(ADMIN_CACHE_KEYS.bookings);
-            } catch (e) {}
         }
 
         function restoreAdminSession() {
@@ -1907,7 +1985,6 @@
             const qrPrevEl = document.getElementById('admin-qr-preview');
             if (qrPrevEl) qrPrevEl.src = s.qrCodeUrl || DEFAULT_QR;
 
-            // Brand Logo Preview
             const logoImg = document.getElementById('admin-logo-preview');
             const logoIcon = document.getElementById('admin-logo-fallback-icon');
             const logoResetBtn = document.getElementById('admin-logo-reset-btn');
@@ -1926,7 +2003,6 @@
                 }
             }
 
-            // Receipt Header Logo Preview
             const recLogoImg = document.getElementById('admin-receipt-logo-preview');
             const recLogoIcon = document.getElementById('admin-receipt-logo-fallback-icon');
             const recLogoResetBtn = document.getElementById('admin-receipt-logo-reset-btn');
@@ -1945,7 +2021,6 @@
                 }
             }
 
-            // Hero Banner Preview
             const heroImg = document.getElementById('admin-hero-banner-preview');
             const heroFallback = document.getElementById('admin-hero-banner-fallback-text');
             const heroResetBtn = document.getElementById('admin-hero-banner-reset-btn');
@@ -3175,7 +3250,6 @@
                 return { booking: b, ...info };
             });
 
-            // หากไม่ได้พิมพ์ค้นหา และไม่ได้กดปุ่ม "ดูทั้งหมด" (ซึ่ง startVal และ endVal ว่างทั้งคู่) ให้ซ่อนรายการที่เสร็จสิ้นแล้วออก
             const isViewingAllDates = !startVal && !endVal;
             if (!searchQuery && !isViewingAllDates) {
                 annotated = annotated.filter(item => item.status !== 'completed');
