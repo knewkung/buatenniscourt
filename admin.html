@@ -482,8 +482,8 @@
     <!-- MAIN CONTENT -->
     <main class="flex-grow py-6 px-4">
         
-        <!-- ADMIN LOGIN SCREEN -->
-        <div id="admin-login-box" class="max-w-md mx-auto bg-white p-6 sm:p-8 rounded-2xl shadow-md border border-slate-200 mt-6">
+        <!-- ADMIN LOGIN SCREEN (ซ่อนไว้ก่อนเพื่อป้องกันหน้า Login แวบขึ้นตอนรีเฟรช) -->
+        <div id="admin-login-box" class="hidden max-w-md mx-auto bg-white p-6 sm:p-8 rounded-2xl shadow-md border border-slate-200 mt-6">
             <div class="text-center mb-6">
                 <div class="w-14 h-14 rounded-2xl bg-slate-900 text-amber-400 flex items-center justify-center mx-auto mb-3 text-2xl shadow-md">
                     <i class="fa-solid fa-lock"></i>
@@ -883,9 +883,28 @@
                     </div>
                 </div>
 
-            </div>
         </div>
     </main>
+
+    <!-- Instant Session Check Script (ทำงานทันทีก่อน Render เพื่อไม่ให้หน้า Login แวบขึ้นมา) -->
+    <script>
+        (function() {
+            try {
+                const appId = typeof __app_id !== 'undefined' ? __app_id : 'bua-tennis-court';
+                const raw = localStorage.getItem(`${appId}_admin_session_v1`);
+                const parsed = raw ? JSON.parse(raw) : null;
+                if (parsed && parsed.username) {
+                    document.getElementById('admin-login-box')?.classList.add('hidden');
+                    document.getElementById('admin-dashboard-box')?.classList.remove('hidden');
+                } else {
+                    document.getElementById('admin-login-box')?.classList.remove('hidden');
+                    document.getElementById('admin-dashboard-box')?.classList.add('hidden');
+                }
+            } catch (e) {
+                document.getElementById('admin-login-box')?.classList.remove('hidden');
+            }
+        })();
+    </script>
 
     <!-- Footer -->
     <footer class="bg-white border-t border-slate-200 py-5 px-4 text-center text-xs text-slate-500 mt-auto">

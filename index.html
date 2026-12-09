@@ -1221,6 +1221,7 @@
             }
 
             // Brand Logo
+            const logoContainer = document.getElementById('brand-logo-container');
             const logoImg = document.getElementById('brand-logo-custom-img');
             const logoIcon = document.getElementById('brand-logo-default-icon');
             if (logoImg && logoIcon) {
@@ -1228,10 +1229,16 @@
                     logoImg.src = s.logoUrl;
                     logoImg.classList.remove('hidden');
                     logoIcon.classList.add('hidden');
+                    if (logoContainer) {
+                        logoContainer.className = 'w-10 h-10 sm:w-12 sm:h-12 rounded-2xl bg-transparent flex items-center justify-center overflow-hidden shrink-0';
+                    }
                 } else {
                     logoImg.src = '';
                     logoImg.classList.add('hidden');
                     logoIcon.classList.remove('hidden');
+                    if (logoContainer) {
+                        logoContainer.className = 'w-10 h-10 sm:w-12 sm:h-12 rounded-2xl bg-gradient-to-br from-emerald-600 to-teal-700 flex items-center justify-center text-white overflow-hidden shrink-0';
+                    }
                 }
             }
         }
