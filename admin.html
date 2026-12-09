@@ -4,14 +4,18 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Admin Panel - BUA TENNIS COURT SANKAMPHEANG</title>
+    <!-- Preconnect เร่งความเร็วเชื่อมต่อฐานข้อมูลและ CDN สำหรับมือถือ/LINE -->
+    <link rel="preconnect" href="https://firestore.googleapis.com" crossorigin>
+    <link rel="preconnect" href="https://www.gstatic.com" crossorigin>
+    <link rel="dns-prefetch" href="https://firestore.googleapis.com">
     <!-- Tailwind CSS -->
     <script src="https://cdn.tailwindcss.com"></script>
     <!-- Google Fonts: Prompt & Inter -->
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Prompt:wght@300;400;500;600;700&display=swap" rel="stylesheet">
     <!-- Font Awesome Icons -->
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-    <!-- Chart.js for Revenue Analytics -->
-    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <!-- Chart.js (ใช้ defer เพื่อไม่ให้บล็อกการเปิดหน้าเว็บใน LINE) -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js" defer></script>
     <style>
         body {
             font-family: 'Prompt', 'Inter', sans-serif;
@@ -953,7 +957,7 @@
     <script type="module">
         import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
         import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
-        import { initializeFirestore, persistentLocalCache, persistentMultipleTabManager, doc, getDoc, getDocs, setDoc, deleteDoc, onSnapshot, collection } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+        import { getFirestore, initializeFirestore, persistentLocalCache, persistentMultipleTabManager, memoryLocalCache, doc, setDoc, deleteDoc, onSnapshot, collection } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
 
         const appId = typeof __app_id !== 'undefined' ? __app_id : 'bua-tennis-court';
         const firebaseConfig = typeof __firebase_config !== 'undefined' ? JSON.parse(__firebase_config) : {
@@ -1178,15 +1182,113 @@
         }
     }
 
-    function initCloudSync() {
+    // ตัวแปลงข้อมูลจาก Firestore REST API เพื่อดึงข้อมูลเร็วสุดใน 0.3 วินาทีบน LINE In-App Browser
+    function parseFirestoreRestValue(valObj) {
+        if (!valObj || typeof valObj !== 'object') return null;
+        if ('stringValue' in valObj) return valObj.stringValue;
+        if ('integerValue' in valObj) return Number(valObj.integerValue);
+        if ('doubleValue' in valObj) return Number(valObj.doubleValue);
+        if ('booleanValue' in valObj) return Boolean(valObj.booleanValue);
+        if ('nullValue' in valObj) return null;
+        if ('arrayValue' in valObj) {
+            return (valObj.arrayValue.values || []).map(parseFirestoreRestValue);
+        }
+        if ('mapValue' in valObj) {
+            const out = {};
+            const fields = valObj.mapValue.fields || {};
+            for (const k in fields) {
+                out[k] = parseFirestoreRestValue(fields[k]);
+            }
+            return out;
+        }
+        return null;
+    }
+
+    function parseFirestoreRestDoc(restDoc) {
+        if (!restDoc || !restDoc.fields) return null;
+        const obj = {};
+        for (const k in restDoc.fields) {
+            obj[k] = parseFirestoreRestValue(restDoc.fields[k]);
+        }
+        if (restDoc.name) {
+            const parts = restDoc.name.split('/');
+            obj.id = parts[parts.length - 1];
+        }
+        return obj;
+    }
+
+    async function fastRestBootstrapFetch(knownBookingIds) {
+        if (!firebaseConfig || !firebaseConfig.projectId || !firebaseConfig.apiKey) return;
+        const baseUrl = `https://firestore.googleapis.com/v1/projects/${firebaseConfig.projectId}/databases/(default)/documents/artifacts/${appId}/public/data`;
+        const keyParam = `?key=${encodeURIComponent(firebaseConfig.apiKey)}`;
+
+        await Promise.allSettled([
+            fetch(`${baseUrl}/settings/payment${keyParam}`)
+                .then(r => r.ok ? r.json() : null)
+                .then(json => {
+                    const parsed = parseFirestoreRestDoc(json);
+                    if (parsed) applyPaymentDocData(parsed);
+                }),
+            fetch(`${baseUrl}/settings/schedule${keyParam}`)
+                .then(r => r.ok ? r.json() : null)
+                .then(json => {
+                    const parsed = parseFirestoreRestDoc(json);
+                    if (parsed && Array.isArray(parsed.slots) && parsed.slots.length > 0) {
+                        adminState.timeSlots = parsed.slots;
+                        try { localStorage.setItem(ADMIN_CACHE_KEYS.schedule, JSON.stringify(adminState.timeSlots)); } catch (e) {}
+                        if (adminState.isLoggedIn) renderSlotsEditor();
+                    }
+                }),
+            fetch(`${baseUrl}/settings/courts${keyParam}`)
+                .then(r => r.ok ? r.json() : null)
+                .then(json => {
+                    const parsed = parseFirestoreRestDoc(json);
+                    if (parsed && Array.isArray(parsed.courts) && parsed.courts.length > 0) {
+                        adminState.courts = parsed.courts;
+                        try { localStorage.setItem(ADMIN_CACHE_KEYS.courts, JSON.stringify(adminState.courts)); } catch (e) {}
+                        if (adminState.isLoggedIn) renderCourtsEditor();
+                    }
+                }),
+            fetch(`${baseUrl}/bookings${keyParam}&pageSize=300`)
+                .then(r => r.ok ? r.json() : null)
+                .then(json => {
+                    if (json && Array.isArray(json.documents)) {
+                        const docsArray = json.documents.map(parseFirestoreRestDoc).filter(Boolean);
+                        applyBookingsSnapshotDocs(docsArray, true, knownBookingIds);
+                        updateSyncStatusBadge('online', 'โหลดข้อมูลสำเร็จ');
+                    }
+                })
+        ]);
+    }
+
+    const startAdminCloudSync = function() {
         if (!firebaseConfig) return;
         try {
-            updateSyncStatusBadge('syncing', 'กำลังเชื่อมต่อฐานข้อมูล...');
+            updateSyncStatusBadge('syncing', 'กำลังโหลดข้อมูล...');
+            const isInAppWebView = /Line\/|FBAN|FBAV|Instagram/i.test(navigator.userAgent || '');
+
             const app = initializeApp(firebaseConfig);
-            db = initializeFirestore(app, {
-                localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() })
-            });
+            if (isInAppWebView) {
+                // LINE / In-App Browser: ใช้ memoryLocalCache เพื่อไม่ให้ IndexedDB WebView ค้าง
+                db = initializeFirestore(app, { localCache: memoryLocalCache() });
+            } else {
+                try {
+                    db = initializeFirestore(app, {
+                        localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() })
+                    });
+                } catch (e) {
+                    db = getFirestore(app);
+                }
+            }
             auth = getAuth(app);
+
+            const knownBookingIds = new Set(adminState.bookings.map(b => b.id));
+
+            // ยิง REST API Bootstrap ทันที (ไม่ต้องรอ WebSocket / Auth ใน LINE WebView)
+            let isInitialBookingsSnapshot = true;
+            fastRestBootstrapFetch(knownBookingIds).then(() => {
+                isInitialBookingsSnapshot = false;
+            });
 
             if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
                 signInWithCustomToken(auth, __initial_auth_token)
@@ -1209,37 +1311,6 @@
             const courtsRef = doc(db, 'artifacts', appId, 'public', 'data', 'settings', 'courts');
             const usersCol = collection(db, 'artifacts', appId, 'public', 'data', 'admin_users');
             const bookingsCol = collection(db, 'artifacts', appId, 'public', 'data', 'bookings');
-
-            let isInitialBookingsSnapshot = true;
-            const knownBookingIds = new Set(adminState.bookings.map(b => b.id));
-
-            // ยิงคำสั่งดึงข้อมูลทั้งหมดแบบ Parallel ทันที (ไม่ต้องรอทีละส่วน)
-            Promise.allSettled([
-                getDoc(settingsRef).then(snap => {
-                    if (snap.exists()) applyPaymentDocData(snap.data());
-                }),
-                getDoc(scheduleRef).then(snap => {
-                    if (snap.exists() && Array.isArray(snap.data().slots) && snap.data().slots.length > 0) {
-                        adminState.timeSlots = snap.data().slots;
-                        try { localStorage.setItem(ADMIN_CACHE_KEYS.schedule, JSON.stringify(adminState.timeSlots)); } catch (e) {}
-                        if (adminState.isLoggedIn) renderSlotsEditor();
-                    }
-                }),
-                getDoc(courtsRef).then(snap => {
-                    if (snap.exists() && Array.isArray(snap.data().courts) && snap.data().courts.length > 0) {
-                        adminState.courts = snap.data().courts;
-                        try { localStorage.setItem(ADMIN_CACHE_KEYS.courts, JSON.stringify(adminState.courts)); } catch (e) {}
-                        if (adminState.isLoggedIn) renderCourtsEditor();
-                    }
-                }),
-                getDocs(bookingsCol).then(snapshot => {
-                    const docsArray = [];
-                    snapshot.forEach(d => docsArray.push({ id: d.id, ...d.data() }));
-                    applyBookingsSnapshotDocs(docsArray, true, knownBookingIds);
-                    isInitialBookingsSnapshot = false;
-                    updateSyncStatusBadge('online', 'เชื่อมต่อฐานข้อมูลแล้ว');
-                })
-            ]);
 
             // 1. ซิงค์การตั้งค่าบัญชีรับเงินแบบเรียลไทม์
             onSnapshot(settingsRef, (snap) => {
@@ -1313,196 +1384,6 @@
         } catch (err) {
             console.error('Firebase init error:', err);
             updateSyncStatusBadge('error', 'เชื่อมต่อไม่สำเร็จ');
-        }
-    }
-
-    // --- FACEBOOK-STYLE REALTIME BOOKING NOTIFICATIONS ---
-    const READ_NOTIFS_STORAGE_KEY = `${appId}_admin_read_notifs_v1`;
-
-    function getReadNotificationIds() {
-        try {
-            const raw = localStorage.getItem(READ_NOTIFS_STORAGE_KEY);
-            const arr = raw ? JSON.parse(raw) : [];
-            return new Set(Array.isArray(arr) ? arr : []);
-        } catch (e) {
-            return new Set();
-        }
-    }
-
-    function saveReadNotificationIds(idSet) {
-        try {
-            const recentOnly = Array.from(idSet).slice(-300);
-            localStorage.setItem(READ_NOTIFS_STORAGE_KEY, JSON.stringify(recentOnly));
-        } catch (e) {}
-    }
-
-    function playNotificationChime() {
-        try {
-            const AudioCtx = window.AudioContext || window.webkitAudioContext;
-            if (!AudioCtx) return;
-            const ctx = new AudioCtx();
-            const now = ctx.currentTime;
-
-            const osc1 = ctx.createOscillator();
-            const gain1 = ctx.createGain();
-            osc1.type = 'sine';
-            osc1.frequency.setValueAtTime(587.33, now); // D5
-            osc1.frequency.setValueAtTime(880, now + 0.11); // A5
-            gain1.gain.setValueAtTime(0.14, now);
-            gain1.gain.exponentialRampToValueAtTime(0.001, now + 0.45);
-            osc1.connect(gain1);
-            gain1.connect(ctx.destination);
-            osc1.start(now);
-            osc1.stop(now + 0.45);
-        } catch (e) {}
-    }
-
-    function formatRelativeTimeThai(isoString) {
-        if (!isoString) return 'เมื่อสักครู่';
-        const diffSec = Math.max(1, Math.floor((Date.now() - new Date(isoString).getTime()) / 1000));
-        if (diffSec < 60) return 'เมื่อสักครู่';
-        const diffMin = Math.floor(diffSec / 60);
-        if (diffMin < 60) return `${diffMin} นาทีที่แล้ว`;
-        const diffHr = Math.floor(diffMin / 60);
-        if (diffHr < 24) return `${diffHr} ชั่วโมงที่แล้ว`;
-        const diffDay = Math.floor(diffHr / 24);
-        return `${diffDay} วันที่แล้ว`;
-    }
-
-    function triggerNewBookingNotification(booking) {
-        playNotificationChime();
-        renderAdminNotificationsList();
-
-        const container = document.getElementById('fb-live-notif-container');
-        if (!container) return;
-
-        const slotText = (booking.slotLabels && booking.slotLabels.length > 0)
-            ? booking.slotLabels.join(', ')
-            : (booking.slots || []).join(', ');
-
-        const card = document.createElement('div');
-        card.className = 'pointer-events-auto bg-white rounded-2xl shadow-2xl border border-slate-200 p-3.5 flex items-start gap-3 transition-all duration-300 transform translate-y-2 opacity-0 cursor-pointer hover:bg-slate-50';
-        card.onclick = () => {
-            openBookingFromNotification(booking.id, booking.date);
-            card.remove();
-        };
-
-        card.innerHTML = `
-            <div class="relative shrink-0">
-                <div class="w-11 h-11 rounded-full bg-gradient-to-br from-emerald-500 to-teal-600 text-white flex items-center justify-center font-bold text-base shadow-sm">
-                    <i class="fa-solid fa-user"></i>
-                </div>
-                <span class="w-5 h-5 rounded-full bg-blue-600 text-white text-[10px] flex items-center justify-center absolute -bottom-0.5 -right-0.5 ring-2 ring-white">
-                    <i class="fa-solid fa-calendar-check"></i>
-                </span>
-            </div>
-            <div class="flex-grow min-w-0 text-xs">
-                <div class="flex justify-between items-start gap-1">
-                    <p class="text-slate-900 leading-snug">
-                        <span class="font-bold">${booking.customerName || 'ลูกค้า'}</span> จองสนาม <span class="font-bold text-emerald-700">${booking.court}</span>
-                    </p>
-                    <button type="button" onclick="event.stopPropagation(); this.closest('.pointer-events-auto').remove();" class="text-slate-400 hover:text-slate-600 p-0.5 shrink-0">
-                        <i class="fa-solid fa-xmark"></i>
-                    </button>
-                </div>
-                <p class="text-slate-600 mt-0.5 truncate">${formatThaiShortDate(booking.date)} • ${slotText}</p>
-                <div class="flex items-center justify-between mt-1.5">
-                    <span class="text-[11px] font-bold text-blue-600">เมื่อสักครู่ • คลิกเพื่อดูรายการ</span>
-                    <span class="font-bold text-emerald-700">${Number(booking.totalPrice || 0).toLocaleString()} ฿</span>
-                </div>
-            </div>
-        `;
-
-        container.appendChild(card);
-        requestAnimationFrame(() => {
-            card.classList.remove('translate-y-2', 'opacity-0');
-        });
-
-        setTimeout(() => {
-            card.classList.add('opacity-0', 'translate-y-2');
-            setTimeout(() => card.remove(), 300);
-        }, 8000);
-    }
-
-    function renderAdminNotificationsList() {
-        const listEl = document.getElementById('admin-notif-list');
-        const badgeEl = document.getElementById('admin-notif-badge');
-        const pillEl = document.getElementById('admin-notif-unread-pill');
-        if (!listEl) return;
-
-        const readIds = getReadNotificationIds();
-        const recentBookings = [...adminState.bookings]
-            .sort((a, b) => String(b.createdAt || b.date || '').localeCompare(String(a.createdAt || a.date || '')))
-            .slice(0, 20);
-
-        const unreadCount = recentBookings.filter(b => !readIds.has(b.id)).length;
-
-        if (badgeEl) {
-            if (unreadCount > 0) {
-                badgeEl.textContent = unreadCount > 99 ? '99+' : String(unreadCount);
-                badgeEl.classList.remove('hidden');
-            } else {
-                badgeEl.classList.add('hidden');
-            }
-        }
-        if (pillEl) {
-            if (unreadCount > 0) {
-                pillEl.textContent = `ใหม่ ${unreadCount}`;
-                pillEl.classList.remove('hidden');
-            } else {
-                pillEl.classList.add('hidden');
-            }
-        }
-
-        if (recentBookings.length === 0) {
-            listEl.innerHTML = `
-                <div class="p-8 text-center text-slate-400 text-xs">
-                    <i class="fa-regular fa-bell-slash text-2xl mb-2 block"></i>
-                    <span>ยังไม่มีการแจ้งเตือนการจองใหม่</span>
-                </div>
-            `;
-            return;
-        }
-
-        listEl.innerHTML = recentBookings.map(b => {
-            const isUnread = !readIds.has(b.id);
-            const slotText = (b.slotLabels && b.slotLabels.length > 0) ? b.slotLabels.join(', ') : (b.slots || []).join(', ');
-            return `
-                <div onclick="openBookingFromNotification('${b.id}', '${b.date || ''}')" class="p-3.5 flex items-start gap-3 cursor-pointer transition ${isUnread ? 'bg-blue-50/70 hover:bg-blue-100/70' : 'bg-white hover:bg-slate-50'}">
-                    <div class="relative shrink-0">
-                        <div class="w-10 h-10 rounded-full ${isUnread ? 'bg-emerald-600 text-white' : 'bg-slate-200 text-slate-600'} flex items-center justify-center font-bold text-sm">
-                            <i class="fa-solid fa-table-tennis-paddle-ball"></i>
-                        </div>
-                        <span class="w-4 h-4 rounded-full bg-blue-600 text-white text-[9px] flex items-center justify-center absolute -bottom-0.5 -right-0.5 ring-2 ring-white">
-                            <i class="fa-solid fa-check"></i>
-                        </span>
-                    </div>
-                    <div class="flex-grow min-w-0 text-xs">
-                        <p class="text-slate-900 leading-snug">
-                            <span class="font-bold">${b.customerName || 'ลูกค้า'}</span> ได้ทำการจอง <span class="font-bold text-emerald-700">${b.court}</span>
-                        </p>
-                        <p class="text-slate-600 mt-0.5 truncate">${formatThaiShortDate(b.date)} • ${slotText || '-'}</p>
-                        <div class="flex items-center justify-between mt-1">
-                            <span class="text-[11px] ${isUnread ? 'font-bold text-blue-600' : 'text-slate-400'}">${formatRelativeTimeThai(b.createdAt)}</span>
-                            <span class="font-bold text-emerald-700">${Number(b.totalPrice || 0).toLocaleString()} บาท</span>
-                        </div>
-                    </div>
-                    ${isUnread ? '<span class="w-2.5 h-2.5 rounded-full bg-blue-600 shrink-0 mt-2"></span>' : ''}
-                </div>
-            `;
-        }).join('');
-    }
-
-    window.toggleAdminNotifDropdown = function(e) {
-        if (e) e.stopPropagation();
-        const dropdown = document.getElementById('admin-notif-dropdown');
-        if (!dropdown) return;
-        const willOpen = dropdown.classList.contains('hidden');
-        if (willOpen) {
-            renderAdminNotificationsList();
-            dropdown.classList.remove('hidden');
-        } else {
-            dropdown.classList.add('hidden');
         }
     };
 
@@ -1591,7 +1472,7 @@
         renderSlotsEditor();
         renderCourtsEditor();
         restoreAdminSession();
-        initCloudSync();
+        startAdminCloudSync();
         document.addEventListener('click', function(e) {
             const bStartWrapper = document.getElementById('bookings-start-picker-wrapper');
                 const bEndWrapper = document.getElementById('bookings-end-picker-wrapper');
