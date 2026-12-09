@@ -1862,6 +1862,8 @@
 
             container.innerHTML = matches.map(b => {
                 const slotText = (b.slotLabels && b.slotLabels.length > 0) ? b.slotLabels.join(', ') : (b.slots || []).join(', ');
+                const cleanNote = (b.note !== undefined && b.note !== null) ? String(b.note).trim() : '';
+                const hasValidNote = cleanNote !== '' && cleanNote !== '-';
                 return `
                     <div class="bg-slate-50 border border-slate-200 rounded-2xl p-5 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
                         <div class="space-y-1.5">
@@ -1872,7 +1874,7 @@
                             </div>
                             <p class="font-bold text-base text-slate-900">${b.customerName} <span class="text-xs font-normal text-slate-500">(${t('phonePrefix')} ${b.customerPhone})</span></p>
                             <p class="text-xs text-slate-700"><span class="font-semibold text-slate-500">${t('timeSlotLabel')}:</span> ${slotText}</p>
-                            ${b.note ? `<p class="text-xs text-amber-700"><i class="fa-regular fa-note-sticky mr-1"></i>${b.note}</p>` : ''}
+                            ${hasValidNote ? `<p class="text-xs text-amber-700"><i class="fa-regular fa-note-sticky mr-1"></i>${cleanNote}</p>` : ''}
                         </div>
                         <div class="flex sm:flex-col items-center sm:items-end justify-between w-full sm:w-auto gap-3 border-t sm:border-t-0 pt-3 sm:pt-0 border-slate-200">
                             <div class="text-left sm:text-right">
