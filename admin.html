@@ -474,6 +474,32 @@
                         <i class="fa-solid fa-lock text-amber-400"></i>
                         <span>สำหรับผู้ดูแลระบบ</span>
                     </div>
+                    <!-- Facebook-style Notification Bell -->
+                    <div id="admin-notif-wrapper" class="hidden relative">
+                        <button type="button" onclick="toggleAdminNotifDropdown(event)" class="relative w-10 h-10 rounded-full bg-slate-800 hover:bg-slate-700 text-slate-200 hover:text-white flex items-center justify-center transition border border-slate-700 cursor-pointer" title="การแจ้งเตือนการจองใหม่">
+                            <i class="fa-solid fa-bell text-base"></i>
+                            <span id="admin-notif-badge" class="hidden absolute -top-1 -right-1 min-w-[20px] h-5 px-1.5 rounded-full bg-rose-600 text-white text-[11px] font-bold flex items-center justify-center shadow-md ring-2 ring-slate-900">0</span>
+                        </button>
+
+                        <!-- Dropdown Panel -->
+                        <div id="admin-notif-dropdown" onclick="event.stopPropagation()" class="hidden absolute right-0 mt-2.5 w-80 sm:w-96 bg-white text-slate-800 rounded-2xl shadow-2xl border border-slate-200 overflow-hidden z-50">
+                            <div class="px-4 py-3 bg-slate-50 border-b border-slate-200 flex justify-between items-center">
+                                <div class="flex items-center gap-2">
+                                    <h4 class="font-bold text-sm text-slate-900">การแจ้งเตือน</h4>
+                                    <span id="admin-notif-unread-pill" class="hidden px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-100 text-rose-700">ใหม่ 0</span>
+                                </div>
+                                <button type="button" onclick="markAllNotificationsAsRead()" class="text-[11px] font-semibold text-blue-600 hover:text-blue-800 hover:underline transition">
+                                    อ่านทั้งหมดแล้ว
+                                </button>
+                            </div>
+                            <div id="admin-notif-list" class="max-h-96 overflow-y-auto divide-y divide-slate-100">
+                                <div class="p-8 text-center text-slate-400 text-xs">
+                                    <i class="fa-regular fa-bell-slash text-2xl mb-2 block"></i>
+                                    <span>ยังไม่มีการแจ้งเตือนการจองใหม่</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
                     <button id="header-logout-btn" onclick="handleAdminLogout()" class="hidden px-3.5 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-semibold text-xs transition shadow-sm items-center gap-1.5 cursor-pointer">
                         <i class="fa-solid fa-right-from-bracket"></i>
                         <span>ออกจากระบบ</span>
@@ -482,6 +508,9 @@
             </div>
         </div>
     </header>
+
+    <!-- Facebook-style Bottom-Left Live Popup Container -->
+    <div id="fb-live-notif-container" class="fixed bottom-4 left-4 z-[90] flex flex-col gap-2.5 max-w-sm w-[calc(100vw-2rem)] pointer-events-none"></div>
 
     <!-- MAIN CONTENT -->
     <main class="flex-grow py-6 px-4">
@@ -899,6 +928,7 @@
                         logoutBtn.classList.remove('hidden');
                         logoutBtn.classList.add('inline-flex');
                     }
+                    document.getElementById('admin-notif-wrapper')?.classList.remove('hidden');
                 } else {
                     document.getElementById('admin-login-box')?.classList.remove('hidden');
                     document.getElementById('admin-dashboard-box')?.classList.add('hidden');
@@ -907,6 +937,7 @@
                         logoutBtn.classList.add('hidden');
                         logoutBtn.classList.remove('inline-flex');
                     }
+                    document.getElementById('admin-notif-wrapper')?.classList.add('hidden');
                 }
             } catch (e) {
                 document.getElementById('admin-login-box')?.classList.remove('hidden');
@@ -1235,20 +1266,38 @@
             }, (err) => console.error('Admin users sync error:', err));
 
             // 2. ซิงค์รายการจองทั้งหมดแบบเรียลไทม์ทันที
+            let isInitialBookingsSnapshot = true;
+            const knownBookingIds = new Set(adminState.bookings.map(b => b.id));
+
             const bookingsCol = collection(db, 'artifacts', appId, 'public', 'data', 'bookings');
             onSnapshot(bookingsCol, (snapshot) => {
                 const loaded = [];
+                const newlyArrived = [];
+
                 snapshot.forEach((docSnap) => {
-                    loaded.push({ id: docSnap.id, ...docSnap.data() });
+                    const item = { id: docSnap.id, ...docSnap.data() };
+                    loaded.push(item);
+                    if (!isInitialBookingsSnapshot && !knownBookingIds.has(item.id)) {
+                        newlyArrived.push(item);
+                    }
+                    knownBookingIds.add(item.id);
                 });
+
+                isInitialBookingsSnapshot = false;
                 adminState.bookings = loaded;
                 try {
                     const slimBookings = loaded.map(({ slipUrl, ...rest }) => rest);
                     localStorage.setItem(ADMIN_CACHE_KEYS.bookings, JSON.stringify(slimBookings));
                 } catch (e) {}
+
+                if (newlyArrived.length > 0 && adminState.isLoggedIn) {
+                    newlyArrived.forEach(newBk => triggerNewBookingNotification(newBk));
+                }
+
                 if (adminState.isLoggedIn) {
                     runAutoSlipCleanup();
                     renderAdminBookingsList();
+                    renderAdminNotificationsList();
                     renderAdminStatsAndCharts();
                     if (!document.getElementById('statement-modal').classList.contains('hidden')) {
                         renderBankStatement();
@@ -1260,6 +1309,220 @@
             console.error('Firebase init error:', err);
         }
     }
+
+    // --- FACEBOOK-STYLE REALTIME BOOKING NOTIFICATIONS ---
+    const READ_NOTIFS_STORAGE_KEY = `${appId}_admin_read_notifs_v1`;
+
+    function getReadNotificationIds() {
+        try {
+            const raw = localStorage.getItem(READ_NOTIFS_STORAGE_KEY);
+            const arr = raw ? JSON.parse(raw) : [];
+            return new Set(Array.isArray(arr) ? arr : []);
+        } catch (e) {
+            return new Set();
+        }
+    }
+
+    function saveReadNotificationIds(idSet) {
+        try {
+            const recentOnly = Array.from(idSet).slice(-300);
+            localStorage.setItem(READ_NOTIFS_STORAGE_KEY, JSON.stringify(recentOnly));
+        } catch (e) {}
+    }
+
+    function playNotificationChime() {
+        try {
+            const AudioCtx = window.AudioContext || window.webkitAudioContext;
+            if (!AudioCtx) return;
+            const ctx = new AudioCtx();
+            const now = ctx.currentTime;
+
+            const osc1 = ctx.createOscillator();
+            const gain1 = ctx.createGain();
+            osc1.type = 'sine';
+            osc1.frequency.setValueAtTime(587.33, now); // D5
+            osc1.frequency.setValueAtTime(880, now + 0.11); // A5
+            gain1.gain.setValueAtTime(0.14, now);
+            gain1.gain.exponentialRampToValueAtTime(0.001, now + 0.45);
+            osc1.connect(gain1);
+            gain1.connect(ctx.destination);
+            osc1.start(now);
+            osc1.stop(now + 0.45);
+        } catch (e) {}
+    }
+
+    function formatRelativeTimeThai(isoString) {
+        if (!isoString) return 'เมื่อสักครู่';
+        const diffSec = Math.max(1, Math.floor((Date.now() - new Date(isoString).getTime()) / 1000));
+        if (diffSec < 60) return 'เมื่อสักครู่';
+        const diffMin = Math.floor(diffSec / 60);
+        if (diffMin < 60) return `${diffMin} นาทีที่แล้ว`;
+        const diffHr = Math.floor(diffMin / 60);
+        if (diffHr < 24) return `${diffHr} ชั่วโมงที่แล้ว`;
+        const diffDay = Math.floor(diffHr / 24);
+        return `${diffDay} วันที่แล้ว`;
+    }
+
+    function triggerNewBookingNotification(booking) {
+        playNotificationChime();
+        renderAdminNotificationsList();
+
+        const container = document.getElementById('fb-live-notif-container');
+        if (!container) return;
+
+        const slotText = (booking.slotLabels && booking.slotLabels.length > 0)
+            ? booking.slotLabels.join(', ')
+            : (booking.slots || []).join(', ');
+
+        const card = document.createElement('div');
+        card.className = 'pointer-events-auto bg-white rounded-2xl shadow-2xl border border-slate-200 p-3.5 flex items-start gap-3 transition-all duration-300 transform translate-y-2 opacity-0 cursor-pointer hover:bg-slate-50';
+        card.onclick = () => {
+            openBookingFromNotification(booking.id, booking.date);
+            card.remove();
+        };
+
+        card.innerHTML = `
+            <div class="relative shrink-0">
+                <div class="w-11 h-11 rounded-full bg-gradient-to-br from-emerald-500 to-teal-600 text-white flex items-center justify-center font-bold text-base shadow-sm">
+                    <i class="fa-solid fa-user"></i>
+                </div>
+                <span class="w-5 h-5 rounded-full bg-blue-600 text-white text-[10px] flex items-center justify-center absolute -bottom-0.5 -right-0.5 ring-2 ring-white">
+                    <i class="fa-solid fa-calendar-check"></i>
+                </span>
+            </div>
+            <div class="flex-grow min-w-0 text-xs">
+                <div class="flex justify-between items-start gap-1">
+                    <p class="text-slate-900 leading-snug">
+                        <span class="font-bold">${booking.customerName || 'ลูกค้า'}</span> จองสนาม <span class="font-bold text-emerald-700">${booking.court}</span>
+                    </p>
+                    <button type="button" onclick="event.stopPropagation(); this.closest('.pointer-events-auto').remove();" class="text-slate-400 hover:text-slate-600 p-0.5 shrink-0">
+                        <i class="fa-solid fa-xmark"></i>
+                    </button>
+                </div>
+                <p class="text-slate-600 mt-0.5 truncate">${formatThaiShortDate(booking.date)} • ${slotText}</p>
+                <div class="flex items-center justify-between mt-1.5">
+                    <span class="text-[11px] font-bold text-blue-600">เมื่อสักครู่ • คลิกเพื่อดูรายการ</span>
+                    <span class="font-bold text-emerald-700">${Number(booking.totalPrice || 0).toLocaleString()} ฿</span>
+                </div>
+            </div>
+        `;
+
+        container.appendChild(card);
+        requestAnimationFrame(() => {
+            card.classList.remove('translate-y-2', 'opacity-0');
+        });
+
+        setTimeout(() => {
+            card.classList.add('opacity-0', 'translate-y-2');
+            setTimeout(() => card.remove(), 300);
+        }, 8000);
+    }
+
+    function renderAdminNotificationsList() {
+        const listEl = document.getElementById('admin-notif-list');
+        const badgeEl = document.getElementById('admin-notif-badge');
+        const pillEl = document.getElementById('admin-notif-unread-pill');
+        if (!listEl) return;
+
+        const readIds = getReadNotificationIds();
+        const recentBookings = [...adminState.bookings]
+            .sort((a, b) => String(b.createdAt || b.date || '').localeCompare(String(a.createdAt || a.date || '')))
+            .slice(0, 20);
+
+        const unreadCount = recentBookings.filter(b => !readIds.has(b.id)).length;
+
+        if (badgeEl) {
+            if (unreadCount > 0) {
+                badgeEl.textContent = unreadCount > 99 ? '99+' : String(unreadCount);
+                badgeEl.classList.remove('hidden');
+            } else {
+                badgeEl.classList.add('hidden');
+            }
+        }
+        if (pillEl) {
+            if (unreadCount > 0) {
+                pillEl.textContent = `ใหม่ ${unreadCount}`;
+                pillEl.classList.remove('hidden');
+            } else {
+                pillEl.classList.add('hidden');
+            }
+        }
+
+        if (recentBookings.length === 0) {
+            listEl.innerHTML = `
+                <div class="p-8 text-center text-slate-400 text-xs">
+                    <i class="fa-regular fa-bell-slash text-2xl mb-2 block"></i>
+                    <span>ยังไม่มีการแจ้งเตือนการจองใหม่</span>
+                </div>
+            `;
+            return;
+        }
+
+        listEl.innerHTML = recentBookings.map(b => {
+            const isUnread = !readIds.has(b.id);
+            const slotText = (b.slotLabels && b.slotLabels.length > 0) ? b.slotLabels.join(', ') : (b.slots || []).join(', ');
+            return `
+                <div onclick="openBookingFromNotification('${b.id}', '${b.date || ''}')" class="p-3.5 flex items-start gap-3 cursor-pointer transition ${isUnread ? 'bg-blue-50/70 hover:bg-blue-100/70' : 'bg-white hover:bg-slate-50'}">
+                    <div class="relative shrink-0">
+                        <div class="w-10 h-10 rounded-full ${isUnread ? 'bg-emerald-600 text-white' : 'bg-slate-200 text-slate-600'} flex items-center justify-center font-bold text-sm">
+                            <i class="fa-solid fa-table-tennis-paddle-ball"></i>
+                        </div>
+                        <span class="w-4 h-4 rounded-full bg-blue-600 text-white text-[9px] flex items-center justify-center absolute -bottom-0.5 -right-0.5 ring-2 ring-white">
+                            <i class="fa-solid fa-check"></i>
+                        </span>
+                    </div>
+                    <div class="flex-grow min-w-0 text-xs">
+                        <p class="text-slate-900 leading-snug">
+                            <span class="font-bold">${b.customerName || 'ลูกค้า'}</span> ได้ทำการจอง <span class="font-bold text-emerald-700">${b.court}</span>
+                        </p>
+                        <p class="text-slate-600 mt-0.5 truncate">${formatThaiShortDate(b.date)} • ${slotText || '-'}</p>
+                        <div class="flex items-center justify-between mt-1">
+                            <span class="text-[11px] ${isUnread ? 'font-bold text-blue-600' : 'text-slate-400'}">${formatRelativeTimeThai(b.createdAt)}</span>
+                            <span class="font-bold text-emerald-700">${Number(b.totalPrice || 0).toLocaleString()} บาท</span>
+                        </div>
+                    </div>
+                    ${isUnread ? '<span class="w-2.5 h-2.5 rounded-full bg-blue-600 shrink-0 mt-2"></span>' : ''}
+                </div>
+            `;
+        }).join('');
+    }
+
+    window.toggleAdminNotifDropdown = function(e) {
+        if (e) e.stopPropagation();
+        const dropdown = document.getElementById('admin-notif-dropdown');
+        if (!dropdown) return;
+        const willOpen = dropdown.classList.contains('hidden');
+        if (willOpen) {
+            renderAdminNotificationsList();
+            dropdown.classList.remove('hidden');
+        } else {
+            dropdown.classList.add('hidden');
+        }
+    };
+
+    window.markAllNotificationsAsRead = function() {
+        const readIds = getReadNotificationIds();
+        adminState.bookings.forEach(b => readIds.add(b.id));
+        saveReadNotificationIds(readIds);
+        renderAdminNotificationsList();
+    };
+
+    window.openBookingFromNotification = function(bookingId, bookingDate) {
+        const readIds = getReadNotificationIds();
+        readIds.add(bookingId);
+        saveReadNotificationIds(readIds);
+        renderAdminNotificationsList();
+
+        document.getElementById('admin-notif-dropdown')?.classList.add('hidden');
+
+        // ค้นหารหัสจองนั้นเพื่อให้แสดงขึ้นทันทีแม้เป็นวันล่วงหน้า
+        const searchInput = document.getElementById('bookings-search-input');
+        if (searchInput) {
+            searchInput.value = bookingId;
+            handleAdminBookingsSearch();
+        }
+        document.getElementById('admin-bookings-list')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    };
 
     const ADMIN_SESSION_STORAGE_KEY = `${appId}_admin_session_v1`;
 
@@ -1297,6 +1560,7 @@
                     logoutBtn.classList.remove('hidden');
                     logoutBtn.classList.add('inline-flex');
                 }
+                document.getElementById('admin-notif-wrapper')?.classList.remove('hidden');
 
                 applyRolePermissions();
                 populateSettingsForm();
@@ -1305,6 +1569,7 @@
                 renderSystemUsersList();
                 closeUserEditorModal();
                 setAdminFilterToday();
+                renderAdminNotificationsList();
                 runAutoSlipCleanup();
                 renderAdminStatsAndCharts();
                 return true;
@@ -1326,6 +1591,7 @@
                 const bEndWrapper = document.getElementById('bookings-end-picker-wrapper');
                 const cStartWrapper = document.getElementById('chart-start-picker-wrapper');
                 const cEndWrapper = document.getElementById('chart-end-picker-wrapper');
+                const notifWrapper = document.getElementById('admin-notif-wrapper');
 
                 if (bStartWrapper && !bStartWrapper.contains(e.target)) {
                     document.getElementById('bookings-start-calendar-dropdown')?.classList.add('hidden');
@@ -1338,6 +1604,9 @@
                 }
                 if (cEndWrapper && !cEndWrapper.contains(e.target)) {
                     document.getElementById('chart-end-calendar-dropdown')?.classList.add('hidden');
+                }
+                if (notifWrapper && !notifWrapper.contains(e.target)) {
+                    document.getElementById('admin-notif-dropdown')?.classList.add('hidden');
                 }
             });
         };
@@ -1370,6 +1639,7 @@
                     logoutBtn.classList.remove('hidden');
                     logoutBtn.classList.add('inline-flex');
                 }
+                document.getElementById('admin-notif-wrapper')?.classList.remove('hidden');
 
                 applyRolePermissions();
                 populateSettingsForm();
@@ -1378,6 +1648,7 @@
                 renderSystemUsersList();
                 closeUserEditorModal();
                 setAdminFilterToday();
+                renderAdminNotificationsList();
                 runAutoSlipCleanup();
                 renderAdminStatsAndCharts();
                 showToast(`ยินดีต้อนรับ ${matchedUser.displayName || matchedUser.username}`, 'success');
@@ -1439,6 +1710,8 @@
                         logoutBtn.classList.add('hidden');
                         logoutBtn.classList.remove('inline-flex');
                     }
+                    document.getElementById('admin-notif-wrapper')?.classList.add('hidden');
+                    document.getElementById('admin-notif-dropdown')?.classList.add('hidden');
                     showToast('ออกจากระบบเรียบร้อยแล้ว', 'info');
                 }
             );
