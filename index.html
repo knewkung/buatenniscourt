@@ -524,7 +524,7 @@
     <script type="module">
         import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
         import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
-        import { getFirestore, initializeFirestore, persistentLocalCache, persistentMultipleTabManager, memoryLocalCache, doc, getDoc, setDoc, onSnapshot, collection } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+        import { getFirestore, initializeFirestore, persistentLocalCache, persistentMultipleTabManager, memoryLocalCache, doc, getDoc, getDocs, setDoc, onSnapshot, collection } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
 
         const appId = typeof __app_id !== 'undefined' ? __app_id : 'bua-tennis-court';
         const firebaseConfig = typeof __firebase_config !== 'undefined' ? JSON.parse(__firebase_config) : {
@@ -1020,10 +1020,37 @@
         }
 
         function normalizeCourtIdentifier(courtVal) {
-            const raw = String(courtVal || '').trim();
-            if (raw === 'Court 1' || raw === 'สนาม 1' || raw === 'สนาม A') return 'Court A';
-            if (raw === 'Court 2' || raw === 'สนาม 2' || raw === 'สนาม B') return 'Court B';
-            if (raw === 'Court 3' || raw === 'สนาม 3' || raw === 'สนาม C') return 'Court C';
+            const raw = String(courtVal || '').trim().toLowerCase().replace(/\s+/g, '');
+            if (!raw) return '';
+            if (raw === 'courta' || raw === 'court1' || raw === 'สนาม1' || raw === 'สนามa' || raw === 'a' || raw === '1') return 'Court A';
+            if (raw === 'courtb' || raw === 'court2' || raw === 'สนาม2' || raw === 'สนามb' || raw === 'b' || raw === '2') return 'Court B';
+            if (raw === 'courtc' || raw === 'court3' || raw === 'สนาม3' || raw === 'สนามc' || raw === 'c' || raw === '3') return 'Court C';
+            // เทียบกับรายชื่อสนามที่ตั้งค่าไว้ในระบบ (ทั้ง id, name, labelTh)
+            const matched = (appState.courts || []).find(c =>
+                String(c.id || '').trim().toLowerCase().replace(/\s+/g, '') === raw ||
+                String(c.name || '').trim().toLowerCase().replace(/\s+/g, '') === raw ||
+                String(c.labelTh || '').trim().toLowerCase().replace(/\s+/g, '') === raw
+            );
+            return matched ? (matched.id || matched.name) : String(courtVal || '').trim();
+        }
+
+        function normalizeDateIdentifier(dateVal) {
+            const raw = String(dateVal || '').trim();
+            if (!raw) return '';
+            // กรณีเก็บเป็น YYYY-MM-DD หรือ YYYY-MM-DDTHH:mm...
+            const isoMatch = raw.match(/^(\d{4})[-/](\d{1,2})[-/](\d{1,2})/);
+            if (isoMatch) {
+                let y = parseInt(isoMatch[1], 10);
+                if (y > 2400) y -= 543;
+                return `${y}-${String(isoMatch[2]).padStart(2, '0')}-${String(isoMatch[3]).padStart(2, '0')}`;
+            }
+            // กรณีเก็บเป็น DD/MM/YYYY
+            const dmyMatch = raw.match(/^(\d{1,2})[-/](\d{1,2})[-/](\d{4})/);
+            if (dmyMatch) {
+                let y = parseInt(dmyMatch[3], 10);
+                if (y > 2400) y -= 543;
+                return `${y}-${String(dmyMatch[2]).padStart(2, '0')}-${String(dmyMatch[1]).padStart(2, '0')}`;
+            }
             return raw;
         }
 
@@ -1122,21 +1149,30 @@
             const bookedIdSet = new Set();
             const bookedTimeKeySet = new Set();
             const targetCourtNorm = normalizeCourtIdentifier(appState.selectedCourt);
+            const targetDateNorm = normalizeDateIdentifier(appState.selectedDate);
 
             appState.bookings.forEach(b => {
-                if (b.date === appState.selectedDate && normalizeCourtIdentifier(b.court) === targetCourtNorm) {
-                    (b.slots || []).forEach(s => {
+                const bDateNorm = normalizeDateIdentifier(b.date);
+                const bCourtNorm = normalizeCourtIdentifier(b.court);
+                if (bDateNorm === targetDateNorm && bCourtNorm === targetCourtNorm) {
+                    const slotList = Array.isArray(b.slots) ? b.slots : (b.slot ? [b.slot] : []);
+                    const labelList = Array.isArray(b.slotLabels) ? b.slotLabels : [];
+                    slotList.forEach(s => {
                         bookedIdSet.add(String(s).trim());
                         bookedTimeKeySet.add(normalizeSlotTimeKey(s));
                     });
-                    (b.slotLabels || []).forEach(lbl => {
+                    labelList.forEach(lbl => {
+                        bookedIdSet.add(String(lbl).trim());
                         bookedTimeKeySet.add(normalizeSlotTimeKey(lbl));
                     });
                 }
             });
 
             const renderSlotBtn = (slot) => {
-                const isBooked = bookedIdSet.has(String(slot.id).trim()) || bookedTimeKeySet.has(normalizeSlotTimeKey(slot.label));
+                const isBooked = bookedIdSet.has(String(slot.id).trim()) ||
+                    bookedIdSet.has(String(slot.label).trim()) ||
+                    bookedTimeKeySet.has(normalizeSlotTimeKey(slot.id)) ||
+                    bookedTimeKeySet.has(normalizeSlotTimeKey(slot.label));
                 const isPast = isSlotPastForToday(slot.label);
                 const isSelected = appState.selectedSlotIds.includes(slot.id);
 
@@ -1541,13 +1577,14 @@
             const total = calculateTotalBookingPrice();
 
             const targetCourtNorm = normalizeCourtIdentifier(appState.selectedCourt);
+            const targetDateNorm = normalizeDateIdentifier(appState.selectedDate);
             const selectedTimeKeys = new Set(appState.selectedSlotIds.map(sid => {
                 const found = appState.timeSlots.find(s => s.id === sid);
                 return normalizeSlotTimeKey(found ? found.label : sid);
             }));
 
             const conflict = appState.bookings.some(b => {
-                if (b.date !== appState.selectedDate || normalizeCourtIdentifier(b.court) !== targetCourtNorm) return false;
+                if (normalizeDateIdentifier(b.date) !== targetDateNorm || normalizeCourtIdentifier(b.court) !== targetCourtNorm) return false;
                 const bIds = (b.slots || []).map(s => String(s).trim());
                 const bKeys = [
                     ...(b.slots || []).map(s => normalizeSlotTimeKey(s)),
@@ -2295,6 +2332,16 @@
                             renderSearchResultsForPhone(phoneVal);
                         }
                     }, (err) => console.warn('Bookings listener warning:', err));
+
+                    // บังคับดึงข้อมูลล่าสุดจาก Server 1 รอบทันทีเผื่อ Cache ของเครื่องไม่อัปเดต
+                    getDocs(bookingsCol).then((snap) => {
+                        const fresh = [];
+                        snap.forEach((docSnap) => fresh.push({ id: docSnap.id, ...docSnap.data() }));
+                        if (fresh.length > 0) {
+                            appState.bookings = fresh;
+                            renderTimeSlots();
+                        }
+                    }).catch(() => {});
                 };
 
                 const authPromise = (typeof __initial_auth_token !== 'undefined' && __initial_auth_token)
