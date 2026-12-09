@@ -14,8 +14,8 @@
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Prompt:wght@300;400;500;600;700&display=swap" rel="stylesheet">
     <!-- Font Awesome Icons -->
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-    <!-- Chart.js (ใช้ defer เพื่อไม่ให้บล็อกการเปิดหน้าเว็บใน LINE) -->
-    <script src="https://cdn.jsdelivr.net/npm/chart.js" defer></script>
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <style>
         body {
             font-family: 'Prompt', 'Inter', sans-serif;
@@ -3309,7 +3309,11 @@
             const values = sortedKeys.map(k => grouped[k]);
 
             const canvas = document.getElementById('revenue-chart');
-            if (!canvas || typeof Chart === 'undefined') return;
+            if (!canvas) return;
+            if (typeof Chart === 'undefined') {
+                setTimeout(() => renderAdminStatsAndCharts(), 250);
+                return;
+            }
             const ctx = canvas.getContext('2d');
 
             if (revenueChartInstance) {
