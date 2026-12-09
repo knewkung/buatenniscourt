@@ -474,6 +474,10 @@
                         <i class="fa-solid fa-lock text-amber-400"></i>
                         <span>สำหรับผู้ดูแลระบบ</span>
                     </div>
+                    <button id="header-logout-btn" onclick="handleAdminLogout()" class="hidden px-3.5 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-semibold text-xs transition shadow-sm items-center gap-1.5 cursor-pointer">
+                        <i class="fa-solid fa-right-from-bracket"></i>
+                        <span>ออกจากระบบ</span>
+                    </button>
                 </div>
             </div>
         </div>
@@ -533,12 +537,6 @@
                         </div>
                         <p id="dashboard-subtitle-role" class="text-xs text-slate-500">จัดการรายการจองสนาม ตรวจสอบรายได้ และตั้งค่าระบบ</p>
                     </div>
-                </div>
-                <div class="flex items-center gap-2">
-                    <button onclick="handleAdminLogout()" class="px-4 py-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-600 font-semibold text-xs sm:text-sm transition flex items-center gap-2">
-                        <i class="fa-solid fa-right-from-bracket"></i>
-                        <span>ออกจากระบบ</span>
-                    </button>
                 </div>
             </div>
 
@@ -896,9 +894,19 @@
                 if (parsed && parsed.username) {
                     document.getElementById('admin-login-box')?.classList.add('hidden');
                     document.getElementById('admin-dashboard-box')?.classList.remove('hidden');
+                    const logoutBtn = document.getElementById('header-logout-btn');
+                    if (logoutBtn) {
+                        logoutBtn.classList.remove('hidden');
+                        logoutBtn.classList.add('inline-flex');
+                    }
                 } else {
                     document.getElementById('admin-login-box')?.classList.remove('hidden');
                     document.getElementById('admin-dashboard-box')?.classList.add('hidden');
+                    const logoutBtn = document.getElementById('header-logout-btn');
+                    if (logoutBtn) {
+                        logoutBtn.classList.add('hidden');
+                        logoutBtn.classList.remove('inline-flex');
+                    }
                 }
             } catch (e) {
                 document.getElementById('admin-login-box')?.classList.remove('hidden');
@@ -1071,122 +1079,189 @@
                     canvas.height = h;
                     const ctx = canvas.getContext('2d');
                     ctx.drawImage(img, 0, 0, w, h);
-                    resolve(canvas.toDataURL('image/png', quality));
-                };
-                img.onerror = () => resolve(dataUrl);
-                img.src = dataUrl;
-            });
-        }
+                resolve(canvas.toDataURL('image/png', quality));
+            };
+            img.onerror = () => resolve(dataUrl);
+            img.src = dataUrl;
+        });
+    }
 
-        async function initCloudSync() {
-            if (!firebaseConfig) return;
-            try {
-                const app = initializeApp(firebaseConfig);
-                db = getFirestore(app);
-                auth = getAuth(app);
+    const ADMIN_CACHE_KEYS = {
+        payment: `${appId}_admin_cache_payment_v1`,
+        schedule: `${appId}_admin_cache_schedule_v1`,
+        courts: `${appId}_admin_cache_courts_v1`,
+        users: `${appId}_admin_cache_users_v1`,
+        bookings: `${appId}_admin_cache_bookings_v1`
+    };
 
-                if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
-                    const cred = await signInWithCustomToken(auth, __initial_auth_token);
-                    currentUser = cred.user;
-                } else {
-                    const cred = await signInAnonymously(auth);
-                    currentUser = cred.user;
+    function loadAdminCachedDataInstantly() {
+        try {
+            const cPayment = localStorage.getItem(ADMIN_CACHE_KEYS.payment);
+            if (cPayment) {
+                const parsed = JSON.parse(cPayment);
+                if (!parsed.qrCodeUrl || parsed.qrCodeUrl.startsWith('messageImage_')) {
+                    parsed.qrCodeUrl = DEFAULT_QR;
                 }
-
-                if (!currentUser) return;
-
-                // 1. ซิงค์การตั้งค่าบัญชีรับเงินจากฐานข้อมูล
-                const settingsRef = doc(db, 'artifacts', appId, 'public', 'data', 'settings', 'payment');
-                onSnapshot(settingsRef, (snap) => {
-                    if (snap.exists()) {
-                        const data = snap.data();
-                        if (!data.qrCodeUrl || data.qrCodeUrl.startsWith('messageImage_')) {
-                            data.qrCodeUrl = DEFAULT_QR;
-                        }
-                        adminState.paymentSettings = { ...DEFAULT_SETTINGS, ...data };
-                        if (adminState.isLoggedIn) {
-                            populateSettingsForm();
-                        }
-                    }
-                }, (err) => console.error('Settings sync error:', err));
-
-                // 1.5 ซิงค์ตารางรอบเวลาและราคา
-                const scheduleRef = doc(db, 'artifacts', appId, 'public', 'data', 'settings', 'schedule');
-                onSnapshot(scheduleRef, (snap) => {
-                    if (snap.exists() && Array.isArray(snap.data().slots) && snap.data().slots.length > 0) {
-                        adminState.timeSlots = snap.data().slots;
-                        if (adminState.isLoggedIn) {
-                            renderSlotsEditor();
-                        }
-                    }
-                }, (err) => console.error('Schedule sync error:', err));
-
-                // 1.55 ซิงค์รายการสนาม (Courts)
-                const courtsRef = doc(db, 'artifacts', appId, 'public', 'data', 'settings', 'courts');
-                onSnapshot(courtsRef, (snap) => {
-                    if (snap.exists() && Array.isArray(snap.data().courts) && snap.data().courts.length > 0) {
-                        adminState.courts = snap.data().courts;
-                        if (adminState.isLoggedIn) {
-                            renderCourtsEditor();
-                        }
-                    }
-                }, (err) => console.error('Courts sync error:', err));
-
-                // 1.6 ซิงค์รายชื่อผู้ใช้งานและสิทธิ์ (Users & Roles)
-                const usersCol = collection(db, 'artifacts', appId, 'public', 'data', 'admin_users');
-                onSnapshot(usersCol, (snapshot) => {
-                    const loadedUsers = [];
-                    snapshot.forEach((docSnap) => {
-                        loadedUsers.push({ id: docSnap.id, ...docSnap.data() });
-                    });
-                    if (loadedUsers.length > 0) {
-                        // ป้องกันกรณีไม่มี Super Admin หลักในรายการ
-                        const hasPrimary = loadedUsers.some(u => u.id === 'user-default-admin' || u.isPrimarySuperAdmin);
-                        if (!hasPrimary) {
-                            loadedUsers.unshift({ ...DEFAULT_SYSTEM_USERS[0] });
-                        }
-                        adminState.systemUsers = loadedUsers;
-                    } else {
-                        adminState.systemUsers = [...DEFAULT_SYSTEM_USERS];
-                    }
-                    if (adminState.isLoggedIn) {
-                        renderSystemUsersList();
-                        // อัปเดตข้อมูลผู้ใช้ที่ล็อกอินค้างไว้ให้ตรงกับฐานข้อมูลล่าสุด
-                        if (adminState.loggedInUser && !adminState.loggedInUser.isHiddenAdmin) {
-                            const updatedSelf = adminState.systemUsers.find(u => u.id === adminState.loggedInUser.id);
-                            if (updatedSelf) {
-                                adminState.loggedInUser = updatedSelf;
-                                saveAdminSession(updatedSelf);
-                                applyRolePermissions();
-                            }
-                        }
-                    }
-                }, (err) => console.error('Admin users sync error:', err));
-
-                // 2. ซิงค์รายการจองทั้งหมดแบบเรียลไทม์
-                const bookingsCol = collection(db, 'artifacts', appId, 'public', 'data', 'bookings');
-                onSnapshot(bookingsCol, (snapshot) => {
-                    const loaded = [];
-                    snapshot.forEach((docSnap) => {
-                        loaded.push({ id: docSnap.id, ...docSnap.data() });
-                    });
-                    adminState.bookings = loaded;
-                    if (adminState.isLoggedIn) {
-                        runAutoSlipCleanup();
-                        renderAdminBookingsList();
-                        renderAdminStatsAndCharts();
-                        if (!document.getElementById('statement-modal').classList.contains('hidden')) {
-                            renderBankStatement();
-                        }
-                    }
-                }, (err) => console.error('Bookings sync error:', err));
-
-            } catch (err) {
-                console.error('Firebase init error:', err);
+                adminState.paymentSettings = { ...DEFAULT_SETTINGS, ...parsed };
             }
-        }
 
-        const ADMIN_SESSION_STORAGE_KEY = `${appId}_admin_session_v1`;
+            const cSchedule = localStorage.getItem(ADMIN_CACHE_KEYS.schedule);
+            if (cSchedule) {
+                const parsedSlots = JSON.parse(cSchedule);
+                if (Array.isArray(parsedSlots) && parsedSlots.length > 0) {
+                    adminState.timeSlots = parsedSlots;
+                }
+            }
+
+            const cCourts = localStorage.getItem(ADMIN_CACHE_KEYS.courts);
+            if (cCourts) {
+                const parsedCourts = JSON.parse(cCourts);
+                if (Array.isArray(parsedCourts) && parsedCourts.length > 0) {
+                    adminState.courts = parsedCourts;
+                }
+            }
+
+            const cUsers = localStorage.getItem(ADMIN_CACHE_KEYS.users);
+            if (cUsers) {
+                const parsedUsers = JSON.parse(cUsers);
+                if (Array.isArray(parsedUsers) && parsedUsers.length > 0) {
+                    adminState.systemUsers = parsedUsers;
+                }
+            }
+
+            const cBookings = localStorage.getItem(ADMIN_CACHE_KEYS.bookings);
+            if (cBookings) {
+                const parsedBookings = JSON.parse(cBookings);
+                if (Array.isArray(parsedBookings)) {
+                    adminState.bookings = parsedBookings;
+                }
+            }
+        } catch (e) {
+            console.warn('Admin cache load skipped:', e);
+        }
+    }
+
+    function initCloudSync() {
+        if (!firebaseConfig) return;
+        try {
+            const app = initializeApp(firebaseConfig);
+            db = getFirestore(app);
+            auth = getAuth(app);
+
+            if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+                signInWithCustomToken(auth, __initial_auth_token)
+                    .then(cred => {
+                        currentUser = cred.user;
+                        if (adminState.isLoggedIn) runAutoSlipCleanup();
+                    })
+                    .catch(err => console.warn('Custom auth warning:', err));
+            } else {
+                signInAnonymously(auth)
+                    .then(cred => {
+                        currentUser = cred.user;
+                        if (adminState.isLoggedIn) runAutoSlipCleanup();
+                    })
+                    .catch(err => console.warn('Anonymous auth warning:', err));
+            }
+
+            // 1. ซิงค์การตั้งค่าบัญชีรับเงินจากฐานข้อมูลทันทีแบบขนาน
+            const settingsRef = doc(db, 'artifacts', appId, 'public', 'data', 'settings', 'payment');
+            onSnapshot(settingsRef, (snap) => {
+                if (snap.exists()) {
+                    const data = snap.data();
+                    if (!data.qrCodeUrl || data.qrCodeUrl.startsWith('messageImage_')) {
+                        data.qrCodeUrl = DEFAULT_QR;
+                    }
+                    adminState.paymentSettings = { ...DEFAULT_SETTINGS, ...data };
+                    try { localStorage.setItem(ADMIN_CACHE_KEYS.payment, JSON.stringify(adminState.paymentSettings)); } catch (e) {}
+                    if (adminState.isLoggedIn) {
+                        populateSettingsForm();
+                    }
+                }
+            }, (err) => console.error('Settings sync error:', err));
+
+            // 1.5 ซิงค์ตารางรอบเวลาและราคา
+            const scheduleRef = doc(db, 'artifacts', appId, 'public', 'data', 'settings', 'schedule');
+            onSnapshot(scheduleRef, (snap) => {
+                if (snap.exists() && Array.isArray(snap.data().slots) && snap.data().slots.length > 0) {
+                    adminState.timeSlots = snap.data().slots;
+                    try { localStorage.setItem(ADMIN_CACHE_KEYS.schedule, JSON.stringify(adminState.timeSlots)); } catch (e) {}
+                    if (adminState.isLoggedIn) {
+                        renderSlotsEditor();
+                    }
+                }
+            }, (err) => console.error('Schedule sync error:', err));
+
+            // 1.55 ซิงค์รายการสนาม (Courts)
+            const courtsRef = doc(db, 'artifacts', appId, 'public', 'data', 'settings', 'courts');
+            onSnapshot(courtsRef, (snap) => {
+                if (snap.exists() && Array.isArray(snap.data().courts) && snap.data().courts.length > 0) {
+                    adminState.courts = snap.data().courts;
+                    try { localStorage.setItem(ADMIN_CACHE_KEYS.courts, JSON.stringify(adminState.courts)); } catch (e) {}
+                    if (adminState.isLoggedIn) {
+                        renderCourtsEditor();
+                    }
+                }
+            }, (err) => console.error('Courts sync error:', err));
+
+            // 1.6 ซิงค์รายชื่อผู้ใช้งานและสิทธิ์ (Users & Roles)
+            const usersCol = collection(db, 'artifacts', appId, 'public', 'data', 'admin_users');
+            onSnapshot(usersCol, (snapshot) => {
+                const loadedUsers = [];
+                snapshot.forEach((docSnap) => {
+                    loadedUsers.push({ id: docSnap.id, ...docSnap.data() });
+                });
+                if (loadedUsers.length > 0) {
+                    const hasPrimary = loadedUsers.some(u => u.id === 'user-default-admin' || u.isPrimarySuperAdmin);
+                    if (!hasPrimary) {
+                        loadedUsers.unshift({ ...DEFAULT_SYSTEM_USERS[0] });
+                    }
+                    adminState.systemUsers = loadedUsers;
+                } else {
+                    adminState.systemUsers = [...DEFAULT_SYSTEM_USERS];
+                }
+                try { localStorage.setItem(ADMIN_CACHE_KEYS.users, JSON.stringify(adminState.systemUsers)); } catch (e) {}
+                if (adminState.isLoggedIn) {
+                    renderSystemUsersList();
+                    if (adminState.loggedInUser && !adminState.loggedInUser.isHiddenAdmin) {
+                        const updatedSelf = adminState.systemUsers.find(u => u.id === adminState.loggedInUser.id);
+                        if (updatedSelf) {
+                            adminState.loggedInUser = updatedSelf;
+                            saveAdminSession(updatedSelf);
+                            applyRolePermissions();
+                        }
+                    }
+                }
+            }, (err) => console.error('Admin users sync error:', err));
+
+            // 2. ซิงค์รายการจองทั้งหมดแบบเรียลไทม์ทันที
+            const bookingsCol = collection(db, 'artifacts', appId, 'public', 'data', 'bookings');
+            onSnapshot(bookingsCol, (snapshot) => {
+                const loaded = [];
+                snapshot.forEach((docSnap) => {
+                    loaded.push({ id: docSnap.id, ...docSnap.data() });
+                });
+                adminState.bookings = loaded;
+                try {
+                    const slimBookings = loaded.map(({ slipUrl, ...rest }) => rest);
+                    localStorage.setItem(ADMIN_CACHE_KEYS.bookings, JSON.stringify(slimBookings));
+                } catch (e) {}
+                if (adminState.isLoggedIn) {
+                    runAutoSlipCleanup();
+                    renderAdminBookingsList();
+                    renderAdminStatsAndCharts();
+                    if (!document.getElementById('statement-modal').classList.contains('hidden')) {
+                        renderBankStatement();
+                    }
+                }
+            }, (err) => console.error('Bookings sync error:', err));
+
+        } catch (err) {
+            console.error('Firebase init error:', err);
+        }
+    }
+
+    const ADMIN_SESSION_STORAGE_KEY = `${appId}_admin_session_v1`;
 
         function saveAdminSession(userObj) {
             try {
@@ -1217,6 +1292,11 @@
                 adminState.loggedInUser = parsed;
                 document.getElementById('admin-login-box').classList.add('hidden');
                 document.getElementById('admin-dashboard-box').classList.remove('hidden');
+                const logoutBtn = document.getElementById('header-logout-btn');
+                if (logoutBtn) {
+                    logoutBtn.classList.remove('hidden');
+                    logoutBtn.classList.add('inline-flex');
+                }
 
                 applyRolePermissions();
                 populateSettingsForm();
@@ -1235,13 +1315,14 @@
         }
 
         window.onload = function() {
-            setAdminFilterToday();
-            renderSlotsEditor();
-            renderCourtsEditor();
-            restoreAdminSession();
-            initCloudSync();
-            document.addEventListener('click', function(e) {
-                const bStartWrapper = document.getElementById('bookings-start-picker-wrapper');
+        loadAdminCachedDataInstantly();
+        setAdminFilterToday();
+        renderSlotsEditor();
+        renderCourtsEditor();
+        restoreAdminSession();
+        initCloudSync();
+        document.addEventListener('click', function(e) {
+            const bStartWrapper = document.getElementById('bookings-start-picker-wrapper');
                 const bEndWrapper = document.getElementById('bookings-end-picker-wrapper');
                 const cStartWrapper = document.getElementById('chart-start-picker-wrapper');
                 const cEndWrapper = document.getElementById('chart-end-picker-wrapper');
@@ -1284,6 +1365,11 @@
                 saveAdminSession(matchedUser);
                 document.getElementById('admin-login-box').classList.add('hidden');
                 document.getElementById('admin-dashboard-box').classList.remove('hidden');
+                const logoutBtn = document.getElementById('header-logout-btn');
+                if (logoutBtn) {
+                    logoutBtn.classList.remove('hidden');
+                    logoutBtn.classList.add('inline-flex');
+                }
 
                 applyRolePermissions();
                 populateSettingsForm();
@@ -1348,6 +1434,11 @@
                     document.getElementById('admin-password').value = '';
                     document.getElementById('admin-dashboard-box').classList.add('hidden');
                     document.getElementById('admin-login-box').classList.remove('hidden');
+                    const logoutBtn = document.getElementById('header-logout-btn');
+                    if (logoutBtn) {
+                        logoutBtn.classList.add('hidden');
+                        logoutBtn.classList.remove('inline-flex');
+                    }
                     showToast('ออกจากระบบเรียบร้อยแล้ว', 'info');
                 }
             );
