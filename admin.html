@@ -1157,6 +1157,11 @@
                     const parsed = JSON.parse(cUsers);
                     if (Array.isArray(parsed) && parsed.length > 0) adminState.systemUsers = parsed;
                 }
+                const cBookings = localStorage.getItem(ADMIN_CACHE_KEYS.bookings);
+                if (cBookings) {
+                    const parsed = JSON.parse(cBookings);
+                    if (Array.isArray(parsed) && parsed.length > 0) adminState.bookings = parsed;
+                }
             } catch (e) {
                 console.warn('Admin cache load skipped:', e);
             }
@@ -1205,6 +1210,10 @@
             });
 
             adminState.bookings = loaded;
+            try {
+                const slimBookings = loaded.map(({ slipUrl, ...rest }) => rest);
+                localStorage.setItem(ADMIN_CACHE_KEYS.bookings, JSON.stringify(slimBookings));
+            } catch (e) {}
 
             if (newlyArrived.length > 0 && adminState.isLoggedIn) {
                 newlyArrived.forEach(newBk => triggerNewBookingNotification(newBk));
@@ -1384,12 +1393,18 @@
                     }, (err) => console.warn('Admin users sync warning:', err));
 
                     onSnapshot(bookingsCol, { includeMetadataChanges: true }, (snapshot) => {
+                        if (snapshot.empty && snapshot.metadata && snapshot.metadata.fromCache) {
+                            updateSyncStatusBadge('syncing', 'กำลังดึงข้อมูลล่าสุด...');
+                            return;
+                        }
                         const docsArray = [];
                         snapshot.forEach((docSnap) => {
                             docsArray.push({ id: docSnap.id, ...docSnap.data() });
                         });
-                        applyBookingsSnapshotDocs(docsArray, isInitialBookingsSnapshot, knownBookingIds);
-                        isInitialBookingsSnapshot = false;
+                        if (docsArray.length > 0 || !(snapshot.metadata && snapshot.metadata.fromCache)) {
+                            applyBookingsSnapshotDocs(docsArray, isInitialBookingsSnapshot, knownBookingIds);
+                            isInitialBookingsSnapshot = false;
+                        }
                         if (snapshot.metadata && snapshot.metadata.fromCache) {
                             updateSyncStatusBadge('syncing', 'กำลังดึงข้อมูลล่าสุด...');
                         } else {
@@ -1689,7 +1704,6 @@
         }
 
         window.onload = function() {
-            clearStaleAdminCacheOnBoot();
             loadAdminCachedDataInstantly();
             setAdminFilterToday();
             renderSlotsEditor();

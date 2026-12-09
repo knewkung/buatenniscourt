@@ -2317,28 +2317,38 @@
                     }, (err) => console.warn('Courts listener warning:', err));
 
                     onSnapshot(bookingsCol, { includeMetadataChanges: true }, (snapshot) => {
+                        if (snapshot.empty && snapshot.metadata && snapshot.metadata.fromCache) {
+                            return;
+                        }
                         const loaded = [];
                         snapshot.forEach((docSnap) => {
                             loaded.push({ id: docSnap.id, ...docSnap.data() });
                         });
-                        appState.bookings = loaded;
-                        try {
-                            const slimBookings = loaded.map(({ slipUrl, ...rest }) => rest);
-                            localStorage.setItem(CACHE_KEYS.bookings, JSON.stringify(slimBookings));
-                        } catch (e) {}
-                        renderTimeSlots();
-                        const phoneVal = document.getElementById('search-phone-input')?.value.trim();
-                        if (phoneVal && !document.getElementById('customer-check-tab').classList.contains('hidden')) {
-                            renderSearchResultsForPhone(phoneVal);
+                        if (loaded.length > 0 || !(snapshot.metadata && snapshot.metadata.fromCache)) {
+                            appState.bookings = loaded;
+                            try {
+                                const slimBookings = loaded.map(({ slipUrl, ...rest }) => rest);
+                                localStorage.setItem(CACHE_KEYS.bookings, JSON.stringify(slimBookings));
+                            } catch (e) {}
+                            renderTimeSlots();
+                            const phoneVal = document.getElementById('search-phone-input')?.value.trim();
+                            if (phoneVal && !document.getElementById('customer-check-tab').classList.contains('hidden')) {
+                                renderSearchResultsForPhone(phoneVal);
+                            }
                         }
                     }, (err) => console.warn('Bookings listener warning:', err));
 
                     // บังคับดึงข้อมูลล่าสุดจาก Server 1 รอบทันทีเผื่อ Cache ของเครื่องไม่อัปเดต
                     getDocs(bookingsCol).then((snap) => {
+                        if (snap.empty && snap.metadata && snap.metadata.fromCache) return;
                         const fresh = [];
                         snap.forEach((docSnap) => fresh.push({ id: docSnap.id, ...docSnap.data() }));
-                        if (fresh.length > 0) {
+                        if (fresh.length > 0 || !(snap.metadata && snap.metadata.fromCache)) {
                             appState.bookings = fresh;
+                            try {
+                                const slimBookings = fresh.map(({ slipUrl, ...rest }) => rest);
+                                localStorage.setItem(CACHE_KEYS.bookings, JSON.stringify(slimBookings));
+                            } catch (e) {}
                             renderTimeSlots();
                         }
                     }).catch(() => {});
