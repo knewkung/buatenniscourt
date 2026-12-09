@@ -1085,6 +1085,7 @@
         const adminState = {
             isLoggedIn: false,
             loggedInUser: null,
+            isInitialBookingsLoaded: false,
             paymentSettings: { ...DEFAULT_SETTINGS },
             timeSlots: [...DEFAULT_SLOTS],
             courts: JSON.parse(JSON.stringify(DEFAULT_COURTS)),
@@ -1139,28 +1140,13 @@
         }
 
         function loadAdminCachedDataInstantly() {
+            // ล้างแคชรายการจองเก่าออกตอนรีเฟรช เพื่อไม่ให้ข้อมูลเดิมแวบขึ้นมาก่อนข้อมูลสดจากเซิร์ฟเวอร์
             try {
-                const cPay = localStorage.getItem(ADMIN_CACHE_KEYS.payment);
-                if (cPay) adminState.paymentSettings = { ...DEFAULT_SETTINGS, ...JSON.parse(cPay) };
-                const cSlots = localStorage.getItem(ADMIN_CACHE_KEYS.schedule);
-                if (cSlots) {
-                    const parsed = JSON.parse(cSlots);
-                    if (Array.isArray(parsed) && parsed.length > 0) adminState.timeSlots = parsed;
-                }
-                const cCourts = localStorage.getItem(ADMIN_CACHE_KEYS.courts);
-                if (cCourts) {
-                    const parsed = JSON.parse(cCourts);
-                    if (Array.isArray(parsed) && parsed.length > 0) adminState.courts = normalizeAdminCourts(parsed);
-                }
+                localStorage.removeItem(ADMIN_CACHE_KEYS.bookings);
                 const cUsers = localStorage.getItem(ADMIN_CACHE_KEYS.users);
                 if (cUsers) {
                     const parsed = JSON.parse(cUsers);
                     if (Array.isArray(parsed) && parsed.length > 0) adminState.systemUsers = parsed;
-                }
-                const cBookings = localStorage.getItem(ADMIN_CACHE_KEYS.bookings);
-                if (cBookings) {
-                    const parsed = JSON.parse(cBookings);
-                    if (Array.isArray(parsed) && parsed.length > 0) adminState.bookings = parsed;
                 }
             } catch (e) {
                 console.warn('Admin cache load skipped:', e);
@@ -1210,10 +1196,7 @@
             });
 
             adminState.bookings = loaded;
-            try {
-                const slimBookings = loaded.map(({ slipUrl, ...rest }) => rest);
-                localStorage.setItem(ADMIN_CACHE_KEYS.bookings, JSON.stringify(slimBookings));
-            } catch (e) {}
+            adminState.isInitialBookingsLoaded = true;
 
             if (newlyArrived.length > 0 && adminState.isLoggedIn) {
                 newlyArrived.forEach(newBk => triggerNewBookingNotification(newBk));
@@ -1302,7 +1285,14 @@
                             const docsArray = json.documents.map(parseFirestoreRestDoc).filter(Boolean);
                             applyBookingsSnapshotDocs(docsArray, true, knownBookingIds);
                             updateSyncStatusBadge('online', 'โหลดข้อมูลสำเร็จ');
+                        } else {
+                            adminState.isInitialBookingsLoaded = true;
+                            if (adminState.isLoggedIn) renderAdminBookingsList();
                         }
+                    })
+                    .catch(() => {
+                        adminState.isInitialBookingsLoaded = true;
+                        if (adminState.isLoggedIn) renderAdminBookingsList();
                     })
             ]);
         }
@@ -2899,6 +2889,16 @@
             const container = document.getElementById('admin-bookings-list');
             if (!container) return;
 
+            if (!adminState.isInitialBookingsLoaded) {
+                container.innerHTML = `
+                    <div class="text-center py-10 bg-slate-50 rounded-xl border border-slate-200 text-slate-500 text-sm flex items-center justify-center gap-2.5">
+                        <i class="fa-solid fa-spinner fa-spin text-emerald-600 text-base"></i>
+                        <span>กำลังโหลดรายการจองล่าสุดจากฐานข้อมูล...</span>
+                    </div>
+                `;
+                return;
+            }
+
             const rawSearch = (document.getElementById('bookings-search-input')?.value || '').trim();
             const searchQuery = rawSearch.toLowerCase();
             const searchDigits = rawSearch.replace(/\D/g, '');
@@ -2914,7 +2914,11 @@
                     const phoneMatch = phoneStr.toLowerCase().includes(searchQuery) ||
                         (searchDigits.length > 0 && phoneStr.replace(/\D/g, '').includes(searchDigits));
                     const courtMatch = String(b.court || '').toLowerCase().includes(searchQuery);
-                    return idMatch || nameMatch || phoneMatch || courtMatch;
+                    const dateMatch = String(b.date || '').toLowerCase().includes(searchQuery) ||
+                        formatThaiShortDate(b.date).toLowerCase().includes(searchQuery);
+                    const slotStr = ((b.slotLabels && b.slotLabels.length > 0) ? b.slotLabels.join(', ') : (b.slots || []).join(', ')).toLowerCase();
+                    const slotMatch = slotStr.includes(searchQuery);
+                    return idMatch || nameMatch || phoneMatch || courtMatch || dateMatch || slotMatch;
                 }
                 if (startVal && b.date < startVal) return false;
                 if (endVal && b.date > endVal) return false;
@@ -2926,8 +2930,9 @@
                 return { booking: b, ...info };
             });
 
-            // หากไม่ได้พิมพ์ค้นหา ให้ซ่อนรายการที่เสร็จสิ้นแล้วออก (แต่ถ้าพิมพ์ค้นหาจะเห็นทั้งหมดรวมรายการที่เสร็จสิ้นแล้ว)
-            if (!searchQuery) {
+            // หากไม่ได้พิมพ์ค้นหา และไม่ได้กดปุ่ม "ดูทั้งหมด" (ซึ่ง startVal และ endVal ว่างทั้งคู่) ให้ซ่อนรายการที่เสร็จสิ้นแล้วออก
+            const isViewingAllDates = !startVal && !endVal;
+            if (!searchQuery && !isViewingAllDates) {
                 annotated = annotated.filter(item => item.status !== 'completed');
             }
 
@@ -2988,9 +2993,9 @@
                         </span>
                     `;
                 } else if (status === 'completed') {
-                    cardStyle = 'bg-slate-50/80 border-slate-200 opacity-85';
+                    cardStyle = 'bg-slate-100/90 border-slate-300';
                     statusBadge = `
-                        <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-slate-200 text-slate-600">
+                        <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-slate-200 text-slate-700 border border-slate-300">
                             <i class="fa-solid fa-check"></i> เสร็จสิ้นแล้ว
                         </span>
                     `;

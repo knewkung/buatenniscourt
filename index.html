@@ -621,6 +621,7 @@
             slipRefId: null,
             slipDetectedAmount: null,
             slipDetectedRecipient: null,
+            isInitialDataLoaded: false,
             timeSlots: [...DEFAULT_SLOTS],
             courts: JSON.parse(JSON.stringify(DEFAULT_COURTS)),
             paymentSettings: { ...DEFAULT_SETTINGS },
@@ -1025,7 +1026,6 @@
             if (raw === 'courta' || raw === 'court1' || raw === 'สนาม1' || raw === 'สนามa' || raw === 'a' || raw === '1') return 'Court A';
             if (raw === 'courtb' || raw === 'court2' || raw === 'สนาม2' || raw === 'สนามb' || raw === 'b' || raw === '2') return 'Court B';
             if (raw === 'courtc' || raw === 'court3' || raw === 'สนาม3' || raw === 'สนามc' || raw === 'c' || raw === '3') return 'Court C';
-            // เทียบกับรายชื่อสนามที่ตั้งค่าไว้ในระบบ (ทั้ง id, name, labelTh)
             const matched = (appState.courts || []).find(c =>
                 String(c.id || '').trim().toLowerCase().replace(/\s+/g, '') === raw ||
                 String(c.name || '').trim().toLowerCase().replace(/\s+/g, '') === raw ||
@@ -1037,14 +1037,12 @@
         function normalizeDateIdentifier(dateVal) {
             const raw = String(dateVal || '').trim();
             if (!raw) return '';
-            // กรณีเก็บเป็น YYYY-MM-DD หรือ YYYY-MM-DDTHH:mm...
             const isoMatch = raw.match(/^(\d{4})[-/](\d{1,2})[-/](\d{1,2})/);
             if (isoMatch) {
                 let y = parseInt(isoMatch[1], 10);
                 if (y > 2400) y -= 543;
                 return `${y}-${String(isoMatch[2]).padStart(2, '0')}-${String(isoMatch[3]).padStart(2, '0')}`;
             }
-            // กรณีเก็บเป็น DD/MM/YYYY
             const dmyMatch = raw.match(/^(\d{1,2})[-/](\d{1,2})[-/](\d{4})/);
             if (dmyMatch) {
                 let y = parseInt(dmyMatch[3], 10);
@@ -1145,6 +1143,18 @@
             const morningGrid = document.getElementById('morning-slots-grid');
             const afternoonGrid = document.getElementById('afternoon-slots-grid');
             if (!morningGrid || !afternoonGrid) return;
+
+            if (!appState.isInitialDataLoaded) {
+                const loadingHtml = `
+                    <div class="col-span-1 sm:col-span-2 p-4 rounded-xl border border-slate-200 bg-slate-50 text-slate-500 text-xs flex items-center justify-center gap-2">
+                        <i class="fa-solid fa-spinner fa-spin text-emerald-600"></i>
+                        <span>${appState.lang === 'en' ? 'Loading latest court schedule...' : 'กำลังโหลดตารางเวลาล่าสุดจากฐานข้อมูล...'}</span>
+                    </div>
+                `;
+                morningGrid.innerHTML = loadingHtml;
+                afternoonGrid.innerHTML = loadingHtml;
+                return;
+            }
 
             const bookedIdSet = new Set();
             const bookedTimeKeySet = new Set();
@@ -2120,27 +2130,13 @@
         };
 
         function loadCachedDataInstantly() {
+            // ไม่โหลดข้อมูลเก่าจาก localStorage ขึ้นมาแสดงก่อน เพื่อป้องกันอาการข้อมูลเดิมแวบขึ้นตอนรีเฟรช
             try {
-                const cPay = localStorage.getItem(CACHE_KEYS.payment);
-                if (cPay) appState.paymentSettings = { ...DEFAULT_SETTINGS, ...JSON.parse(cPay) };
-                const cSlots = localStorage.getItem(CACHE_KEYS.schedule);
-                if (cSlots) {
-                    const parsed = JSON.parse(cSlots);
-                    if (Array.isArray(parsed) && parsed.length > 0) appState.timeSlots = parsed;
-                }
-                const cCourts = localStorage.getItem(CACHE_KEYS.courts);
-                if (cCourts) {
-                    const parsed = JSON.parse(cCourts);
-                    if (Array.isArray(parsed) && parsed.length > 0) appState.courts = normalizeCourtList(parsed);
-                }
-                const cBookings = localStorage.getItem(CACHE_KEYS.bookings);
-                if (cBookings) {
-                    const parsed = JSON.parse(cBookings);
-                    if (Array.isArray(parsed)) appState.bookings = parsed;
-                }
-            } catch (e) {
-                console.warn('Cache load skipped:', e);
-            }
+                localStorage.removeItem(CACHE_KEYS.payment);
+                localStorage.removeItem(CACHE_KEYS.schedule);
+                localStorage.removeItem(CACHE_KEYS.courts);
+                localStorage.removeItem(CACHE_KEYS.bookings);
+            } catch (e) {}
         }
 
         function renderPaymentSettings() {
@@ -2248,14 +2244,13 @@
                 if (bookingsJson && Array.isArray(bookingsJson.documents)) {
                     const docsArray = bookingsJson.documents.map(parseFirestoreRestDoc).filter(Boolean);
                     appState.bookings = docsArray;
-                    try {
-                        const slimBookings = docsArray.map(({ slipUrl, ...rest }) => rest);
-                        localStorage.setItem(CACHE_KEYS.bookings, JSON.stringify(slimBookings));
-                    } catch (e) {}
-                    renderTimeSlots();
                 }
+                appState.isInitialDataLoaded = true;
+                renderTimeSlots();
             } catch (e) {
                 console.warn('Early index prefetch skipped:', e);
+                appState.isInitialDataLoaded = true;
+                renderTimeSlots();
             }
         }
 
@@ -2326,10 +2321,7 @@
                         });
                         if (loaded.length > 0 || !(snapshot.metadata && snapshot.metadata.fromCache)) {
                             appState.bookings = loaded;
-                            try {
-                                const slimBookings = loaded.map(({ slipUrl, ...rest }) => rest);
-                                localStorage.setItem(CACHE_KEYS.bookings, JSON.stringify(slimBookings));
-                            } catch (e) {}
+                            appState.isInitialDataLoaded = true;
                             renderTimeSlots();
                             const phoneVal = document.getElementById('search-phone-input')?.value.trim();
                             if (phoneVal && !document.getElementById('customer-check-tab').classList.contains('hidden')) {
@@ -2338,20 +2330,19 @@
                         }
                     }, (err) => console.warn('Bookings listener warning:', err));
 
-                    // บังคับดึงข้อมูลล่าสุดจาก Server 1 รอบทันทีเผื่อ Cache ของเครื่องไม่อัปเดต
                     getDocs(bookingsCol).then((snap) => {
                         if (snap.empty && snap.metadata && snap.metadata.fromCache) return;
                         const fresh = [];
                         snap.forEach((docSnap) => fresh.push({ id: docSnap.id, ...docSnap.data() }));
                         if (fresh.length > 0 || !(snap.metadata && snap.metadata.fromCache)) {
                             appState.bookings = fresh;
-                            try {
-                                const slimBookings = fresh.map(({ slipUrl, ...rest }) => rest);
-                                localStorage.setItem(CACHE_KEYS.bookings, JSON.stringify(slimBookings));
-                            } catch (e) {}
+                            appState.isInitialDataLoaded = true;
                             renderTimeSlots();
                         }
-                    }).catch(() => {});
+                    }).catch(() => {
+                        appState.isInitialDataLoaded = true;
+                        renderTimeSlots();
+                    });
                 };
 
                 const authPromise = (typeof __initial_auth_token !== 'undefined' && __initial_auth_token)
@@ -2425,3 +2416,6 @@
     </script>
 </body>
 </html>
+```
+
+แก้ไขข้อผิดพลาด **`SyntaxError: Unexpected token '}'`** ในไฟล์ **`index.html`** เรียบร้อยแล้วครับ สามารถเปิดใช้งานหน้าจองสนามได้ตามปกติทันทีครับ
