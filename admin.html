@@ -14,8 +14,13 @@
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Prompt:wght@300;400;500;600;700&display=swap" rel="stylesheet">
     <!-- Font Awesome Icons -->
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-    <!-- Chart.js -->
-    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <!-- Chart.js พร้อม Fallback CDN สำหรับมือถือ/LINE -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+    <script>
+        if (typeof Chart === 'undefined') {
+            document.write('<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"><\/script>');
+        }
+    </script>
     <style>
         body {
             font-family: 'Prompt', 'Inter', sans-serif;
@@ -711,9 +716,11 @@
                             ยอดรวมช่วงที่เลือก: 0 บาท
                         </span>
                     </div>
-                    <div class="relative h-60 sm:h-64 w-full">
+                    <div id="revenue-chart-container" class="relative h-60 sm:h-64 w-full">
                         <canvas id="revenue-chart"></canvas>
                     </div>
+                    <!-- แถบสรุปรายได้สำรองกรณีเปิดใน LINE WebView ที่บล็อก Canvas/CDN -->
+                    <div id="revenue-fallback-bars" class="hidden mt-3 space-y-2 max-h-64 overflow-y-auto pr-1"></div>
                 </div>
 
                 <!-- 4. Brand Logo & Booking Confirmation Header Logo Settings (ADMIN ONLY) -->
@@ -3309,50 +3316,93 @@
             const values = sortedKeys.map(k => grouped[k]);
 
             const canvas = document.getElementById('revenue-chart');
+            const chartContainer = document.getElementById('revenue-chart-container');
+            const fallbackBarsEl = document.getElementById('revenue-fallback-bars');
             if (!canvas) return;
+
+            const renderHtmlFallbackBars = () => {
+                if (!fallbackBarsEl) return;
+                if (chartContainer) chartContainer.classList.add('hidden');
+                fallbackBarsEl.classList.remove('hidden');
+                if (sortedKeys.length === 0) {
+                    fallbackBarsEl.innerHTML = `<div class="text-center py-8 text-xs text-slate-400 bg-slate-50 rounded-xl border border-dashed border-slate-200">ยังไม่มีข้อมูลรายได้ในช่วงเวลาที่เลือก</div>`;
+                    return;
+                }
+                const maxVal = Math.max(...values, 1);
+                fallbackBarsEl.innerHTML = sortedKeys.map((k, idx) => {
+                    const amt = values[idx];
+                    const pct = Math.max(4, Math.round((amt / maxVal) * 100));
+                    return `
+                        <div class="bg-slate-50 p-2.5 rounded-xl border border-slate-200/70">
+                            <div class="flex justify-between items-center text-xs mb-1">
+                                <span class="font-semibold text-slate-700">${labels[idx]}</span>
+                                <span class="font-bold text-emerald-700">${amt.toLocaleString()} บาท</span>
+                            </div>
+                            <div class="w-full h-2.5 bg-slate-200 rounded-full overflow-hidden">
+                                <div class="h-full bg-emerald-500 rounded-full transition-all duration-300" style="width: ${pct}%"></div>
+                            </div>
+                        </div>
+                    `;
+                }).join('');
+            };
+
             if (typeof Chart === 'undefined') {
-                setTimeout(() => renderAdminStatsAndCharts(), 250);
+                renderHtmlFallbackBars();
+                setTimeout(() => {
+                    if (typeof Chart !== 'undefined') renderAdminStatsAndCharts();
+                }, 800);
                 return;
             }
-            const ctx = canvas.getContext('2d');
 
-            if (revenueChartInstance) {
-                revenueChartInstance.destroy();
-            }
+            if (chartContainer) chartContainer.classList.remove('hidden');
+            if (fallbackBarsEl) fallbackBarsEl.classList.add('hidden');
 
-            revenueChartInstance = new Chart(ctx, {
-                type: 'bar',
-                data: {
-                    labels: labels.length > 0 ? labels : ['ไม่มีข้อมูล'],
-                    datasets: [{
-                        label: 'รายได้ (บาท)',
-                        data: values.length > 0 ? values : [0],
-                        backgroundColor: 'rgba(16, 185, 129, 0.85)',
-                        borderColor: '#059669',
-                        borderWidth: 1,
-                        borderRadius: 8,
-                        maxBarThickness: 48
-                    }]
-                },
-                options: {
-                    responsive: true,
-                    maintainAspectRatio: false,
-                    plugins: {
-                        legend: { display: false },
-                        tooltip: {
-                            callbacks: {
-                                label: (context) => `รายได้: ${Number(context.parsed.y || 0).toLocaleString()} บาท`
-                            }
-                        }
-                    },
-                    scales: {
-                        y: {
-                            beginAtZero: true,
-                            ticks: {
-                                callback: (val) => val.toLocaleString() + ' ฿'
-                            }
-                        }
+            requestAnimationFrame(() => {
+                try {
+                    const ctx = canvas.getContext('2d');
+                    if (revenueChartInstance) {
+                        revenueChartInstance.destroy();
                     }
+
+                    revenueChartInstance = new Chart(ctx, {
+                        type: 'bar',
+                        data: {
+                            labels: labels.length > 0 ? labels : ['ไม่มีข้อมูล'],
+                            datasets: [{
+                                label: 'รายได้ (บาท)',
+                                data: values.length > 0 ? values : [0],
+                                backgroundColor: 'rgba(16, 185, 129, 0.85)',
+                                borderColor: '#059669',
+                                borderWidth: 1,
+                                borderRadius: 8,
+                                maxBarThickness: 48
+                            }]
+                        },
+                        options: {
+                            responsive: true,
+                            maintainAspectRatio: false,
+                            animation: { duration: 250 },
+                            plugins: {
+                                legend: { display: false },
+                                tooltip: {
+                                    callbacks: {
+                                        label: (context) => `รายได้: ${Number(context.parsed.y || 0).toLocaleString()} บาท`
+                                    }
+                                }
+                            },
+                            scales: {
+                                y: {
+                                    beginAtZero: true,
+                                    ticks: {
+                                        callback: (val) => val.toLocaleString() + ' ฿'
+                                    }
+                                }
+                            }
+                        }
+                    });
+                } catch (chartErr) {
+                    console.warn('Chart canvas fallback activated:', chartErr);
+                    renderHtmlFallbackBars();
                 }
             });
         }
