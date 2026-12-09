@@ -4,25 +4,6 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>BUA TENNIS COURT SANKAMPHEANG - จองสนามเทนนิส</title>
-    <!-- Early Inline Bootstrap: ยิงดึงข้อมูลจาก Firestore ทันทีตั้งแต่เสี้ยววินาทีแรกก่อนรอโหลด CSS/CDN/Firebase SDK -->
-    <script>
-        window.__EARLY_INDEX_PREFETCH__ = (function() {
-            const appId = typeof __app_id !== 'undefined' ? __app_id : 'bua-tennis-court';
-            const cfg = typeof __firebase_config !== 'undefined' ? JSON.parse(__firebase_config) : {
-                apiKey: "AIzaSyBDW89GBZa7VOIX_f7k7XARiuLQnNB4t7k",
-                projectId: "buatenniscourt-2290b"
-            };
-            const baseUrl = `https://firestore.googleapis.com/v1/projects/${cfg.projectId}/databases/(default)/documents/artifacts/${appId}/public/data`;
-            const keyParam = `?key=${encodeURIComponent(cfg.apiKey)}`;
-            const safeFetch = (url) => fetch(url, { cache: 'no-store' }).then(r => r.ok ? r.json() : null).catch(() => null);
-            return Promise.all([
-                safeFetch(`${baseUrl}/settings/payment${keyParam}`),
-                safeFetch(`${baseUrl}/settings/schedule${keyParam}`),
-                safeFetch(`${baseUrl}/settings/courts${keyParam}`),
-                safeFetch(`${baseUrl}/bookings${keyParam}&pageSize=300`)
-            ]);
-        })();
-    </script>
     <!-- Preconnect เร่งความเร็วเชื่อมต่อฐานข้อมูลและ CDN สำหรับมือถือ/LINE -->
     <link rel="preconnect" href="https://firestore.googleapis.com" crossorigin>
     <link rel="preconnect" href="https://www.gstatic.com" crossorigin>
@@ -195,10 +176,8 @@
     <main class="flex-grow">
         
         <!-- Hero Banner -->
-        <section id="hero-banner-section" class="relative overflow-hidden bg-gradient-to-r from-emerald-900 via-emerald-800 to-teal-900 text-white py-8 sm:py-10 px-4">
-            <img id="hero-banner-bg-img" src="" alt="BUA TENNIS COURT Banner" class="hidden absolute inset-0 w-full h-full object-cover object-center pointer-events-none">
-            <div id="hero-banner-overlay" class="hidden absolute inset-0 bg-gradient-to-r from-emerald-950/80 via-emerald-900/70 to-teal-950/75 pointer-events-none"></div>
-            <div class="relative z-10 max-w-6xl mx-auto flex flex-col md:flex-row justify-between items-start md:items-center gap-6">
+        <section class="bg-gradient-to-r from-emerald-900 via-emerald-800 to-teal-900 text-white py-8 sm:py-10 px-4">
+            <div class="max-w-6xl mx-auto flex flex-col md:flex-row justify-between items-start md:items-center gap-6">
                 <div>
                     <span data-i18n="heroBadge" class="inline-block px-3 py-1 rounded-full bg-emerald-500/20 border border-emerald-400/30 text-emerald-200 text-xs font-medium mb-2">
                         เปิดให้บริการทุกวัน (Open Daily)
@@ -219,8 +198,8 @@
         </section>
 
         <!-- Sub Navigation Tabs -->
-        <div class="relative z-20 max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 -mt-5">
-            <div class="bg-white p-1.5 rounded-2xl shadow-md border border-slate-200/80 inline-flex gap-1.5">
+        <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 -mt-5">
+            <div class="bg-white rounded-2xl shadow-md border border-slate-100 p-1.5 inline-flex gap-1.5">
                 <button id="tab-book-btn" onclick="switchCustomerTab('book')" class="px-5 py-2.5 rounded-xl font-semibold text-sm transition flex items-center gap-2 bg-emerald-600 text-white shadow-sm">
                     <i class="fa-regular fa-calendar-check"></i>
                     <span data-i18n="tabBook">จองสนาม</span>
@@ -236,7 +215,7 @@
         <div id="customer-booking-tab" class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
             <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
                 
-                <!-- Left Column: Steps 1 - 4 -->
+                <!-- Left Column: Steps 1 - 3 -->
                 <div class="lg:col-span-7 space-y-6">
                     
                     <!-- Step 1: เลือกวันที่ -->
@@ -279,10 +258,8 @@
                             <span class="w-8 h-8 rounded-full bg-emerald-100 text-emerald-700 font-bold flex items-center justify-center text-sm">2</span>
                             <h3 data-i18n="step2Title" class="font-bold text-lg text-slate-900">เลือกสนาม (Court)</h3>
                         </div>
-                        <div class="bg-emerald-700 p-2 sm:p-3 rounded-2xl border-2 border-emerald-800 shadow-inner">
-                            <div id="courts-selection-grid" class="grid grid-cols-3 divide-x-2 divide-dashed divide-white/50 bg-emerald-600 rounded-xl overflow-hidden border border-emerald-500/60">
-                                <!-- Rendered dynamically via JS -->
-                            </div>
+                        <div id="courts-selection-grid" class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                            <!-- Rendered dynamically via JS -->
                         </div>
                     </div>
 
@@ -317,185 +294,140 @@
                         </div>
                     </div>
 
-                    <!-- Step 4: จองพร้อมโค้ช (Optional) -->
-                    <div class="bg-white p-5 sm:p-6 rounded-2xl shadow-sm border border-slate-200/80">
-                        <div class="flex items-center justify-between gap-2 mb-4">
-                            <div class="flex items-center gap-3">
-                                <span class="w-8 h-8 rounded-full bg-emerald-100 text-emerald-700 font-bold flex items-center justify-center text-sm">4</span>
-                                <div>
-                                    <h3 data-i18n="step4Title" class="font-bold text-lg text-slate-900 leading-tight">จองพร้อมโค้ช (600 บาท/ชั่วโมง)</h3>
-                                    <p data-i18n="step4Sub" class="text-xs text-slate-500 mt-0.5">ตัวเลือกเสริม: สามารถเลือกหรือไม่เลือกก็ได้</p>
-                                </div>
-                            </div>
-                        </div>
-                        <button type="button" id="coach-option-card" onclick="toggleCoachOption()" class="w-full p-4 rounded-2xl border-2 border-slate-200 bg-slate-50/60 hover:border-emerald-400 transition flex items-center justify-between gap-4 text-left">
-                            <div class="flex items-center gap-3.5">
-                                <div id="coach-option-icon-box" class="w-12 h-12 rounded-2xl bg-white border border-slate-200 text-slate-500 flex items-center justify-center text-xl shrink-0 transition">
-                                    <i class="fa-solid fa-user-tie"></i>
-                                </div>
-                                <div>
-                                    <div class="flex flex-wrap items-center gap-2">
-                                        <span data-i18n="coachCardTitle" class="font-bold text-sm sm:text-base text-slate-900">รับบริการโค้ชฝึกสอนเทนนิส</span>
-                                        <span data-i18n="coachRateBadge" class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-100 text-amber-800 border border-amber-200">+600 บาท/ชม.</span>
-                                    </div>
-                                    <p id="coach-option-desc" class="text-xs text-slate-500 mt-1">คลิกเพื่อเพิ่มโค้ชผู้ฝึกสอนตลอดชั่วโมงที่จอง</p>
-                                </div>
-                            </div>
-                            <div id="coach-option-check" class="w-7 h-7 rounded-full border-2 border-slate-300 bg-white flex items-center justify-center text-white shrink-0 transition">
-                                <i class="fa-solid fa-check text-xs"></i>
-                            </div>
-                        </button>
-                    </div>
-
                 </div>
 
-                <!-- Right Column: Customer Details, Payment & Summary -->
-                <div class="lg:col-span-5 space-y-6 lg:sticky lg:top-24">
+                <!-- Right Column: Customer Info & Payment -->
+                <div class="lg:col-span-5 space-y-6">
                     
-                    <!-- Customer Information Card -->
-                    <div class="bg-white p-5 sm:p-6 rounded-2xl shadow-sm border border-slate-200/80 space-y-4">
-                        <div class="flex items-center gap-3 pb-3 border-b border-slate-100">
-                            <div class="w-9 h-9 rounded-xl bg-emerald-100 text-emerald-700 flex items-center justify-center">
-                                <i class="fa-solid fa-user-pen"></i>
+                    <!-- รายละเอียดผู้จอง -->
+                    <div class="bg-white p-5 sm:p-6 rounded-2xl shadow-sm border border-slate-200/80">
+                        <h3 class="font-bold text-lg text-slate-900 mb-4 flex items-center gap-2">
+                            <i class="fa-regular fa-id-card text-emerald-600"></i>
+                            <span data-i18n="customerInfoTitle">รายละเอียดผู้จอง</span>
+                        </h3>
+                        <div class="space-y-4">
+                            <div>
+                                <label class="block text-sm font-medium text-slate-700 mb-1">
+                                    <span data-i18n="nameLabel">ชื่อ-นามสกุล ผู้จอง</span> <span class="text-rose-500">*</span>
+                                </label>
+                                <input type="text" id="customer-name" required placeholder="ระบุชื่อและนามสกุลของคุณ" 
+                                       class="w-full px-4 py-2.5 rounded-xl border border-slate-300 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-200 outline-none text-sm">
                             </div>
-                            <h3 data-i18n="customerInfoTitle" class="font-bold text-lg text-slate-900">รายละเอียดผู้จอง</h3>
-                        </div>
 
-                        <div>
-                            <label class="block text-xs font-semibold text-slate-700 mb-1">
-                                <span data-i18n="nameLabel">ชื่อ-นามสกุล ผู้จอง</span> <span class="text-rose-500">*</span>
-                            </label>
-                            <input type="text" id="customer-name" required placeholder="ระบุชื่อและนามสกุลของคุณ"
-                                   class="w-full px-4 py-2.5 rounded-xl border border-slate-300 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-200 outline-none text-sm">
-                        </div>
+                            <div>
+                                <label class="block text-sm font-medium text-slate-700 mb-1">
+                                    <span data-i18n="phoneLabel">เบอร์โทรศัพท์ติดต่อ</span> <span class="text-rose-500">*</span>
+                                </label>
+                                <input type="tel" id="customer-phone" required maxlength="10" inputmode="numeric" pattern="^0\d{9}$" placeholder="เช่น 0812345678 (ตัวเลข 10 หลัก)" 
+                                       class="w-full px-4 py-2.5 rounded-xl border border-slate-300 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-200 outline-none text-sm font-mono tracking-wide">
+                            </div>
 
-                        <div>
-                            <label class="block text-xs font-semibold text-slate-700 mb-1">
-                                <span data-i18n="phoneLabel">เบอร์โทรศัพท์ติดต่อ</span> <span class="text-rose-500">*</span>
-                            </label>
-                            <input type="tel" id="customer-phone" required maxlength="10" inputmode="numeric" placeholder="เช่น 0812345678 (ตัวเลข 10 หลัก)"
-                                   class="w-full px-4 py-2.5 rounded-xl border border-slate-300 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-200 outline-none text-sm font-mono">
-                        </div>
-
-                        <div>
-                            <label class="block text-xs font-semibold text-slate-700 mb-1">
-                                <span data-i18n="noteLabel">หมายเหตุเพิ่มเติม</span>
-                            </label>
-                            <input type="text" id="customer-note" placeholder="เช่น ขอยืมไม้เทนนิส 2 อัน, ลูกเทนนิส 1 กระป๋อง"
-                                   class="w-full px-4 py-2.5 rounded-xl border border-slate-300 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-200 outline-none text-sm">
+                            <div>
+                                <label data-i18n="noteLabel" class="block text-sm font-medium text-slate-700 mb-1">
+                                    หมายเหตุเพิ่มเติม
+                                </label>
+                                <textarea id="customer-note" rows="2" placeholder="เช่น ขอยืมไม้เทนนิส 2 อัน, ลูกเทนนิส 1 กระป๋อง" 
+                                          class="w-full px-4 py-2.5 rounded-xl border border-slate-300 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-200 outline-none text-sm"></textarea>
+                            </div>
                         </div>
                     </div>
 
-                    <!-- Payment & Booking Summary Card -->
-                    <div class="bg-white p-5 sm:p-6 rounded-2xl shadow-md border border-emerald-200/80 space-y-5">
-                        <div class="flex items-center gap-3 pb-3 border-b border-slate-100">
-                            <div class="w-9 h-9 rounded-xl bg-amber-100 text-amber-700 flex items-center justify-center">
-                                <i class="fa-solid fa-wallet"></i>
-                            </div>
-                            <h3 data-i18n="paymentInfoTitle" class="font-bold text-lg text-slate-900">ข้อมูลการชำระเงิน</h3>
-                        </div>
+                    <!-- ข้อมูลการชำระเงิน -->
+                    <div class="bg-white p-5 sm:p-6 rounded-2xl shadow-md border border-emerald-200/80">
+                        <h3 class="font-bold text-lg text-slate-900 mb-4 flex items-center gap-2">
+                            <i class="fa-solid fa-wallet text-emerald-600"></i>
+                            <span data-i18n="paymentInfoTitle">ข้อมูลการชำระเงิน</span>
+                        </h3>
 
-                        <!-- Booking Summary Box -->
-                        <div class="bg-emerald-50/70 rounded-xl p-4 border border-emerald-200/80 space-y-2.5 text-xs">
-                            <div class="flex justify-between items-center pb-2 border-b border-emerald-200/60">
-                                <span data-i18n="courtDateLabel" class="text-slate-600 font-medium">สนาม / วันที่:</span>
-                                <span id="summary-court-date" class="font-bold text-emerald-900">-</span>
+                        <!-- สรุปรายการที่เลือก -->
+                        <div class="bg-emerald-50/70 rounded-xl p-4 mb-4 border border-emerald-100">
+                            <div class="flex justify-between text-xs text-slate-600 mb-1">
+                                <span data-i18n="courtDateLabel">สนาม / วันที่:</span>
+                                <span id="summary-court-date" class="font-semibold text-slate-800">Court 1 • -</span>
                             </div>
-                            <div id="summary-slots-list" class="space-y-1.5 py-1">
+                            <div id="summary-slots-list" class="text-xs text-slate-600 space-y-1 my-2 py-2 border-y border-emerald-200/60">
                                 <p class="text-slate-400 italic">กรุณาเลือกรอบเวลาที่ต้องการจอง</p>
                             </div>
-                            <div class="flex justify-between items-center pt-2.5 border-t border-emerald-200">
+                            <div class="flex justify-between items-center pt-1">
                                 <span data-i18n="totalAmountLabel" class="font-bold text-sm text-slate-800">ยอดที่ต้องชำระทั้งหมด:</span>
                                 <span id="summary-total-price" class="font-bold text-xl text-emerald-700">0 บาท</span>
                             </div>
                         </div>
 
-                        <!-- QR Code Display -->
-                        <div class="bg-slate-50 rounded-2xl p-4 border border-slate-200 text-center space-y-3">
-                            <p data-i18n="scanQrTitle" class="text-xs font-bold text-slate-800">สแกน QR Code เพื่อชำระเงิน</p>
-                            <div onclick="openQrZoomModal()" class="relative inline-block bg-white p-2 rounded-xl border border-slate-200 shadow-xs cursor-zoom-in group">
-                                <img id="display-qr-img" src="" alt="QR Code ชำระเงิน" class="w-44 h-auto max-h-60 object-contain mx-auto rounded-lg">
-                                <span class="mt-1.5 inline-flex items-center gap-1 text-[11px] text-emerald-700 font-semibold group-hover:underline">
-                                    <i class="fa-solid fa-magnifying-glass-plus"></i> ขยาย QR Code
-                                </span>
+                        <!-- QR Code & Bank Details -->
+                        <div class="bg-slate-50 border border-slate-200 rounded-xl p-4 mb-5 text-center">
+                            <p data-i18n="scanQrTitle" class="text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2">สแกน QR Code เพื่อชำระเงิน</p>
+                            <div onclick="openQrZoomModal()" class="bg-white p-2 rounded-xl inline-block shadow-sm border border-slate-100 hover:border-emerald-400 mb-2 cursor-zoom-in transition group relative" title="คลิกเพื่อขยายรูป QR Code">
+                                <img id="display-qr-img" src="" alt="QR Code ชำระเงิน" class="w-56 sm:w-64 h-auto object-contain mx-auto rounded-lg">
                             </div>
-                            <p id="qr-inline-mobile-hint" data-i18n="qrLongPressHint" class="hidden text-[11px] text-slate-500 leading-relaxed">
-                                บนมือถือสามารถกดค้างที่รูป QR Code แล้วเลือก "บันทึกรูปภาพ" ลงอัลบั้มได้ทันที
+                            <p id="qr-inline-mobile-hint" data-i18n="qrLongPressHint" class="text-[11px] text-slate-500 mb-2.5">
+                                <i class="fa-solid fa-mobile-screen-button text-emerald-600 mr-1"></i> บนมือถือสามารถกดค้างที่รูป QR Code แล้วเลือก "บันทึกรูปภาพ" ลงอัลบั้มได้ทันที
                             </p>
-                            <div>
-                                <button type="button" id="qr-inline-btn-mobile" onclick="shareOrSaveQrCodeToPhotos()" class="hidden items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-white text-xs font-semibold transition">
+                            <div class="flex justify-center mb-3">
+                                <button type="button" id="qr-inline-btn-mobile" onclick="shareOrSaveQrCodeToPhotos()" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-xs transition shadow-sm">
                                     <i class="fa-solid fa-images"></i>
                                     <span data-i18n="saveToPhotosBtn">บันทึกลงอัลบั้มรูป</span>
                                 </button>
-                                <button type="button" id="qr-inline-btn-desktop" onclick="downloadQrCodeImage()" class="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-white text-xs font-semibold transition">
+                                <button type="button" id="qr-inline-btn-desktop" onclick="downloadQrCodeImage()" class="hidden inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-xs transition shadow-sm">
                                     <i class="fa-solid fa-download"></i>
                                     <span data-i18n="downloadQrBtn">ดาวน์โหลดไฟล์รูป</span>
                                 </button>
                             </div>
-
-                            <!-- Optional Bank Details (Controlled by Admin) -->
-                            <div id="display-bank-info-box" class="hidden text-left bg-white p-3 rounded-xl border border-slate-200 text-xs space-y-1.5 mt-2">
+                            
+                            <div id="display-bank-info-box" class="hidden text-left bg-white p-3.5 rounded-xl border border-slate-200/80 space-y-1.5 text-sm">
                                 <div class="flex justify-between">
                                     <span data-i18n="bankLabel" class="text-slate-500">ธนาคาร:</span>
                                     <span id="display-bank-name" class="font-semibold text-slate-800">-</span>
                                 </div>
                                 <div class="flex justify-between items-center">
                                     <span data-i18n="accNumLabel" class="text-slate-500">เลขบัญชี:</span>
-                                    <div class="flex items-center gap-1.5">
-                                        <span id="display-account-number" class="font-mono font-bold text-slate-900">-</span>
-                                        <button type="button" onclick="copyAccountNumber()" class="px-2 py-0.5 rounded bg-slate-100 hover:bg-slate-200 text-slate-700 text-[10px] font-semibold">
+                                    <div class="flex items-center gap-2">
+                                        <span id="display-account-number" class="font-bold text-emerald-700 tracking-wide">-</span>
+                                        <button type="button" onclick="copyAccountNumber()" class="text-xs bg-slate-100 hover:bg-slate-200 text-slate-600 px-2 py-0.5 rounded transition" title="คัดลอกเลขบัญชี">
                                             <i class="fa-regular fa-copy"></i>
                                         </button>
                                     </div>
                                 </div>
                                 <div class="flex justify-between">
                                     <span data-i18n="accNameLabel" class="text-slate-500">ชื่อบัญชี:</span>
-                                    <span id="display-account-name" class="font-bold text-emerald-700">-</span>
+                                    <span id="display-account-name" class="font-semibold text-slate-800">-</span>
                                 </div>
                             </div>
                         </div>
 
-                        <!-- Slip Upload Section -->
-                        <div>
-                            <label class="block text-xs font-bold text-slate-800 mb-2">
-                                <i class="fa-solid fa-receipt text-emerald-600 mr-1"></i>
+                        <!-- แนบสลิปโอนเงิน -->
+                        <div class="mb-5">
+                            <label class="block text-sm font-semibold text-slate-800 mb-1.5">
                                 <span data-i18n="slipUploadLabel">กรุณาแนบรูปภาพสลิปโอนเงินด้านล่างเพื่อยืนยัน</span> <span class="text-rose-500">*</span>
                             </label>
-
-                            <label for="slip-upload" class="block cursor-pointer">
-                                <div id="slip-upload-placeholder" class="border-2 border-dashed border-slate-300 hover:border-emerald-500 rounded-2xl p-6 text-center bg-slate-50/70 hover:bg-emerald-50/30 transition">
-                                    <div class="w-12 h-12 rounded-2xl bg-emerald-100 text-emerald-600 flex items-center justify-center mx-auto mb-2.5 text-xl">
-                                        <i class="fa-solid fa-cloud-arrow-up"></i>
+                            
+                            <div class="border-2 border-dashed border-slate-300 hover:border-emerald-500 rounded-xl p-4 text-center transition bg-slate-50/50">
+                                <input type="file" id="slip-upload" accept="image/*" class="hidden" onchange="handleSlipUpload(event)">
+                                <label for="slip-upload" class="cursor-pointer block">
+                                    <div id="slip-upload-placeholder">
+                                        <i class="fa-solid fa-cloud-arrow-up text-2xl text-emerald-600 mb-1.5"></i>
+                                        <p data-i18n="slipChooseBtn" class="text-sm font-medium text-slate-700">คลิกเพื่อเลือกรูปภาพสลิปธนาคาร</p>
+                                        <p data-i18n="slipFormatHint" class="text-xs text-slate-400 mt-0.5">รองรับไฟล์ JPG, PNG (ต้องเป็นสลิปที่มี QR Code ชัดเจน)</p>
                                     </div>
-                                    <p data-i18n="slipChooseBtn" class="text-xs sm:text-sm font-bold text-slate-800">คลิกเพื่อเลือกรูปภาพสลิปธนาคาร</p>
-                                    <p data-i18n="slipFormatHint" class="text-[11px] text-slate-500 mt-1">รองรับไฟล์ JPG, PNG (ต้องเป็นสลิปที่มี QR Code ชัดเจน)</p>
-                                </div>
+                                    <div id="slip-preview-container" class="hidden">
+                                        <img id="slip-preview-img" src="" alt="ตัวอย่างสลิป" class="max-h-40 mx-auto rounded-lg shadow-sm mb-2 object-contain">
+                                        <span data-i18n="slipChangeBtn" class="text-xs text-emerald-600 font-medium underline">เปลี่ยนรูปภาพสลิป</span>
+                                    </div>
+                                </label>
+                            </div>
 
-                                <div id="slip-preview-container" class="hidden border border-slate-200 rounded-2xl p-3 bg-slate-50 text-center space-y-2.5">
-                                    <img id="slip-preview-img" src="" alt="สลิปโอนเงิน" class="max-h-52 mx-auto rounded-xl object-contain shadow-xs bg-white">
-                                    <span class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-800 text-white text-xs font-semibold">
-                                        <i class="fa-solid fa-rotate"></i>
-                                        <span data-i18n="slipChangeBtn">เปลี่ยนรูปภาพสลิป</span>
-                                    </span>
-                                </div>
-                            </label>
-                            <input type="file" id="slip-upload" accept="image/*" class="hidden" onchange="handleSlipUpload(event)">
-
-                            <!-- Slip Verification Status Alert -->
-                            <div id="slip-verification-status" class="hidden"></div>
+                            <!-- สถานะการตรวจสอบสลิป -->
+                            <div id="slip-verification-status" class="hidden mt-3 p-3 rounded-xl text-xs font-medium flex items-start gap-2.5"></div>
                         </div>
 
-                        <!-- Confirm Booking Button -->
-                        <div class="pt-2">
-                            <button type="button" id="submit-booking-btn" disabled onclick="openRecheckModal()" class="w-full py-3.5 px-6 rounded-xl bg-slate-300 text-slate-500 cursor-not-allowed font-bold text-base transition flex items-center justify-center gap-2">
-                                <i id="submit-btn-icon" class="fa-solid fa-lock"></i>
-                                <span data-i18n="confirmBookingBtn">ยืนยันการจองสนาม</span>
-                                <span>(<span id="btn-total-price">0</span> ฿)</span>
-                            </button>
-                            <p id="submit-lock-hint" class="text-[11px] text-center text-slate-400 mt-2">
-                                * กรุณาเลือกรอบเวลา กรอกข้อมูลผู้จอง และแนบสลิปที่บัญชีผู้รับและยอดเงินถูกต้องเพื่อปลดล็อกปุ่มยืนยัน
-                            </p>
-                        </div>
+                        <!-- ปุ่มยืนยันการจองสนาม (ล็อกจนกว่าข้อมูลและสลิปจะถูกต้องสมบูรณ์) -->
+                        <button type="button" id="submit-booking-btn" onclick="openRecheckModal()" disabled class="w-full py-3.5 px-6 rounded-xl bg-slate-300 text-slate-500 cursor-not-allowed font-bold text-base transition flex items-center justify-center gap-2">
+                            <i class="fa-solid fa-lock" id="submit-btn-icon"></i>
+                            <span><span data-i18n="confirmBookingBtn">ยืนยันการจองสนาม</span> (<span id="btn-total-price">0</span> <span data-i18n="currency">บาท</span>)</span>
+                        </button>
+                        <p id="submit-lock-hint" class="text-[11px] text-center text-slate-400 mt-2">
+                            * กรุณาเลือกรอบเวลา กรอกข้อมูลผู้จอง และแนบสลิปที่ยอดเงินและบัญชีผู้รับถูกต้องเพื่อปลดล็อกปุ่มยืนยัน
+                        </p>
                     </div>
 
                 </div>
@@ -558,8 +490,6 @@
         let auth = null;
         let currentUser = null;
 
-        const COACH_PRICE_PER_HOUR = 600;
-
         const DEFAULT_SLOTS = [
             { id: '06:00-07:00', label: '06.00 - 07.00 น.', price: 150, session: 'morning' },
             { id: '07:00-08:00', label: '07.00 - 08.00 น.', price: 150, session: 'morning' },
@@ -576,9 +506,9 @@
         ];
 
         const DEFAULT_COURTS = [
-            { id: 'Court A', name: 'Court A', labelTh: 'สนาม A', isOpen: true, hasNotice: false, noticeText: '', noticeTextEn: '' },
-            { id: 'Court B', name: 'Court B', labelTh: 'สนาม B', isOpen: true, hasNotice: false, noticeText: '', noticeTextEn: '' },
-            { id: 'Court C', name: 'Court C', labelTh: 'สนาม C', isOpen: true, hasNotice: false, noticeText: '', noticeTextEn: '' }
+            { id: 'Court 1', name: 'Court 1', labelTh: 'สนาม 1', isOpen: true, hasNotice: false, noticeText: '', noticeTextEn: '' },
+            { id: 'Court 2', name: 'Court 2', labelTh: 'สนาม 2', isOpen: true, hasNotice: false, noticeText: '', noticeTextEn: '' },
+            { id: 'Court 3', name: 'Court 3', labelTh: 'สนาม 3', isOpen: true, hasNotice: false, noticeText: '', noticeTextEn: '' }
         ];
 
         // สร้างป้าย QR Code ของ BUA TENNIS COURT (Merchant ID : 3349116) ด้วย SVG ความคมชัดสูง
@@ -638,8 +568,7 @@
             accountName: 'BUA TENNIS COURT',
             qrCodeUrl: DEFAULT_QR,
             logoUrl: '',
-            receiptHeaderLogoUrl: '',
-            heroBannerUrl: ''
+            receiptHeaderLogoUrl: ''
         };
 
         const BANK_NAMES = {
@@ -664,9 +593,8 @@
             selectedDate: '',
             calendarViewYear: new Date().getFullYear(),
             calendarViewMonth: new Date().getMonth(),
-            selectedCourt: 'Court A',
+            selectedCourt: 'Court 1',
             selectedSlotIds: [],
-            includeCoach: false,
             uploadedSlipDataUrl: null,
             rawSlipDataUrl: null,
             isSlipVerified: false,
@@ -693,17 +621,12 @@
                 step1Title: 'เลือกวันที่ต้องการจอง',
                 step1Hint: 'คลิกที่ช่องด้านบนเพื่อเปิดปฏิทินเลือกวันที่',
                 step2Title: 'เลือกสนาม (Court)',
-                step4Title: 'จองพร้อมโค้ช (600 บาท/ชั่วโมง)',
-                step4Sub: 'ตัวเลือกเสริม: สามารถเลือกหรือไม่เลือกก็ได้',
-                coachCardTitle: 'รับบริการโค้ชฝึกสอนเทนนิส',
-                coachRateBadge: '+600 บาท/ชม.',
-                coachSummaryLabel: 'บริการโค้ชฝึกสอน (600 บาท/ชม.)',
-                court1Label: 'สนาม A',
-                court1Sub: 'Court A',
-                court2Label: 'สนาม B',
-                court2Sub: 'Court B',
-                court3Label: 'สนาม C',
-                court3Sub: 'Court C',
+                court1Label: 'สนาม 1',
+                court1Sub: 'Court 1',
+                court2Label: 'สนาม 2',
+                court2Sub: 'Court 2',
+                court3Label: 'สนาม 3',
+                court3Sub: 'Court 3',
                 step3Title: 'เลือกรอบเวลา',
                 legendAvailable: 'ว่าง',
                 legendSelected: 'เลือกแล้ว',
@@ -789,16 +712,11 @@
                 step1Title: 'Select Booking Date',
                 step1Hint: 'Click above to open the calendar and select a date',
                 step2Title: 'Select Court',
-                step4Title: 'Book with Coach (600 THB/hr)',
-                step4Sub: 'Optional: Select or skip as needed',
-                coachCardTitle: 'Add Tennis Coach Service',
-                coachRateBadge: '+600 THB/hr',
-                coachSummaryLabel: 'Tennis Coach Service (600 THB/hr)',
-                court1Label: 'Court A',
+                court1Label: 'Court 1',
                 court1Sub: '',
-                court2Label: 'Court B',
+                court2Label: 'Court 2',
                 court2Sub: '',
-                court3Label: 'Court C',
+                court3Label: 'Court 3',
                 court3Sub: '',
                 step3Title: 'Select Time Slots',
                 legendAvailable: 'Available',
@@ -912,7 +830,6 @@
             renderCustomCalendar();
             renderCourtsGrid();
             renderTimeSlots();
-            renderCoachOptionCard();
             updateSummaryBox();
             validateFormCompleteness();
         };
@@ -934,361 +851,6 @@
             }
             const months = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
             return `${parseInt(d)} ${months[parseInt(m) - 1]} ${parseInt(y) + 543}`;
-        }
-
-        function updateDateDisplayLabel() {
-            const displayEl = document.getElementById('booking-date-display');
-            if (displayEl) {
-                displayEl.textContent = formatThaiDate(appState.selectedDate);
-            }
-        }
-
-        window.toggleCustomCalendar = function(e) {
-            if (e) e.stopPropagation();
-            const dropdown = document.getElementById('custom-calendar-dropdown');
-            if (!dropdown) return;
-            if (dropdown.classList.contains('hidden')) {
-                renderCustomCalendar();
-                dropdown.classList.remove('hidden');
-            } else {
-                dropdown.classList.add('hidden');
-            }
-        };
-
-        window.changeCalendarMonth = function(delta, e) {
-            if (e) e.stopPropagation();
-            appState.calendarViewMonth += delta;
-            if (appState.calendarViewMonth > 11) {
-                appState.calendarViewMonth = 0;
-                appState.calendarViewYear++;
-            } else if (appState.calendarViewMonth < 0) {
-                appState.calendarViewMonth = 11;
-                appState.calendarViewYear--;
-            }
-            renderCustomCalendar();
-        };
-
-        window.selectBookingDate = function(dateStr, e) {
-            if (e) e.stopPropagation();
-            appState.selectedDate = dateStr;
-            appState.selectedSlotIds = [];
-            document.getElementById('booking-date').value = dateStr;
-            updateDateDisplayLabel();
-            document.getElementById('custom-calendar-dropdown')?.classList.add('hidden');
-            renderCustomCalendar();
-            renderTimeSlots();
-            updateSummaryBox();
-            if (appState.rawSlipDataUrl) {
-                reverifySlipAgainstCurrentTotal();
-            } else {
-                validateFormCompleteness();
-            }
-        };
-
-        function renderCustomCalendar() {
-            const monthYearEl = document.getElementById('calendar-month-year');
-            const weekdaysEl = document.getElementById('calendar-weekdays');
-            const daysGridEl = document.getElementById('calendar-days-grid');
-            if (!monthYearEl || !daysGridEl) return;
-
-            const year = appState.calendarViewYear;
-            const month = appState.calendarViewMonth;
-            const todayStr = getTodayStr();
-
-            if (appState.lang === 'en') {
-                const enMonths = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
-                monthYearEl.textContent = `${enMonths[month]} ${year}`;
-                if (weekdaysEl) weekdaysEl.innerHTML = '<span>Sun</span><span>Mon</span><span>Tue</span><span>Wed</span><span>Thu</span><span>Fri</span><span>Sat</span>';
-            } else {
-                const thMonths = ['มกราคม', 'กุมภาพันธ์', 'มีนาคม', 'เมษายน', 'พฤษภาคม', 'มิถุนายน', 'กรกฎาคม', 'สิงหาคม', 'กันยายน', 'ตุลาคม', 'พฤศจิกายน', 'ธันวาคม'];
-                monthYearEl.textContent = `${thMonths[month]} ${year + 543}`;
-                if (weekdaysEl) weekdaysEl.innerHTML = '<span>อา</span><span>จ</span><span>อ</span><span>พ</span><span>พฤ</span><span>ศ</span><span>ส</span>';
-            }
-
-            const firstDay = new Date(year, month, 1).getDay();
-            const daysInMonth = new Date(year, month + 1, 0).getDate();
-
-            let html = '';
-            for (let i = 0; i < firstDay; i++) {
-                html += '<div></div>';
-            }
-
-            for (let d = 1; d <= daysInMonth; d++) {
-                const dateStr = `${year}-${String(month + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
-                const isPast = dateStr < todayStr;
-                const isSelected = dateStr === appState.selectedDate;
-                const isToday = dateStr === todayStr;
-
-                if (isPast) {
-                    html += `<div class="h-9 w-9 mx-auto flex items-center justify-center text-xs text-slate-300 cursor-not-allowed">${d}</div>`;
-                } else {
-                    let cls = 'h-9 w-9 mx-auto rounded-xl text-xs font-medium flex items-center justify-center transition ';
-                    if (isSelected) {
-                        cls += 'bg-emerald-600 text-white font-bold shadow-sm';
-                    } else if (isToday) {
-                        cls += 'bg-emerald-50 text-emerald-700 font-bold border border-emerald-300 hover:bg-emerald-100';
-                    } else {
-                        cls += 'text-slate-700 hover:bg-slate-100';
-                    }
-                    html += `<button type="button" onclick="selectBookingDate('${dateStr}', event)" class="${cls}">${d}</button>`;
-                }
-            }
-            daysGridEl.innerHTML = html;
-        }
-
-        function getTennisCourtSvgGraphic(statusMode) {
-            const palette = statusMode === 'selected'
-                ? { outer: 'transparent', inner: '#065f46', line: '#ffffff', net: '#fbbf24' }
-                : statusMode === 'closed'
-                ? { outer: 'transparent', inner: '#64748b', line: '#e2e8f0', net: '#cbd5e1' }
-                : { outer: 'transparent', inner: '#059669', line: '#ecfdf5', net: '#fcd34d' };
-
-            return `
-                <svg viewBox="0 0 96 156" class="w-20 sm:w-24 h-32 sm:h-36 mx-auto mb-2" xmlns="http://www.w3.org/2000/svg">
-                    <!-- พื้นนอกคอร์ต (โปร่งใสเพื่อกลืนกับพื้นสนามสีเขียวผืนเดียวกัน) -->
-                    <rect x="0" y="0" width="96" height="156" fill="${palette.outer}"/>
-                    <!-- พื้นในสนาม -->
-                    <rect x="10" y="12" width="76" height="132" fill="${palette.inner}" stroke="${palette.line}" stroke-width="2"/>
-                    <!-- เส้นข้างประเภทเดี่ยว (Singles Sidelines) -->
-                    <line x1="19" y1="12" x2="19" y2="144" stroke="${palette.line}" stroke-width="1.5"/>
-                    <line x1="77" y1="12" x2="77" y2="144" stroke="${palette.line}" stroke-width="1.5"/>
-                    <!-- เส้นเสิร์ฟ (Service Lines) -->
-                    <line x1="19" y1="43" x2="77" y2="43" stroke="${palette.line}" stroke-width="1.5"/>
-                    <line x1="19" y1="113" x2="77" y2="113" stroke="${palette.line}" stroke-width="1.5"/>
-                    <!-- เส้นกลางคอร์ตเสิร์ฟ (Center Service Line) -->
-                    <line x1="48" y1="43" x2="48" y2="113" stroke="${palette.line}" stroke-width="1.5"/>
-                    <!-- ขีดกึ่งกลางเส้นท้ายคอร์ต (Center Marks) -->
-                    <line x1="48" y1="12" x2="48" y2="16" stroke="${palette.line}" stroke-width="1.5"/>
-                    <line x1="48" y1="140" x2="48" y2="144" stroke="${palette.line}" stroke-width="1.5"/>
-                    <!-- ตาข่ายตรงกลาง (แนวนอน) -->
-                    <line x1="4" y1="78" x2="92" y2="78" stroke="${palette.net}" stroke-width="2.5" stroke-dasharray="3 2"/>
-                </svg>
-            `;
-        }
-
-        function normalizeCourtList(rawCourts) {
-            const legacyMap = {
-                'Court 1': { id: 'Court A', name: 'Court A', labelTh: 'สนาม A' },
-                'Court 2': { id: 'Court B', name: 'Court B', labelTh: 'สนาม B' },
-                'Court 3': { id: 'Court C', name: 'Court C', labelTh: 'สนาม C' }
-            };
-            return rawCourts.map(c => {
-                const key = c.id || c.name;
-                if (legacyMap[key]) {
-                    return {
-                        ...c,
-                        id: legacyMap[key].id,
-                        name: legacyMap[key].name,
-                        labelTh: (c.labelTh === 'สนาม 1' || c.labelTh === 'สนาม 2' || c.labelTh === 'สนาม 3' || !c.labelTh)
-                            ? legacyMap[key].labelTh
-                            : c.labelTh
-                    };
-                }
-                return c;
-            });
-        }
-
-        function translateNoticeFallbackEn(thText) {
-            const clean = String(thText || '').trim();
-            if (!clean) return 'Closed';
-            if (clean.includes('เปิดเร็ว')) return 'Opening Soon';
-            if (clean.includes('ปรับปรุง') || clean.includes('ซ่อม')) return 'Under Maintenance';
-            if (clean.includes('เต็ม')) return 'Fully Booked';
-            if (clean.includes('ปิด')) return 'Temporarily Closed';
-            return 'Coming Soon';
-        }
-
-        window.selectCourt = function(courtId) {
-            const target = appState.courts.find(c => (c.id || c.name) === courtId);
-            if (!target || target.isOpen === false) return;
-            appState.selectedCourt = courtId;
-            appState.selectedSlotIds = [];
-            renderCourtsGrid();
-            renderTimeSlots();
-            updateSummaryBox();
-            if (appState.rawSlipDataUrl) {
-                reverifySlipAgainstCurrentTotal();
-            } else {
-                validateFormCompleteness();
-            }
-        };
-
-        function renderCourtsGrid() {
-            const grid = document.getElementById('courts-selection-grid');
-            if (!grid) return;
-
-            const colCount = Math.max(1, appState.courts.length);
-            grid.style.gridTemplateColumns = `repeat(${colCount}, minmax(0, 1fr))`;
-
-            grid.innerHTML = appState.courts.map(c => {
-                const cId = c.id || c.name;
-                const isOpen = c.isOpen !== false;
-                const isSelected = isOpen && appState.selectedCourt === cId;
-
-                const titleText = appState.lang === 'en'
-                    ? (c.name || cId)
-                    : (c.labelTh || c.name || cId);
-
-                if (!isOpen) {
-                    const noticeMsg = c.hasNotice
-                        ? (appState.lang === 'en'
-                            ? (c.noticeTextEn || translateNoticeFallbackEn(c.noticeText))
-                            : (c.noticeText || 'ปิดให้บริการชั่วคราว'))
-                        : (appState.lang === 'en' ? 'Closed' : 'ปิดให้บริการ');
-
-                    return `
-                        <div class="p-2.5 sm:p-3.5 bg-slate-700/75 text-center opacity-85 cursor-not-allowed select-none flex flex-col items-center justify-between">
-                            ${getTennisCourtSvgGraphic('closed')}
-                            <div>
-                                <p class="font-bold text-xs sm:text-sm text-slate-200">${titleText}</p>
-                                <span class="mt-1 inline-block px-2 py-0.5 rounded-full text-[10px] sm:text-[11px] font-bold bg-amber-100 text-amber-900">
-                                    ${noticeMsg}
-                                </span>
-                            </div>
-                        </div>
-                    `;
-                }
-
-                return `
-                    <button type="button" onclick="selectCourt('${cId}')" class="p-2.5 sm:p-3.5 transition text-center relative flex flex-col items-center justify-between ${isSelected ? 'bg-emerald-800/95 ring-2 ring-inset ring-amber-400 shadow-inner' : 'bg-emerald-600/80 hover:bg-emerald-700/80'}">
-                        ${isSelected ? '<span class="absolute top-1.5 right-1.5 w-5 h-5 sm:w-6 sm:h-6 rounded-full bg-amber-400 text-slate-950 text-[10px] sm:text-xs flex items-center justify-center shadow-sm"><i class="fa-solid fa-check"></i></span>' : ''}
-                        ${getTennisCourtSvgGraphic(isSelected ? 'selected' : 'open')}
-                        <div>
-                            <p class="font-bold text-xs sm:text-sm text-white drop-shadow-xs">${titleText}</p>
-                            <p class="text-[10px] sm:text-[11px] mt-0.5 ${isSelected ? 'text-amber-300 font-bold' : 'text-emerald-100'}">
-                                ${isSelected ? (appState.lang === 'en' ? 'Selected' : 'เลือกสนามนี้แล้ว') : (appState.lang === 'en' ? 'Available' : 'เปิดให้บริการ')}
-                            </p>
-                        </div>
-                    </button>
-                `;
-            }).join('');
-        }
-
-        function isSlotPastForToday(slotLabel) {
-            if (appState.selectedDate !== getTodayStr()) return false;
-            const match = String(slotLabel || '').match(/(\d{1,2})[.:](\d{2})/);
-            if (!match) return false;
-            const slotStartMins = parseInt(match[1], 10) * 60 + parseInt(match[2], 10);
-            const now = new Date();
-            const nowMins = now.getHours() * 60 + now.getMinutes();
-            return nowMins >= slotStartMins;
-        }
-
-        window.toggleTimeSlot = function(slotId) {
-            const idx = appState.selectedSlotIds.indexOf(slotId);
-            if (idx === -1) {
-                appState.selectedSlotIds.push(slotId);
-            } else {
-                appState.selectedSlotIds.splice(idx, 1);
-            }
-            renderTimeSlots();
-            renderCoachOptionCard();
-            updateSummaryBox();
-            if (appState.rawSlipDataUrl) {
-                reverifySlipAgainstCurrentTotal();
-            } else {
-                validateFormCompleteness();
-            }
-        };
-
-        function renderTimeSlots() {
-            const morningGrid = document.getElementById('morning-slots-grid');
-            const afternoonGrid = document.getElementById('afternoon-slots-grid');
-            if (!morningGrid || !afternoonGrid) return;
-
-            const bookedSet = new Set();
-            appState.bookings.forEach(b => {
-                if (b.date === appState.selectedDate && b.court === appState.selectedCourt) {
-                    (b.slots || []).forEach(s => bookedSet.add(s));
-                }
-            });
-
-            const renderSlotBtn = (slot) => {
-                const isBooked = bookedSet.has(slot.id);
-                const isPast = isSlotPastForToday(slot.label);
-                const isSelected = appState.selectedSlotIds.includes(slot.id);
-
-                if (isBooked) {
-                    return `
-                        <div class="p-3.5 rounded-xl border border-rose-200 bg-rose-50/90 text-rose-500 flex justify-between items-center cursor-not-allowed select-none">
-                            <div>
-                                <p class="font-bold text-xs sm:text-sm line-through">${slot.label}</p>
-                                <p class="text-[11px] font-semibold mt-0.5">${t('slotBooked')}</p>
-                            </div>
-                            <span class="px-2.5 py-1 rounded-lg bg-rose-100 text-rose-700 font-bold text-xs">${slot.price} ฿</span>
-                        </div>
-                    `;
-                }
-
-                if (isPast) {
-                    return `
-                        <div class="p-3.5 rounded-xl border border-slate-200 bg-slate-100 text-slate-400 flex justify-between items-center cursor-not-allowed select-none">
-                            <div>
-                                <p class="font-bold text-xs sm:text-sm">${slot.label}</p>
-                                <p class="text-[11px] mt-0.5">${t('slotPast')}</p>
-                            </div>
-                            <span class="px-2.5 py-1 rounded-lg bg-slate-200 text-slate-500 font-bold text-xs">${slot.price} ฿</span>
-                        </div>
-                    `;
-                }
-
-                return `
-                    <button type="button" onclick="toggleTimeSlot('${slot.id}')" class="p-3.5 rounded-xl border-2 text-left flex justify-between items-center transition ${isSelected ? 'border-emerald-600 bg-emerald-600 text-white shadow-md' : 'border-slate-200 bg-white hover:border-emerald-400 text-slate-800'}">
-                        <div>
-                            <p class="font-bold text-xs sm:text-sm">${slot.label}</p>
-                            <p class="text-[11px] mt-0.5 ${isSelected ? 'text-emerald-100 font-semibold' : 'text-slate-500'}">
-                                ${isSelected ? `<i class="fa-solid fa-circle-check mr-1"></i>${t('slotSelected')}` : t('slotAvailable')}
-                            </p>
-                        </div>
-                        <span class="px-2.5 py-1 rounded-lg font-bold text-xs ${isSelected ? 'bg-white text-emerald-700' : 'bg-emerald-50 text-emerald-700 border border-emerald-200'}">
-                            ${slot.price} ฿
-                        </span>
-                    </button>
-                `;
-            };
-
-            const morningSlots = appState.timeSlots.filter(s => s.session === 'morning');
-            const afternoonSlots = appState.timeSlots.filter(s => s.session !== 'morning');
-
-            morningGrid.innerHTML = morningSlots.map(renderSlotBtn).join('');
-            afternoonGrid.innerHTML = afternoonSlots.map(renderSlotBtn).join('');
-        }
-
-        function renderCoachOptionCard() {
-            const card = document.getElementById('coach-option-card');
-            const iconBox = document.getElementById('coach-option-icon-box');
-            const checkCircle = document.getElementById('coach-option-check');
-            const descEl = document.getElementById('coach-option-desc');
-            if (!card || !iconBox || !checkCircle) return;
-
-            const hoursCount = appState.selectedSlotIds.length;
-            const coachTotal = hoursCount * COACH_PRICE_PER_HOUR;
-
-            if (appState.includeCoach) {
-                card.className = 'w-full p-4 rounded-2xl border-2 border-amber-500 bg-amber-50/70 shadow-sm transition flex items-center justify-between gap-4 text-left';
-                iconBox.className = 'w-12 h-12 rounded-2xl bg-amber-500 text-white flex items-center justify-center text-xl shrink-0 transition shadow-xs';
-                checkCircle.className = 'w-7 h-7 rounded-full border-2 border-amber-600 bg-amber-600 flex items-center justify-center text-white shrink-0 transition';
-                if (descEl) {
-                    descEl.textContent = hoursCount > 0
-                        ? (appState.lang === 'en'
-                            ? `Selected (${hoursCount} hr(s) = +${coachTotal.toLocaleString()} THB)`
-                            : `เลือกจองพร้อมโค้ชแล้ว (${hoursCount} ชั่วโมง = +${coachTotal.toLocaleString()} บาท)`)
-                        : (appState.lang === 'en'
-                            ? 'Selected (600 THB/hr will be added once time slots are chosen)'
-                            : 'เลือกจองพร้อมโค้ชแล้ว (ระบบจะคำนวณเพิ่ม 600 บาท/ชม. ตามรอบเวลาที่เลือก)');
-                    descEl.className = 'text-xs font-semibold text-amber-800 mt-1';
-                }
-            } else {
-                card.className = 'w-full p-4 rounded-2xl border-2 border-slate-200 bg-slate-50/60 hover:border-emerald-400 transition flex items-center justify-between gap-4 text-left';
-                iconBox.className = 'w-12 h-12 rounded-2xl bg-white border border-slate-200 text-slate-500 flex items-center justify-center text-xl shrink-0 transition';
-                checkCircle.className = 'w-7 h-7 rounded-full border-2 border-slate-300 bg-white flex items-center justify-center text-transparent shrink-0 transition';
-                if (descEl) {
-                    descEl.textContent = appState.lang === 'en'
-                        ? 'Click to add a personal tennis coach for your booked hours'
-                        : 'คลิกเพื่อเพิ่มโค้ชผู้ฝึกสอนตลอดชั่วโมงที่จอง';
-                    descEl.className = 'text-xs text-slate-500 mt-1';
-                }
-            }
         }
 
         function compressImage(dataUrl, maxWidth = 800, quality = 0.75) {
@@ -1466,7 +1028,7 @@
                 if (cCourts) {
                     const parsed = JSON.parse(cCourts);
                     if (Array.isArray(parsed) && parsed.length > 0) {
-                        appState.courts = normalizeCourtList(parsed);
+                        appState.courts = parsed;
                         const activeCourts = appState.courts.filter(c => c.isOpen !== false);
                         if (activeCourts.length > 0) {
                             appState.selectedCourt = activeCourts[0].id || activeCourts[0].name;
@@ -1504,7 +1066,7 @@
 
         function applyCourtsDocData(data) {
             if (data && Array.isArray(data.courts) && data.courts.length > 0) {
-                appState.courts = normalizeCourtList(data.courts);
+                appState.courts = data.courts;
                 try { localStorage.setItem(CACHE_KEYS.courts, JSON.stringify(appState.courts)); } catch (e) {}
                 const activeCourts = appState.courts.filter(c => c.isOpen !== false);
                 const currentObj = appState.courts.find(c => (c.id || c.name) === appState.selectedCourt);
@@ -1569,41 +1131,34 @@
             const baseUrl = `https://firestore.googleapis.com/v1/projects/${firebaseConfig.projectId}/databases/(default)/documents/artifacts/${appId}/public/data`;
             const keyParam = `?key=${encodeURIComponent(firebaseConfig.apiKey)}`;
 
-            let results = null;
-            if (window.__EARLY_INDEX_PREFETCH__) {
-                try {
-                    results = await window.__EARLY_INDEX_PREFETCH__;
-                    window.__EARLY_INDEX_PREFETCH__ = null;
-                } catch (e) {}
-            }
-
-            if (!results) {
-                const safeFetch = (url) => fetch(url, { cache: 'no-store' }).then(r => r.ok ? r.json() : null).catch(() => null);
-                results = await Promise.all([
-                    safeFetch(`${baseUrl}/settings/payment${keyParam}`),
-                    safeFetch(`${baseUrl}/settings/schedule${keyParam}`),
-                    safeFetch(`${baseUrl}/settings/courts${keyParam}`),
-                    safeFetch(`${baseUrl}/bookings${keyParam}&pageSize=300`)
-                ]);
-            }
-
-            const [payJson, schedJson, courtsJson, bookingsJson] = results || [];
-            if (payJson) {
-                const parsed = parseFirestoreRestDoc(payJson);
-                if (parsed) applyPaymentDocData(parsed);
-            }
-            if (schedJson) {
-                const parsed = parseFirestoreRestDoc(schedJson);
-                if (parsed) applyScheduleDocData(parsed);
-            }
-            if (courtsJson) {
-                const parsed = parseFirestoreRestDoc(courtsJson);
-                if (parsed) applyCourtsDocData(parsed);
-            }
-            if (bookingsJson && Array.isArray(bookingsJson.documents)) {
-                const docsArray = bookingsJson.documents.map(parseFirestoreRestDoc).filter(Boolean);
-                applyBookingsArrayData(docsArray);
-            }
+            await Promise.allSettled([
+                fetch(`${baseUrl}/settings/payment${keyParam}`)
+                    .then(r => r.ok ? r.json() : null)
+                    .then(json => {
+                        const parsed = parseFirestoreRestDoc(json);
+                        if (parsed) applyPaymentDocData(parsed);
+                    }),
+                fetch(`${baseUrl}/settings/schedule${keyParam}`)
+                    .then(r => r.ok ? r.json() : null)
+                    .then(json => {
+                        const parsed = parseFirestoreRestDoc(json);
+                        if (parsed) applyScheduleDocData(parsed);
+                    }),
+                fetch(`${baseUrl}/settings/courts${keyParam}`)
+                    .then(r => r.ok ? r.json() : null)
+                    .then(json => {
+                        const parsed = parseFirestoreRestDoc(json);
+                        if (parsed) applyCourtsDocData(parsed);
+                    }),
+                fetch(`${baseUrl}/bookings${keyParam}&pageSize=300`)
+                    .then(r => r.ok ? r.json() : null)
+                    .then(json => {
+                        if (json && Array.isArray(json.documents)) {
+                            const docsArray = json.documents.map(parseFirestoreRestDoc).filter(Boolean);
+                            applyBookingsArrayData(docsArray);
+                        }
+                    })
+            ]);
         }
 
         function initCloudSync() {
@@ -1612,11 +1167,8 @@
                 const isInAppWebView = /Line\/|FBAN|FBAV|Instagram/i.test(navigator.userAgent || '');
                 const app = initializeApp(firebaseConfig);
                 if (isInAppWebView) {
-                    // LINE / In-App Browser: บังคับใช้ Long Polling + memoryLocalCache เพื่อเชื่อมต่อทันทีไม่ติด WebSocket ค้าง
-                    db = initializeFirestore(app, {
-                        localCache: memoryLocalCache(),
-                        experimentalForceLongPolling: true
-                    });
+                    // LINE / In-App Browser: ใช้ memoryLocalCache เพื่อไม่ให้ IndexedDB WebView ค้าง
+                    db = initializeFirestore(app, { localCache: memoryLocalCache() });
                 } else {
                     try {
                         db = initializeFirestore(app, {
@@ -1628,7 +1180,7 @@
                 }
                 auth = getAuth(app);
 
-                // ดึงผลลัพธ์จาก Early Prefetch ทันที
+                // ยิง REST API Bootstrap ทันทีตั้งแต่เสี้ยววินาทีแรก (ไม่ต้องรอ WebSocket / Auth ใน LINE WebView)
                 fastRestBootstrapFetch();
 
                 if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
@@ -1778,26 +1330,260 @@
                     }
                 }
             }
+        }
 
-            // Hero Banner Background Image
-            const heroBgImg = document.getElementById('hero-banner-bg-img');
-            const heroOverlay = document.getElementById('hero-banner-overlay');
-            if (heroBgImg && heroOverlay) {
-                if (s.heroBannerUrl) {
-                    heroBgImg.src = s.heroBannerUrl;
-                    heroBgImg.classList.remove('hidden');
-                    heroOverlay.classList.remove('hidden');
-                } else {
-                    heroBgImg.src = '';
-                    heroBgImg.classList.add('hidden');
-                    heroOverlay.classList.add('hidden');
-                }
+        // --- DATE PICKER & CALENDAR ---
+        function updateDateDisplayLabel() {
+            const display = document.getElementById('booking-date-display');
+            if (display) {
+                display.textContent = formatThaiDate(appState.selectedDate);
             }
         }
 
-        window.toggleCoachOption = function() {
-            appState.includeCoach = !appState.includeCoach;
-            renderCoachOptionCard();
+        window.toggleCustomCalendar = function(e) {
+            if (e) e.stopPropagation();
+            const dropdown = document.getElementById('custom-calendar-dropdown');
+            if (!dropdown) return;
+            if (dropdown.classList.contains('hidden')) {
+                renderCustomCalendar();
+                dropdown.classList.remove('hidden');
+            } else {
+                dropdown.classList.add('hidden');
+            }
+        };
+
+        window.changeCalendarMonth = function(delta, e) {
+            if (e) e.stopPropagation();
+            appState.calendarViewMonth += delta;
+            if (appState.calendarViewMonth > 11) {
+                appState.calendarViewMonth = 0;
+                appState.calendarViewYear++;
+            }
+            if (appState.calendarViewMonth < 0) {
+                appState.calendarViewMonth = 11;
+                appState.calendarViewYear--;
+            }
+            renderCustomCalendar();
+        };
+
+        window.selectCalendarDate = function(dateStr, e) {
+            if (e) e.stopPropagation();
+            appState.selectedDate = dateStr;
+            appState.selectedSlotIds = [];
+            document.getElementById('booking-date').value = dateStr;
+            updateDateDisplayLabel();
+            document.getElementById('custom-calendar-dropdown').classList.add('hidden');
+            renderTimeSlots();
+            updateSummaryBox();
+            validateFormCompleteness();
+        };
+
+        function renderCustomCalendar() {
+            const titleEl = document.getElementById('calendar-month-year');
+            const gridEl = document.getElementById('calendar-days-grid');
+            const weekdaysEl = document.getElementById('calendar-weekdays');
+            if (!titleEl || !gridEl) return;
+
+            const year = appState.calendarViewYear;
+            const month = appState.calendarViewMonth;
+            const todayStr = getTodayStr();
+
+            if (appState.lang === 'en') {
+                const enMonths = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+                titleEl.textContent = `${enMonths[month]} ${year}`;
+                if (weekdaysEl) weekdaysEl.innerHTML = '<span>Su</span><span>Mo</span><span>Tu</span><span>We</span><span>Th</span><span>Fr</span><span>Sa</span>';
+            } else {
+                const thMonths = ['มกราคม', 'กุมภาพันธ์', 'มีนาคม', 'เมษายน', 'พฤษภาคม', 'มิถุนายน', 'กรกฎาคม', 'สิงหาคม', 'กันยายน', 'ตุลาคม', 'พฤศจิกายน', 'ธันวาคม'];
+                titleEl.textContent = `${thMonths[month]} ${year + 543}`;
+                if (weekdaysEl) weekdaysEl.innerHTML = '<span>อา</span><span>จ</span><span>อ</span><span>พ</span><span>พฤ</span><span>ศ</span><span>ส</span>';
+            }
+
+            const firstDay = new Date(year, month, 1).getDay();
+            const daysInMonth = new Date(year, month + 1, 0).getDate();
+
+            let cells = '';
+            for (let i = 0; i < firstDay; i++) cells += '<div></div>';
+
+            for (let d = 1; d <= daysInMonth; d++) {
+                const dateStr = `${year}-${String(month + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+                const isPast = dateStr < todayStr;
+                const isSelected = dateStr === appState.selectedDate;
+                const isToday = dateStr === todayStr;
+
+                if (isPast) {
+                    cells += `<div class="h-9 w-9 mx-auto rounded-lg text-xs text-slate-300 flex items-center justify-center cursor-not-allowed">${d}</div>`;
+                } else {
+                    let cls = 'h-9 w-9 mx-auto rounded-lg text-xs font-medium flex items-center justify-center transition ';
+                    if (isSelected) cls += 'bg-emerald-600 text-white font-bold shadow-sm';
+                    else if (isToday) cls += 'bg-emerald-50 text-emerald-700 font-bold border border-emerald-300';
+                    else cls += 'text-slate-700 hover:bg-slate-100';
+                    cells += `<button type="button" onclick="selectCalendarDate('${dateStr}', event)" class="${cls}">${d}</button>`;
+                }
+            }
+            gridEl.innerHTML = cells;
+        }
+
+        // --- COURTS SELECTION ---
+        function isCourtBookable(courtObj) {
+            if (!courtObj) return false;
+            return courtObj.isOpen !== false;
+        }
+
+        function getLocalizedCourtNotice(courtObj) {
+            if (!courtObj || courtObj.isOpen !== false || !courtObj.hasNotice) return '';
+            const thText = (courtObj.noticeText || 'เปิดเร็วๆ นี้').trim();
+            if (appState.lang === 'en') {
+                const enText = (courtObj.noticeTextEn || '').trim();
+                if (enText) return enText;
+                if (thText.includes('เปิดเร็ว')) return 'Opening Soon';
+                if (thText.includes('ปรับปรุง') || thText.includes('ซ่อม')) return 'Under Maintenance';
+                if (thText.includes('เต็ม')) return 'Fully Booked';
+                if (thText.includes('ปิด')) return 'Temporarily Closed';
+                return 'Coming Soon';
+            }
+            return thText;
+        }
+
+        function renderCourtsGrid() {
+            const grid = document.getElementById('courts-selection-grid');
+            if (!grid) return;
+
+            grid.innerHTML = appState.courts.map(c => {
+                const cId = c.id || c.name;
+                const bookable = isCourtBookable(c);
+                const isSelected = bookable && appState.selectedCourt === cId;
+                const notice = getLocalizedCourtNotice(c);
+
+                const mainLabel = appState.lang === 'en' ? (c.name || cId) : (c.labelTh || c.name || cId);
+
+                if (!bookable) {
+                    const closedLabel = appState.lang === 'en' ? 'Closed' : 'ปิดให้บริการ';
+                    return `
+                        <div class="p-4 rounded-xl border border-slate-200 bg-slate-100 text-slate-400 text-center cursor-not-allowed select-none flex flex-col items-center justify-center min-h-[88px]">
+                            <span class="font-bold text-base text-slate-400">${mainLabel}</span>
+                            ${notice ? `
+                                <span class="mt-1.5 inline-block px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-100 text-amber-800 border border-amber-300">
+                                    ${notice}
+                                </span>
+                            ` : `
+                                <span class="mt-1 inline-block text-[11px] text-slate-400">${closedLabel}</span>
+                            `}
+                        </div>
+                    `;
+                }
+
+                return `
+                    <button type="button" onclick="selectCourt('${cId}')" class="p-4 rounded-xl border-2 text-center transition flex flex-col items-center justify-center min-h-[88px] ${isSelected ? 'border-emerald-600 bg-emerald-50/80 text-emerald-900 shadow-sm' : 'border-slate-200 bg-white hover:border-emerald-400 text-slate-700'}">
+                        <span class="font-bold text-base ${isSelected ? 'text-emerald-700' : 'text-slate-900'}">${mainLabel}</span>
+                    </button>
+                `;
+            }).join('');
+        }
+
+        window.selectCourt = function(courtId) {
+            const courtObj = appState.courts.find(c => (c.id || c.name) === courtId);
+            if (!isCourtBookable(courtObj)) return;
+            appState.selectedCourt = courtId;
+            appState.selectedSlotIds = [];
+            renderCourtsGrid();
+            renderTimeSlots();
+            updateSummaryBox();
+            validateFormCompleteness();
+        };
+
+        // --- TIME SLOTS SELECTION ---
+        function parseSlotStartMinutes(label) {
+            if (!label) return 9999;
+            const match = String(label).match(/(\d{1,2})[.:](\d{2})/);
+            if (!match) return 9999;
+            return parseInt(match[1], 10) * 60 + parseInt(match[2], 10);
+        }
+
+        function isSlotPastToday(slot) {
+            if (appState.selectedDate !== getTodayStr()) return false;
+            const now = new Date();
+            const nowMins = now.getHours() * 60 + now.getMinutes();
+            const startMins = parseSlotStartMinutes(slot.label);
+            return nowMins >= startMins;
+        }
+
+        function renderTimeSlots() {
+            const morningGrid = document.getElementById('morning-slots-grid');
+            const afternoonGrid = document.getElementById('afternoon-slots-grid');
+            if (!morningGrid || !afternoonGrid) return;
+
+            const activeCourtObj = appState.courts.find(c => (c.id || c.name) === appState.selectedCourt);
+            const isCourtOpen = isCourtBookable(activeCourtObj);
+
+            const bookedSet = new Set();
+            appState.bookings.forEach(b => {
+                if (b.date === appState.selectedDate && b.court === appState.selectedCourt) {
+                    (b.slots || []).forEach(sid => bookedSet.add(sid));
+                }
+            });
+
+            const renderSlotBtn = (slot) => {
+                const isBooked = bookedSet.has(slot.id);
+                const isPast = isSlotPastToday(slot);
+                const isSelected = appState.selectedSlotIds.includes(slot.id);
+
+                if (!isCourtOpen || isBooked || isPast) {
+                    let statusText = t('slotBooked');
+                    let boxCls = 'border-rose-200 bg-rose-50/80 text-rose-500';
+                    if (!isCourtOpen) {
+                        statusText = appState.lang === 'en' ? 'Court Closed' : 'สนามปิดให้บริการ';
+                        boxCls = 'border-slate-200 bg-slate-100 text-slate-400';
+                    } else if (isPast && !isBooked) {
+                        statusText = t('slotPast');
+                        boxCls = 'border-slate-200 bg-slate-100 text-slate-400';
+                    }
+                    return `
+                        <div class="p-3 rounded-xl border ${boxCls} flex justify-between items-center cursor-not-allowed select-none">
+                            <div>
+                                <p class="font-bold text-xs sm:text-sm line-through">${slot.label}</p>
+                                <p class="text-[11px] font-medium">${statusText}</p>
+                            </div>
+                            <span class="font-bold text-xs">${slot.price} ${t('currency')}</span>
+                        </div>
+                    `;
+                }
+
+                return `
+                    <button type="button" onclick="toggleTimeSlot('${slot.id}')" class="p-3 rounded-xl border-2 text-left transition flex justify-between items-center ${isSelected ? 'border-emerald-600 bg-emerald-600 text-white shadow-sm' : 'border-slate-200 bg-white hover:border-emerald-400 text-slate-800'}">
+                        <div>
+                            <p class="font-bold text-xs sm:text-sm">${slot.label}</p>
+                            <p class="text-[11px] ${isSelected ? 'text-emerald-100 font-semibold' : 'text-emerald-600'}">
+                                ${isSelected ? `<i class="fa-solid fa-check-circle mr-1"></i>${t('slotSelected')}` : t('slotAvailable')}
+                            </p>
+                        </div>
+                        <span class="font-bold text-xs sm:text-sm px-2.5 py-1 rounded-lg ${isSelected ? 'bg-white/20 text-white' : 'bg-slate-100 text-slate-800'}">
+                            ${slot.price} ${t('currency')}
+                        </span>
+                    </button>
+                `;
+            };
+
+            const morningSlots = appState.timeSlots.filter(s => s.session === 'morning');
+            const afternoonSlots = appState.timeSlots.filter(s => s.session !== 'morning');
+
+            morningGrid.innerHTML = morningSlots.map(renderSlotBtn).join('');
+            afternoonGrid.innerHTML = afternoonSlots.map(renderSlotBtn).join('');
+        }
+
+        window.toggleTimeSlot = function(slotId) {
+            const idx = appState.selectedSlotIds.indexOf(slotId);
+            if (idx === -1) {
+                appState.selectedSlotIds.push(slotId);
+            } else {
+                appState.selectedSlotIds.splice(idx, 1);
+            }
+            appState.selectedSlotIds.sort((a, b) => {
+                const sa = appState.timeSlots.find(s => s.id === a);
+                const sb = appState.timeSlots.find(s => s.id === b);
+                return parseSlotStartMinutes(sa?.label) - parseSlotStartMinutes(sb?.label);
+            });
+
+            renderTimeSlots();
             updateSummaryBox();
 
             if (appState.rawSlipDataUrl) {
@@ -1808,12 +1594,10 @@
         };
 
         function getSelectedTotalAmount() {
-            const courtTotal = appState.selectedSlotIds.reduce((sum, id) => {
+            return appState.selectedSlotIds.reduce((sum, id) => {
                 const slot = appState.timeSlots.find(s => s.id === id);
                 return sum + (slot ? Number(slot.price || 0) : 0);
             }, 0);
-            const coachTotal = appState.includeCoach ? (appState.selectedSlotIds.length * COACH_PRICE_PER_HOUR) : 0;
-            return courtTotal + coachTotal;
         }
 
         function updateSummaryBox() {
@@ -1834,7 +1618,7 @@
             if (appState.selectedSlotIds.length === 0) {
                 listEl.innerHTML = `<p class="text-slate-400 italic">${t('emptySlotsHint')}</p>`;
             } else {
-                const slotRowsHtml = appState.selectedSlotIds.map(id => {
+                listEl.innerHTML = appState.selectedSlotIds.map(id => {
                     const slot = appState.timeSlots.find(s => s.id === id);
                     if (!slot) return '';
                     return `
@@ -1844,16 +1628,6 @@
                         </div>
                     `;
                 }).join('');
-
-                const coachTotal = appState.includeCoach ? (appState.selectedSlotIds.length * COACH_PRICE_PER_HOUR) : 0;
-                const coachRowHtml = appState.includeCoach ? `
-                    <div class="flex justify-between items-center text-amber-800 font-semibold pt-1.5 mt-1 border-t border-dashed border-emerald-200">
-                        <span><i class="fa-solid fa-user-tie mr-1 text-amber-600"></i>${t('coachSummaryLabel')} × ${appState.selectedSlotIds.length} ${t('hoursUnit')}</span>
-                        <span>+${coachTotal.toLocaleString()} ${t('currency')}</span>
-                    </div>
-                ` : '';
-
-                listEl.innerHTML = slotRowsHtml + coachRowHtml;
             }
         }
 
@@ -2002,7 +1776,6 @@
             const phone = document.getElementById('customer-phone').value.trim();
             const note = document.getElementById('customer-note').value.trim();
             const total = getSelectedTotalAmount();
-            const coachFee = appState.includeCoach ? (appState.selectedSlotIds.length * COACH_PRICE_PER_HOUR) : 0;
             const slotLabels = appState.selectedSlotIds.map(id => {
                 const s = appState.timeSlots.find(item => item.id === id);
                 return s ? s.label : id;
@@ -2013,7 +1786,6 @@
                 <div class="flex justify-between"><span class="text-slate-500">${t('bookedDateLabel')}:</span><span class="font-bold text-slate-900">${formatThaiDate(appState.selectedDate)}</span></div>
                 <div class="flex justify-between"><span class="text-slate-500">${t('selectedCourtLabel')}:</span><span class="font-bold text-emerald-700">${appState.selectedCourt}</span></div>
                 <div class="flex justify-between items-start gap-2"><span class="text-slate-500 shrink-0">${t('timeSlotLabel')}:</span><span class="font-semibold text-slate-800 text-right">${slotLabels.join(', ')}</span></div>
-                ${appState.includeCoach ? `<div class="flex justify-between items-center"><span class="text-slate-500">${t('coachSummaryLabel')}:</span><span class="font-bold text-amber-700">+${coachFee.toLocaleString()} ${t('currency')}</span></div>` : ''}
                 <div class="flex justify-between"><span class="text-slate-500">${t('nameLabel')}:</span><span class="font-semibold text-slate-800">${name}</span></div>
                 <div class="flex justify-between"><span class="text-slate-500">${t('phoneLabel')}:</span><span class="font-mono font-semibold text-slate-800">${phone}</span></div>
                 ${note ? `<div class="flex justify-between items-start gap-2"><span class="text-slate-500 shrink-0">${t('noteLabel')}:</span><span class="text-slate-700 text-right">${note}</span></div>` : ''}
@@ -2076,15 +1848,12 @@
             }
 
             const bookingId = await generateUniqueBookingId();
-            const coachFee = appState.includeCoach ? (appState.selectedSlotIds.length * COACH_PRICE_PER_HOUR) : 0;
             const bookingData = {
                 id: bookingId,
                 date: appState.selectedDate,
                 court: appState.selectedCourt,
                 slots: [...appState.selectedSlotIds],
                 slotLabels,
-                includeCoach: Boolean(appState.includeCoach),
-                coachFee,
                 customerName: name,
                 customerPhone: phone,
                 note,
@@ -2110,7 +1879,6 @@
 
             // Reset booking inputs
             appState.selectedSlotIds = [];
-            appState.includeCoach = false;
             appState.uploadedSlipDataUrl = null;
             appState.rawSlipDataUrl = null;
             appState.isSlipVerified = false;
@@ -2123,7 +1891,6 @@
             document.getElementById('slip-verification-status').classList.add('hidden');
 
             renderTimeSlots();
-            renderCoachOptionCard();
             updateSummaryBox();
             validateFormCompleteness();
 
@@ -2192,7 +1959,6 @@
                             <div class="flex flex-wrap items-center gap-2">
                                 <span class="px-2.5 py-0.5 rounded-md bg-emerald-600 text-white font-mono font-bold text-xs">${b.id}</span>
                                 <span class="px-2.5 py-0.5 rounded-md bg-slate-800 text-amber-300 font-bold text-xs">${b.court}</span>
-                                ${b.includeCoach ? `<span class="px-2.5 py-0.5 rounded-md bg-amber-100 text-amber-800 border border-amber-200 font-bold text-xs"><i class="fa-solid fa-user-tie mr-1"></i>${appState.lang === 'en' ? 'With Coach' : 'พร้อมโค้ช'}</span>` : ''}
                                 <span class="text-xs font-semibold text-slate-600"><i class="fa-regular fa-calendar mr-1 text-emerald-600"></i>${formatThaiDate(b.date)}</span>
                             </div>
                             <p class="font-bold text-base text-slate-900">${b.customerName} <span class="text-xs font-normal text-slate-500">(${t('phonePrefix')} ${b.customerPhone})</span></p>
@@ -2234,7 +2000,7 @@
             const width = 760;
             const slotLabels = (booking.slotLabels && booking.slotLabels.length > 0) ? booking.slotLabels : (booking.slots || []);
             const extraSlotLines = Math.max(0, slotLabels.length - 1);
-            const height = 980 + extraSlotLines * 32 + (booking.includeCoach ? 62 : 0) + (booking.note ? 65 : 0);
+            const height = 980 + extraSlotLines * 32 + (booking.note ? 65 : 0);
 
             canvas.width = width;
             canvas.height = height;
@@ -2358,11 +2124,6 @@
             ctx.lineTo(width - 52, y + slotBlockHeight);
             ctx.stroke();
             y += slotBlockHeight + 28;
-
-            if (booking.includeCoach) {
-                const cFee = Number(booking.coachFee || (slotLabels.length * COACH_PRICE_PER_HOUR));
-                drawBilingualRow('บริการเสริมโค้ชฝึกสอน', 'Tennis Coach Service', `+${cFee.toLocaleString()} บาท (THB)`, true, '#b45309');
-            }
 
             if (booking.note) {
                 drawBilingualRow('หมายเหตุเพิ่มเติม', 'Additional Note', booking.note);
@@ -2574,10 +2335,7 @@
         }
 
         // --- INITIALIZE PAGE ---
-        function initIndexPageImmediate() {
-            if (window.__INDEX_PAGE_INIT_DONE__) return;
-            window.__INDEX_PAGE_INIT_DONE__ = true;
-
+        window.onload = function() {
             const todayStr = getTodayStr();
             const [y, m] = todayStr.split('-').map(Number);
             appState.selectedDate = todayStr;
@@ -2592,7 +2350,6 @@
             renderCustomCalendar();
             renderCourtsGrid();
             renderTimeSlots();
-            renderCoachOptionCard();
             updateSummaryBox();
             validateFormCompleteness();
 
@@ -2615,14 +2372,7 @@
             });
 
             initCloudSync();
-        }
-
-        if (document.readyState === 'loading') {
-            document.addEventListener('DOMContentLoaded', initIndexPageImmediate);
-        } else {
-            initIndexPageImmediate();
-        }
-        window.onload = initIndexPageImmediate;
+        };
     </script>
 </body>
 </html>
