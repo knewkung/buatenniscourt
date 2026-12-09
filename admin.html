@@ -2446,10 +2446,15 @@
 
             // Annotate with play status and sort:
             // Active (in-progress & upcoming) first by nearest date & start time, completed at the bottom
-            const annotated = filtered.map(b => {
+            let annotated = filtered.map(b => {
                 const info = getBookingPlayStatus(b);
                 return { booking: b, ...info };
             });
+
+            // หากไม่ได้พิมพ์ค้นหา ให้ซ่อนรายการที่เสร็จสิ้นแล้วออก
+            if (!searchQuery) {
+                annotated = annotated.filter(item => item.status !== 'completed');
+            }
 
             annotated.sort((a, b) => {
                 const aCompleted = a.status === 'completed';
