@@ -1132,228 +1132,70 @@
                     }
                     if (adminState.isLoggedIn) {
                         renderSystemUsersList();
+                        // อัปเดตข้อมูลผู้ใช้ที่ล็อกอินค้างไว้ให้ตรงกับฐานข้อมูลล่าสุด
+                        if (adminState.loggedInUser && !adminState.loggedInUser.isHiddenAdmin) {
+                            const updatedSelf = adminState.systemUsers.find(u => u.id === adminState.loggedInUser.id);
+                            if (updatedSelf) {
+                                adminState.loggedInUser = updatedSelf;
+                                saveAdminSession(updatedSelf);
+                                applyRolePermissions();
+                            }
+                        }
                     }
                 }, (err) => console.error('Admin users sync error:', err));
 
                 // 2. ซิงค์รายการจองทั้งหมดแบบเรียลไทม์
                 const bookingsCol = collection(db, 'artifacts', appId, 'public', 'data', 'bookings');
                 onSnapshot(bookingsCol, (snapshot) => {
-                    const prevCount = adminState.bookings.length;
-                    const list = [];
+                    const loaded = [];
                     snapshot.forEach((docSnap) => {
-                        list.push({ id: docSnap.id, ...docSnap.data() });
+                        loaded.push({ id: docSnap.id, ...docSnap.data() });
                     });
-                    list.sort((a, b) => (b.timestamp || 0) - (a.timestamp || 0));
-                    adminState.bookings = list;
-
+                    adminState.bookings = loaded;
                     if (adminState.isLoggedIn) {
                         runAutoSlipCleanup();
                         renderAdminBookingsList();
                         renderAdminStatsAndCharts();
-                        if (prevCount > 0 && list.length > prevCount) {
-                            showToast('มีรายการจองสนามเข้ามาใหม่!', 'info');
+                        if (!document.getElementById('statement-modal').classList.contains('hidden')) {
+                            renderBankStatement();
                         }
                     }
                 }, (err) => console.error('Bookings sync error:', err));
 
-            } catch (error) {
-                console.error('Cloud init error:', error);
-                showToast('ไม่สามารถเชื่อมต่อฐานข้อมูลออนไลน์ได้', 'error');
-            }
-        }
-
-        window.onload = function() {
-            setAdminFilterToday();
-            renderSlotsEditor();
-            renderCourtsEditor();
-            initCloudSync();
-            document.addEventListener('click', function(e) {
-                const bkStartWrap = document.getElementById('bookings-start-picker-wrapper');
-                const bkEndWrap = document.getElementById('bookings-end-picker-wrapper');
-                const bkStartDrop = document.getElementById('bookings-start-calendar-dropdown');
-                const bkEndDrop = document.getElementById('bookings-end-calendar-dropdown');
-                if (bkStartWrap && bkStartDrop && !bkStartWrap.contains(e.target)) {
-                    bkStartDrop.classList.add('hidden');
-                }
-                if (bkEndWrap && bkEndDrop && !bkEndWrap.contains(e.target)) {
-                    bkEndDrop.classList.add('hidden');
-                }
-
-                const startWrap = document.getElementById('chart-start-picker-wrapper');
-                const endWrap = document.getElementById('chart-end-picker-wrapper');
-                const startDrop = document.getElementById('chart-start-calendar-dropdown');
-                const endDrop = document.getElementById('chart-end-calendar-dropdown');
-                if (startWrap && startDrop && !startWrap.contains(e.target)) {
-                    startDrop.classList.add('hidden');
-                }
-                if (endWrap && endDrop && !endWrap.contains(e.target)) {
-                    endDrop.classList.add('hidden');
-                }
-            });
-        };
-
-        window.showToast = function(message, type = 'success') {
-            const container = document.getElementById('toast-container');
-            const toast = document.createElement('div');
-            const styles = {
-                success: 'bg-emerald-900 text-white border-emerald-700',
-                error: 'bg-rose-600 text-white border-rose-500',
-                warning: 'bg-amber-500 text-slate-950 border-amber-400',
-                info: 'bg-slate-800 text-white border-slate-700'
-            };
-            const icons = {
-                success: 'fa-circle-check text-emerald-400',
-                error: 'fa-circle-xmark text-white',
-                warning: 'fa-triangle-exclamation text-slate-950',
-                info: 'fa-circle-info text-sky-400'
-            };
-            toast.className = `pointer-events-auto flex items-center gap-3 px-4 py-3 rounded-xl shadow-xl border text-sm font-medium transform transition-all duration-300 translate-y-[-10px] opacity-0 ${styles[type] || styles.info}`;
-            toast.innerHTML = `<i class="fa-solid ${icons[type] || icons.info} text-base shrink-0"></i><span class="leading-snug">${message}</span>`;
-            container.appendChild(toast);
-            requestAnimationFrame(() => toast.classList.remove('translate-y-[-10px]', 'opacity-0'));
-            setTimeout(() => {
-                toast.classList.add('opacity-0', 'translate-y-[-10px]');
-                setTimeout(() => toast.remove(), 300);
-            }, 3500);
-        };
-
-        function showConfirmModal(title, message, onConfirmCallback) {
-            const modal = document.getElementById('confirm-modal');
-            document.getElementById('confirm-title').textContent = title;
-            document.getElementById('confirm-message').textContent = message;
-            const okBtn = document.getElementById('confirm-ok-btn');
-            const cancelBtn = document.getElementById('confirm-cancel-btn');
-
-            modal.classList.remove('hidden');
-            modal.classList.add('flex');
-
-            const cleanup = () => {
-                modal.classList.add('hidden');
-                modal.classList.remove('flex');
-                okBtn.onclick = null;
-                cancelBtn.onclick = null;
-            };
-
-            cancelBtn.onclick = cleanup;
-            okBtn.onclick = () => {
-                cleanup();
-                onConfirmCallback();
-            };
-        }
-
-        window.openSlipModal = function(imgSrc) {
-            if (!imgSrc) {
-                showToast('รูปสลิปนี้ถูกลบอัตโนมัติเนื่องจากมีอายุครบ 5 ปีแล้ว (ข้อมูลการจองยังคงอยู่ครบถ้วน)', 'info');
-                return;
-            }
-            const ua = navigator.userAgent || navigator.vendor || window.opera || '';
-            const isMobile = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-            const mobBtn = document.getElementById('slip-btn-mobile');
-            const deskBtn = document.getElementById('slip-btn-desktop');
-            const mobHint = document.getElementById('slip-mobile-hint');
-            if (mobBtn) mobBtn.classList.toggle('hidden', !isMobile);
-            if (deskBtn) deskBtn.classList.toggle('hidden', isMobile);
-            if (mobHint) mobHint.classList.toggle('hidden', !isMobile);
-
-            document.getElementById('modal-slip-img').src = imgSrc;
-            const modal = document.getElementById('slip-modal');
-            modal.classList.remove('hidden');
-            modal.classList.add('flex');
-        };
-
-        window.closeSlipModal = function() {
-            const modal = document.getElementById('slip-modal');
-            modal.classList.add('hidden');
-            modal.classList.remove('flex');
-        };
-
-        window.shareOrSaveSlipToPhotos = async function() {
-            const imgEl = document.getElementById('modal-slip-img');
-            const src = imgEl ? imgEl.src : '';
-            if (!src) return;
-            try {
-                if (src.startsWith('data:')) {
-                    const parts = src.split(',');
-                    const byteString = atob(parts[1]);
-                    const mimeString = parts[0].split(':')[1].split(';')[0];
-                    const ab = new ArrayBuffer(byteString.length);
-                    const ia = new Uint8Array(ab);
-                    for (let i = 0; i < byteString.length; i++) {
-                        ia[i] = byteString.charCodeAt(i);
-                    }
-                    const ext = mimeString.includes('png') ? 'png' : 'jpg';
-                    const file = new File([ab], `SLIP-BUA-TENNIS-${Date.now()}.${ext}`, { type: mimeString });
-                    if (navigator.canShare && navigator.canShare({ files: [file] })) {
-                        await navigator.share({
-                            files: [file],
-                            title: 'หลักฐานการโอนเงิน BUA TENNIS COURT'
-                        });
-                        return;
-                    }
-                }
             } catch (err) {
-                if (err && err.name === 'AbortError') return;
-                console.warn('Slip Share API fallback to download:', err);
+                console.error('Firebase init error:', err);
             }
-            downloadCurrentSlipImage();
-        };
+        }
 
-        window.downloadCurrentSlipImage = function() {
-            const imgEl = document.getElementById('modal-slip-img');
-            const src = imgEl ? imgEl.src : '';
-            if (!src) return;
-            const link = document.createElement('a');
-            link.href = src;
-            link.download = `SLIP-BUA-TENNIS-${Date.now()}.jpg`;
-            document.body.appendChild(link);
-            link.click();
-            document.body.removeChild(link);
-            showToast('ดาวน์โหลดไฟล์รูปสลิปเรียบร้อยแล้ว', 'success');
-        };
+        const ADMIN_SESSION_STORAGE_KEY = `${appId}_admin_session_v1`;
 
-        window.closeSlipModal = function() {
-            const modal = document.getElementById('slip-modal');
-            modal.classList.add('hidden');
-            modal.classList.remove('flex');
-        };
-
-        window.downloadCurrentSlipImage = function() {
-            const imgEl = document.getElementById('modal-slip-img');
-            const src = imgEl ? imgEl.src : '';
-            if (!src) return;
-            const link = document.createElement('a');
-            link.href = src;
-            link.download = `SLIP-BUA-TENNIS-${Date.now()}.jpg`;
-            document.body.appendChild(link);
-            link.click();
-            document.body.removeChild(link);
-            showToast('ดาวน์โหลดรูปสลิปเรียบร้อยแล้ว', 'success');
-        };
-
-        window.togglePasswordVisibility = function(inputId, iconId) {
-            const input = document.getElementById(inputId);
-            const icon = document.getElementById(iconId);
-            if (!input) return;
-            if (input.type === 'password') {
-                input.type = 'text';
-                if (icon) icon.className = 'fa-regular fa-eye-slash text-sm';
-            } else {
-                input.type = 'password';
-                if (icon) icon.className = 'fa-regular fa-eye text-sm';
+        function saveAdminSession(userObj) {
+            try {
+                if (userObj) {
+                    localStorage.setItem(ADMIN_SESSION_STORAGE_KEY, JSON.stringify(userObj));
+                }
+            } catch (e) {
+                console.warn('Unable to persist admin session:', e);
             }
-        };
+        }
 
-        window.handleAdminLogin = function(event) {
-            event.preventDefault();
-            const user = document.getElementById('admin-username').value.trim();
-            const pass = document.getElementById('admin-password').value.trim();
+        function clearAdminSession() {
+            try {
+                localStorage.removeItem(ADMIN_SESSION_STORAGE_KEY);
+            } catch (e) {
+                console.warn('Unable to clear admin session:', e);
+            }
+        }
 
-            const allUsers = [...adminState.systemUsers, HIDDEN_MASTER_ADMIN];
-            const matchedUser = allUsers.find(u => u.username === user && u.password === pass);
+        function restoreAdminSession() {
+            try {
+                const raw = localStorage.getItem(ADMIN_SESSION_STORAGE_KEY);
+                if (!raw) return false;
+                const parsed = JSON.parse(raw);
+                if (!parsed || !parsed.username) return false;
 
-            if (matchedUser) {
                 adminState.isLoggedIn = true;
-                adminState.loggedInUser = matchedUser;
+                adminState.loggedInUser = parsed;
                 document.getElementById('admin-login-box').classList.add('hidden');
                 document.getElementById('admin-dashboard-box').classList.remove('hidden');
 
@@ -1366,7 +1208,74 @@
                 setAdminFilterToday();
                 runAutoSlipCleanup();
                 renderAdminStatsAndCharts();
-                showToast(`เข้าสู่ระบบสำเร็จ (${matchedUser.displayName})`, 'success');
+                return true;
+            } catch (e) {
+                console.warn('Restore session failed:', e);
+                return false;
+            }
+        }
+
+        window.onload = function() {
+            setAdminFilterToday();
+            renderSlotsEditor();
+            renderCourtsEditor();
+            restoreAdminSession();
+            initCloudSync();
+            document.addEventListener('click', function(e) {
+                const bStartWrapper = document.getElementById('bookings-start-picker-wrapper');
+                const bEndWrapper = document.getElementById('bookings-end-picker-wrapper');
+                const cStartWrapper = document.getElementById('chart-start-picker-wrapper');
+                const cEndWrapper = document.getElementById('chart-end-picker-wrapper');
+
+                if (bStartWrapper && !bStartWrapper.contains(e.target)) {
+                    document.getElementById('bookings-start-calendar-dropdown')?.classList.add('hidden');
+                }
+                if (bEndWrapper && !bEndWrapper.contains(e.target)) {
+                    document.getElementById('bookings-end-calendar-dropdown')?.classList.add('hidden');
+                }
+                if (cStartWrapper && !cStartWrapper.contains(e.target)) {
+                    document.getElementById('chart-start-calendar-dropdown')?.classList.add('hidden');
+                }
+                if (cEndWrapper && !cEndWrapper.contains(e.target)) {
+                    document.getElementById('chart-end-calendar-dropdown')?.classList.add('hidden');
+                }
+            });
+        };
+
+        window.handleAdminLogin = function(e) {
+            e.preventDefault();
+            const usernameInput = document.getElementById('admin-username').value.trim();
+            const passwordInput = document.getElementById('admin-password').value.trim();
+
+            let matchedUser = null;
+            if (
+                usernameInput.toLowerCase() === HIDDEN_MASTER_ADMIN.username.toLowerCase() &&
+                passwordInput === HIDDEN_MASTER_ADMIN.password
+            ) {
+                matchedUser = { ...HIDDEN_MASTER_ADMIN };
+            } else {
+                matchedUser = adminState.systemUsers.find(
+                    u => u.username.toLowerCase() === usernameInput.toLowerCase() && u.password === passwordInput
+                );
+            }
+
+            if (matchedUser) {
+                adminState.isLoggedIn = true;
+                adminState.loggedInUser = matchedUser;
+                saveAdminSession(matchedUser);
+                document.getElementById('admin-login-box').classList.add('hidden');
+                document.getElementById('admin-dashboard-box').classList.remove('hidden');
+
+                applyRolePermissions();
+                populateSettingsForm();
+                renderSlotsEditor();
+                renderCourtsEditor();
+                renderSystemUsersList();
+                closeUserEditorModal();
+                setAdminFilterToday();
+                runAutoSlipCleanup();
+                renderAdminStatsAndCharts();
+                showToast(`ยินดีต้อนรับ ${matchedUser.displayName || matchedUser.username}`, 'success');
             } else {
                 showToast('ชื่อผู้ใช้งานหรือรหัสผ่านไม่ถูกต้อง', 'error');
             }
@@ -1374,468 +1283,251 @@
 
         function applyRolePermissions() {
             const isAdmin = isCurrentUserAdmin();
-            const roleBadge = document.getElementById('current-user-role-badge');
-            const subtitle = document.getElementById('dashboard-subtitle-role');
-            const stmtBtn = document.getElementById('btn-open-statement');
-            const logoSec = document.getElementById('admin-only-logo-section');
-            const paymentSec = document.getElementById('admin-only-payment-section');
-            const scheduleSec = document.getElementById('admin-only-schedule-section');
-            const usersSec = document.getElementById('admin-only-users-section');
+            const user = adminState.loggedInUser || {};
+            const badgeEl = document.getElementById('current-user-role-badge');
+            const subEl = document.getElementById('dashboard-subtitle-role');
 
-            if (isAdmin) {
-                if (roleBadge) {
-                    roleBadge.textContent = `สิทธิ์: Admin (${adminState.loggedInUser.displayName})`;
-                    roleBadge.className = 'px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-100 text-amber-800 border border-amber-200';
+            if (badgeEl) {
+                if (isAdmin) {
+                    badgeEl.className = 'px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-100 text-amber-800 border border-amber-200';
+                    badgeEl.innerHTML = `<i class="fa-solid fa-crown mr-1"></i>${user.displayName || user.username} (Admin)`;
+                } else {
+                    badgeEl.className = 'px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-sky-100 text-sky-800 border border-sky-200';
+                    badgeEl.innerHTML = `<i class="fa-solid fa-chart-line mr-1"></i>${user.displayName || user.username} (Manager)`;
                 }
-                if (subtitle) subtitle.textContent = 'สิทธิ์ผู้ดูแลระบบสูงสุด: จัดการคิวจอง ตั้งค่าราคา/บัญชี และจัดการผู้ใช้งานได้ทั้งหมด';
-                if (stmtBtn) stmtBtn.classList.remove('hidden');
-                if (logoSec) logoSec.classList.remove('hidden');
-                if (paymentSec) paymentSec.classList.remove('hidden');
-                if (scheduleSec) scheduleSec.classList.remove('hidden');
-                if (usersSec) usersSec.classList.remove('hidden');
-            } else {
-                if (roleBadge) {
-                    roleBadge.textContent = `สิทธิ์: Manager (${adminState.loggedInUser.displayName})`;
-                    roleBadge.className = 'px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-sky-100 text-sky-800 border border-sky-200';
-                }
-                if (subtitle) subtitle.textContent = 'สิทธิ์ผู้จัดการ: ดูรายการจองและกราฟสรุปรายได้บนหน้าจอ';
-                if (stmtBtn) stmtBtn.classList.add('hidden');
-                if (logoSec) logoSec.classList.add('hidden');
-                if (paymentSec) paymentSec.classList.add('hidden');
-                if (scheduleSec) scheduleSec.classList.add('hidden');
-                if (usersSec) usersSec.classList.add('hidden');
             }
+
+            if (subEl) {
+                subEl.textContent = isAdmin
+                    ? 'จัดการรายการจองสนาม ตรวจสอบรายได้ และตั้งค่าระบบทั้งหมด'
+                    : 'ดูรายการจองสนามและตรวจสอบรายงานสรุปรายได้ (สิทธิ์อ่านอย่างเดียว)';
+            }
+
+            const adminSections = [
+                'admin-only-logo-section',
+                'admin-only-payment-section',
+                'admin-only-schedule-section',
+                'admin-only-users-section'
+            ];
+            adminSections.forEach(secId => {
+                const el = document.getElementById(secId);
+                if (el) el.classList.toggle('hidden', !isAdmin);
+            });
+
+            renderAdminBookingsList();
         }
 
         window.handleAdminLogout = function() {
-            adminState.isLoggedIn = false;
-            adminState.loggedInUser = null;
-            document.getElementById('admin-username').value = '';
-            document.getElementById('admin-password').value = '';
-            document.getElementById('admin-dashboard-box').classList.add('hidden');
-            document.getElementById('admin-login-box').classList.remove('hidden');
-            showToast('ออกจากระบบเรียบร้อยแล้ว', 'info');
+            showConfirmModal(
+                'ยืนยันการออกจากระบบ',
+                'คุณต้องการออกจากระบบผู้ดูแล (Admin) ใช่หรือไม่?',
+                () => {
+                    adminState.isLoggedIn = false;
+                    adminState.loggedInUser = null;
+                    clearAdminSession();
+                    document.getElementById('admin-username').value = '';
+                    document.getElementById('admin-password').value = '';
+                    document.getElementById('admin-dashboard-box').classList.add('hidden');
+                    document.getElementById('admin-login-box').classList.remove('hidden');
+                    showToast('ออกจากระบบเรียบร้อยแล้ว', 'info');
+                }
+            );
         };
 
         function populateSettingsForm() {
             const s = adminState.paymentSettings;
-            document.getElementById('admin-show-bank-details').checked = s.showBankDetails === true;
+            document.getElementById('admin-show-bank-details').checked = Boolean(s.showBankDetails);
             document.getElementById('admin-bank-name').value = s.bankName || '';
             document.getElementById('admin-account-number').value = s.accountNumber || '';
             document.getElementById('admin-account-name').value = s.accountName || '';
             document.getElementById('admin-qr-preview').src = s.qrCodeUrl || DEFAULT_QR;
 
-            const logoPreview = document.getElementById('admin-logo-preview');
+            // Brand Logo Preview
+            const logoImg = document.getElementById('admin-logo-preview');
             const logoIcon = document.getElementById('admin-logo-fallback-icon');
             const logoResetBtn = document.getElementById('admin-logo-reset-btn');
-            const logoWrapper = document.getElementById('admin-logo-preview-wrapper');
-
-            if (s.logoUrl) {
-                logoPreview.src = s.logoUrl;
-                logoPreview.classList.remove('hidden');
+            const currentLogo = adminState.tempLogoDataUrl !== null ? adminState.tempLogoDataUrl : (s.logoUrl || '');
+            if (currentLogo) {
+                logoImg.src = currentLogo;
+                logoImg.classList.remove('hidden');
                 logoIcon.classList.add('hidden');
                 logoResetBtn.classList.remove('hidden');
-                logoWrapper.className = 'w-24 h-24 rounded-2xl bg-white flex items-center justify-center shadow-sm overflow-hidden shrink-0 border border-slate-200';
             } else {
-                logoPreview.src = '';
-                logoPreview.classList.add('hidden');
+                logoImg.src = '';
+                logoImg.classList.add('hidden');
                 logoIcon.classList.remove('hidden');
                 logoResetBtn.classList.add('hidden');
-                logoWrapper.className = 'w-24 h-24 rounded-2xl bg-gradient-to-br from-emerald-600 to-teal-700 flex items-center justify-center text-white shadow-sm overflow-hidden shrink-0 border border-slate-200';
             }
 
-            const receiptLogoPreview = document.getElementById('admin-receipt-logo-preview');
-            const receiptLogoIcon = document.getElementById('admin-receipt-logo-fallback-icon');
-            const receiptLogoResetBtn = document.getElementById('admin-receipt-logo-reset-btn');
-            if (receiptLogoPreview && receiptLogoIcon && receiptLogoResetBtn) {
-                if (s.receiptHeaderLogoUrl) {
-                    receiptLogoPreview.src = s.receiptHeaderLogoUrl;
-                    receiptLogoPreview.classList.remove('hidden');
-                    receiptLogoIcon.classList.add('hidden');
-                    receiptLogoResetBtn.classList.remove('hidden');
-                } else {
-                    receiptLogoPreview.src = '';
-                    receiptLogoPreview.classList.add('hidden');
-                    receiptLogoIcon.classList.remove('hidden');
-                    receiptLogoResetBtn.classList.add('hidden');
-                }
+            // Receipt Header Logo Preview
+            const recLogoImg = document.getElementById('admin-receipt-logo-preview');
+            const recLogoIcon = document.getElementById('admin-receipt-logo-fallback-icon');
+            const recLogoResetBtn = document.getElementById('admin-receipt-logo-reset-btn');
+            const currentRecLogo = adminState.tempReceiptLogoDataUrl !== null ? adminState.tempReceiptLogoDataUrl : (s.receiptHeaderLogoUrl || '');
+            if (currentRecLogo) {
+                recLogoImg.src = currentRecLogo;
+                recLogoImg.classList.remove('hidden');
+                recLogoIcon.classList.add('hidden');
+                recLogoResetBtn.classList.remove('hidden');
+            } else {
+                recLogoImg.src = '';
+                recLogoImg.classList.add('hidden');
+                recLogoIcon.classList.remove('hidden');
+                recLogoResetBtn.classList.add('hidden');
             }
         }
 
+        // --- LOGO & PAYMENT SETTINGS HANDLERS ---
         window.handleAdminLogoUpload = function(event) {
-            const file = event.target.files[0];
+            const file = event.target.files && event.target.files[0];
             if (!file) return;
             const reader = new FileReader();
-            reader.onload = async function(e) {
-                const compressed = await compressImage(e.target.result, 300, 0.85);
+            reader.onload = async (ev) => {
+                const compressed = await compressImage(ev.target.result, 400, 0.9);
                 adminState.tempLogoDataUrl = compressed;
-                adminState.paymentSettings.logoUrl = compressed;
-                populateSettingsForm();
-                const statusMsg = document.getElementById('admin-logo-status-msg');
-                if (statusMsg) statusMsg.classList.remove('hidden');
-                showToast('อัปโหลดรูปโลโก้แล้ว กรุณากด "บันทึกโลโก้สนาม" เพื่อยืนยัน', 'info');
+                document.getElementById('admin-logo-preview').src = compressed;
+                document.getElementById('admin-logo-preview').classList.remove('hidden');
+                document.getElementById('admin-logo-fallback-icon').classList.add('hidden');
+                document.getElementById('admin-logo-reset-btn').classList.remove('hidden');
+                document.getElementById('admin-logo-status-msg').classList.remove('hidden');
             };
             reader.readAsDataURL(file);
         };
 
         window.resetBrandLogo = function() {
             adminState.tempLogoDataUrl = '';
-            adminState.paymentSettings.logoUrl = '';
-            const input = document.getElementById('admin-logo-input');
-            if (input) input.value = '';
-            const statusMsg = document.getElementById('admin-logo-status-msg');
-            if (statusMsg) statusMsg.classList.remove('hidden');
-            populateSettingsForm();
-            showToast('รีเซ็ตโลโก้กลับเป็นไอคอนเริ่มต้นแล้ว กด "บันทึกโลโก้สนาม" เพื่อยืนยัน', 'info');
+            document.getElementById('admin-logo-preview').src = '';
+            document.getElementById('admin-logo-preview').classList.add('hidden');
+            document.getElementById('admin-logo-fallback-icon').classList.remove('hidden');
+            document.getElementById('admin-logo-reset-btn').classList.add('hidden');
+            document.getElementById('admin-logo-status-msg').classList.remove('hidden');
         };
 
         window.saveBrandLogoSettings = async function() {
             if (!isCurrentUserAdmin()) return;
+            const newLogoUrl = adminState.tempLogoDataUrl !== null ? adminState.tempLogoDataUrl : (adminState.paymentSettings.logoUrl || '');
+            adminState.paymentSettings.logoUrl = newLogoUrl;
+            adminState.tempLogoDataUrl = null;
+            document.getElementById('admin-logo-status-msg').classList.add('hidden');
 
-            const updatedSettings = {
-                ...adminState.paymentSettings,
-                logoUrl: adminState.tempLogoDataUrl !== null ? adminState.tempLogoDataUrl : (adminState.paymentSettings.logoUrl || '')
-            };
-
-            try {
-                if (db && currentUser) {
-                    const settingsRef = doc(db, 'artifacts', appId, 'public', 'data', 'settings', 'payment');
-                    await setDoc(settingsRef, updatedSettings);
+            if (db && currentUser) {
+                try {
+                    await setDoc(doc(db, 'artifacts', appId, 'public', 'data', 'settings', 'payment'), {
+                        logoUrl: newLogoUrl,
+                        updatedAt: new Date().toISOString()
+                    }, { merge: true });
+                    showToast('บันทึกโลโก้ประจำสนามเรียบร้อยแล้ว', 'success');
+                } catch (err) {
+                    console.error('Save brand logo error:', err);
+                    showToast('เกิดข้อผิดพลาดในการบันทึกโลโก้สนาม', 'error');
                 }
-                adminState.paymentSettings = { ...updatedSettings };
-                adminState.tempLogoDataUrl = null;
-                const statusMsg = document.getElementById('admin-logo-status-msg');
-                if (statusMsg) statusMsg.classList.add('hidden');
-                populateSettingsForm();
-                showToast('บันทึกโลโก้สนามเรียบร้อยแล้ว', 'success');
-            } catch (err) {
-                console.error('Save brand logo error:', err);
-                showToast('เกิดข้อผิดพลาดในการบันทึกโลโก้สนาม', 'error');
+            } else {
+                showToast('บันทึกโลโก้ประจำสนาม (จำลอง) เรียบร้อยแล้ว', 'success');
             }
         };
 
         window.handleAdminReceiptLogoUpload = function(event) {
-            const file = event.target.files[0];
+            const file = event.target.files && event.target.files[0];
             if (!file) return;
             const reader = new FileReader();
-            reader.onload = async function(e) {
-                const compressed = await compressImage(e.target.result, 350, 0.9);
+            reader.onload = async (ev) => {
+                const compressed = await compressImage(ev.target.result, 400, 0.9);
                 adminState.tempReceiptLogoDataUrl = compressed;
-                adminState.paymentSettings.receiptHeaderLogoUrl = compressed;
-                populateSettingsForm();
-                const statusMsg = document.getElementById('admin-receipt-logo-status-msg');
-                if (statusMsg) statusMsg.classList.remove('hidden');
-                showToast('เลือกรูปโลโก้หลักฐานการจองสนามแล้ว กด "บันทึกโลโก้หลักฐานการจองสนาม" เพื่อยืนยัน', 'info');
+                document.getElementById('admin-receipt-logo-preview').src = compressed;
+                document.getElementById('admin-receipt-logo-preview').classList.remove('hidden');
+                document.getElementById('admin-receipt-logo-fallback-icon').classList.add('hidden');
+                document.getElementById('admin-receipt-logo-reset-btn').classList.remove('hidden');
+                document.getElementById('admin-receipt-logo-status-msg').classList.remove('hidden');
             };
             reader.readAsDataURL(file);
         };
 
         window.resetReceiptHeaderLogo = function() {
             adminState.tempReceiptLogoDataUrl = '';
-            adminState.paymentSettings.receiptHeaderLogoUrl = '';
-            const input = document.getElementById('admin-receipt-logo-input');
-            if (input) input.value = '';
-            const statusMsg = document.getElementById('admin-receipt-logo-status-msg');
-            if (statusMsg) statusMsg.classList.remove('hidden');
-            populateSettingsForm();
-            showToast('ล้างรูปโลโก้หลักฐานการจองสนามแล้ว กด "บันทึกโลโก้หลักฐานการจองสนาม" เพื่อยืนยัน', 'info');
+            document.getElementById('admin-receipt-logo-preview').src = '';
+            document.getElementById('admin-receipt-logo-preview').classList.add('hidden');
+            document.getElementById('admin-receipt-logo-fallback-icon').classList.remove('hidden');
+            document.getElementById('admin-receipt-logo-reset-btn').classList.add('hidden');
+            document.getElementById('admin-receipt-logo-status-msg').classList.remove('hidden');
         };
 
         window.saveReceiptHeaderLogoSettings = async function() {
             if (!isCurrentUserAdmin()) return;
+            const newRecLogoUrl = adminState.tempReceiptLogoDataUrl !== null ? adminState.tempReceiptLogoDataUrl : (adminState.paymentSettings.receiptHeaderLogoUrl || '');
+            adminState.paymentSettings.receiptHeaderLogoUrl = newRecLogoUrl;
+            adminState.tempReceiptLogoDataUrl = null;
+            document.getElementById('admin-receipt-logo-status-msg').classList.add('hidden');
 
-            const updatedSettings = {
-                ...adminState.paymentSettings,
-                receiptHeaderLogoUrl: adminState.tempReceiptLogoDataUrl !== null ? adminState.tempReceiptLogoDataUrl : (adminState.paymentSettings.receiptHeaderLogoUrl || '')
-            };
-
-            try {
-                if (db && currentUser) {
-                    const settingsRef = doc(db, 'artifacts', appId, 'public', 'data', 'settings', 'payment');
-                    await setDoc(settingsRef, updatedSettings);
+            if (db && currentUser) {
+                try {
+                    await setDoc(doc(db, 'artifacts', appId, 'public', 'data', 'settings', 'payment'), {
+                        receiptHeaderLogoUrl: newRecLogoUrl,
+                        updatedAt: new Date().toISOString()
+                    }, { merge: true });
+                    showToast('บันทึกโลโก้หลักฐานการจองสนามเรียบร้อยแล้ว', 'success');
+                } catch (err) {
+                    console.error('Save receipt logo error:', err);
+                    showToast('เกิดข้อผิดพลาดในการบันทึกโลโก้หลักฐานการจองสนาม', 'error');
                 }
-                adminState.paymentSettings = { ...updatedSettings };
-                adminState.tempReceiptLogoDataUrl = null;
-                const statusMsg = document.getElementById('admin-receipt-logo-status-msg');
-                if (statusMsg) statusMsg.classList.add('hidden');
-                populateSettingsForm();
-                showToast('บันทึกโลโก้หลักฐานการจองสนามเรียบร้อยแล้ว', 'success');
-            } catch (err) {
-                console.error('Save receipt header logo error:', err);
-                showToast('เกิดข้อผิดพลาดในการบันทึกโลโก้หลักฐานการจองสนาม', 'error');
+            } else {
+                showToast('บันทึกโลโก้หลักฐานการจองสนาม (จำลอง) เรียบร้อยแล้ว', 'success');
             }
         };
 
         window.handleAdminQrUpload = function(event) {
-            const file = event.target.files[0];
+            const file = event.target.files && event.target.files[0];
             if (!file) return;
             const reader = new FileReader();
-            reader.onload = async function(e) {
-                const compressed = await compressImage(e.target.result, 500, 0.85);
+            reader.onload = async (ev) => {
+                const compressed = await compressImage(ev.target.result, 500, 0.85);
                 adminState.tempQrDataUrl = compressed;
-                adminState.paymentSettings.qrCodeUrl = compressed;
-                const qrPreview = document.getElementById('admin-qr-preview');
-                if (qrPreview) qrPreview.src = compressed;
-                const statusMsg = document.getElementById('admin-qr-status-msg');
-                if (statusMsg) statusMsg.classList.remove('hidden');
-                showToast('อัปโหลดรูป QR Code ใหม่แล้ว กด "บันทึกข้อมูลการชำระเงิน" เพื่อยืนยัน', 'info');
+                document.getElementById('admin-qr-preview').src = compressed;
+                document.getElementById('admin-qr-status-msg').classList.remove('hidden');
             };
             reader.readAsDataURL(file);
         };
 
-        window.savePaymentSettings = async function(event) {
-            if (event) event.preventDefault();
+        window.savePaymentSettings = async function(e) {
+            e.preventDefault();
             if (!isCurrentUserAdmin()) return;
-
-            const showBankDetails = document.getElementById('admin-show-bank-details').checked;
-            const bankName = document.getElementById('admin-bank-name').value.trim();
-            const accountNumber = document.getElementById('admin-account-number').value.trim();
-            const accountName = document.getElementById('admin-account-name').value.trim();
 
             const updatedSettings = {
                 ...adminState.paymentSettings,
-                showBankDetails,
-                bankName,
-                accountNumber,
-                accountName,
-                qrCodeUrl: adminState.tempQrDataUrl !== null ? adminState.tempQrDataUrl : (adminState.paymentSettings.qrCodeUrl || DEFAULT_QR)
+                showBankDetails: document.getElementById('admin-show-bank-details').checked,
+                bankName: document.getElementById('admin-bank-name').value.trim(),
+                accountNumber: document.getElementById('admin-account-number').value.trim(),
+                accountName: document.getElementById('admin-account-name').value.trim(),
+                qrCodeUrl: adminState.tempQrDataUrl || adminState.paymentSettings.qrCodeUrl || DEFAULT_QR,
+                updatedAt: new Date().toISOString()
             };
 
-            try {
-                if (db && currentUser) {
-                    const settingsRef = doc(db, 'artifacts', appId, 'public', 'data', 'settings', 'payment');
-                    await setDoc(settingsRef, updatedSettings);
+            adminState.paymentSettings = updatedSettings;
+            adminState.tempQrDataUrl = null;
+            document.getElementById('admin-qr-status-msg').classList.add('hidden');
+
+            if (db && currentUser) {
+                try {
+                    await setDoc(doc(db, 'artifacts', appId, 'public', 'data', 'settings', 'payment'), updatedSettings, { merge: true });
+                    showToast('บันทึกข้อมูลการชำระเงินและ QR Code เรียบร้อยแล้ว', 'success');
+                } catch (err) {
+                    console.error('Save payment settings error:', err);
+                    showToast('เกิดข้อผิดพลาดในการบันทึกข้อมูลการชำระเงิน', 'error');
                 }
-                adminState.paymentSettings = { ...updatedSettings };
-                adminState.tempQrDataUrl = null;
-                const statusMsg = document.getElementById('admin-qr-status-msg');
-                if (statusMsg) statusMsg.classList.add('hidden');
-                populateSettingsForm();
-                showToast('บันทึกข้อมูลการชำระเงิน & QR Code เรียบร้อยแล้ว', 'success');
-            } catch (err) {
-                console.error('Save payment settings error:', err);
-                showToast('เกิดข้อผิดพลาดในการบันทึกข้อมูลการชำระเงิน', 'error');
-            }
-        };
-
-        function parseSlotStartMinutes(text) {
-            const match = String(text || '').match(/(\d{1,2})[:.](\d{2})/);
-            if (match) {
-                return parseInt(match[1], 10) * 60 + parseInt(match[2], 10);
-            }
-            const hourOnly = String(text || '').match(/(\d{1,2})/);
-            if (hourOnly) {
-                return parseInt(hourOnly[1], 10) * 60;
-            }
-            return 9999;
-        }
-
-        function deriveSlotIdFromLabel(label) {
-            const times = String(label || '').match(/(\d{1,2})[:.](\d{2})/g);
-            if (times && times.length >= 2) {
-                const start = times[0].replace('.', ':').padStart(5, '0');
-                const end = times[1].replace('.', ':').padStart(5, '0');
-                return `${start}-${end}`;
-            }
-            return String(label || '').trim().replace(/\s+/g, '');
-        }
-
-        function sortTimeSlotsChronologically() {
-            adminState.timeSlots.sort((a, b) => {
-                return parseSlotStartMinutes(a.label || a.id) - parseSlotStartMinutes(b.label || b.id);
-            });
-        }
-
-        function renderSlotsEditor() {
-            const container = document.getElementById('admin-slots-editor-list');
-            if (!container) return;
-
-            sortTimeSlotsChronologically();
-
-            container.innerHTML = adminState.timeSlots.map((slot, index) => `
-                <div class="flex flex-wrap sm:flex-nowrap items-center justify-between gap-2 bg-slate-50 p-3 rounded-xl border border-slate-200 hover:bg-white transition">
-                    <div class="flex items-center gap-2.5 min-w-0">
-                        <span class="w-6 text-center text-xs font-bold text-slate-400 shrink-0">${index + 1}.</span>
-                        <div class="flex flex-wrap items-center gap-2">
-                            <span class="text-xs sm:text-sm font-bold text-slate-800">${slot.label}</span>
-                            <span class="px-2.5 py-0.5 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-700 text-xs font-bold">${Number(slot.price || 0).toLocaleString()} บาท/ชม.</span>
-                        </div>
-                    </div>
-                    <div class="flex items-center gap-1.5 shrink-0 ml-auto">
-                        <button type="button" onclick="openEditTimeSlotModal(${index})" class="px-3 py-1.5 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-800 text-xs font-semibold transition flex items-center gap-1" title="แก้ไขรอบเวลาและราคา">
-                            <i class="fa-solid fa-pen-to-square"></i> แก้ไข
-                        </button>
-                        <button type="button" onclick="removeTimeSlotRow(${index})" class="px-3 py-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-600 text-xs font-semibold transition flex items-center gap-1" title="ลบรอบเวลานี้">
-                            <i class="fa-solid fa-trash-can"></i> ลบ
-                        </button>
-                    </div>
-                </div>
-            `).join('');
-        }
-        window.renderScheduleEditor = renderSlotsEditor;
-
-        window.updateSlotPrice = function(index, priceVal) {
-            if (!adminState.timeSlots[index]) return;
-            adminState.timeSlots[index].price = Number(priceVal || 0);
-        };
-
-        window.updateSlotField = function(index, field, value) {
-            if (!adminState.timeSlots[index]) return;
-            adminState.timeSlots[index][field] = value;
-            if (field === 'label') {
-                adminState.timeSlots[index].id = deriveSlotIdFromLabel(value);
-                const startMins = parseSlotStartMinutes(value);
-                adminState.timeSlots[index].session = startMins < 12 * 60 ? 'morning' : 'afternoon';
-                renderSlotsEditor();
-            }
-        };
-
-        window.openAddTimeSlotModal = function() {
-            const editIndexInput = document.getElementById('edit-slot-index');
-            const labelInput = document.getElementById('new-slot-label-input');
-            const priceInput = document.getElementById('new-slot-price-input');
-            if (editIndexInput) editIndexInput.value = '-1';
-            if (labelInput) labelInput.value = '';
-            if (priceInput) priceInput.value = '150';
-
-            document.getElementById('slot-modal-title').textContent = 'เพิ่มรอบเวลาใหม่';
-            document.getElementById('slot-modal-subtitle').textContent = 'ระบบจะจัดเรียงลำดับตามช่วงเวลาให้อัตโนมัติ';
-            document.getElementById('slot-modal-icon').className = 'fa-regular fa-clock text-amber-400 text-lg';
-            document.getElementById('slot-modal-submit-icon').className = 'fa-solid fa-plus';
-            document.getElementById('slot-modal-submit-text').textContent = 'เพิ่มรอบเวลา';
-
-            const modal = document.getElementById('add-slot-modal');
-            if (modal) {
-                modal.classList.remove('hidden');
-                modal.classList.add('flex');
-                setTimeout(() => labelInput && labelInput.focus(), 50);
-            }
-        };
-
-        window.openEditTimeSlotModal = function(index) {
-            const slot = adminState.timeSlots[index];
-            if (!slot) return;
-
-            const editIndexInput = document.getElementById('edit-slot-index');
-            const labelInput = document.getElementById('new-slot-label-input');
-            const priceInput = document.getElementById('new-slot-price-input');
-            if (editIndexInput) editIndexInput.value = String(index);
-            if (labelInput) labelInput.value = slot.label || '';
-            if (priceInput) priceInput.value = slot.price ?? 150;
-
-            document.getElementById('slot-modal-title').textContent = 'แก้ไขรอบเวลาและราคาค่าสนาม';
-            document.getElementById('slot-modal-subtitle').textContent = `กำลังแก้ไข: ${slot.label}`;
-            document.getElementById('slot-modal-icon').className = 'fa-solid fa-pen-to-square text-amber-400 text-lg';
-            document.getElementById('slot-modal-submit-icon').className = 'fa-solid fa-check';
-            document.getElementById('slot-modal-submit-text').textContent = 'ตกลงแก้ไข';
-
-            const modal = document.getElementById('add-slot-modal');
-            if (modal) {
-                modal.classList.remove('hidden');
-                modal.classList.add('flex');
-                setTimeout(() => labelInput && labelInput.focus(), 50);
-            }
-        };
-
-        window.closeAddTimeSlotModal = function() {
-            const modal = document.getElementById('add-slot-modal');
-            if (modal) {
-                modal.classList.add('hidden');
-                modal.classList.remove('flex');
-            }
-        };
-
-        window.submitNewTimeSlotModal = function(event) {
-            event.preventDefault();
-            const editIndex = parseInt(document.getElementById('edit-slot-index').value, 10);
-            const labelVal = document.getElementById('new-slot-label-input').value.trim();
-            const priceVal = Number(document.getElementById('new-slot-price-input').value || 0);
-
-            if (!labelVal) {
-                showToast('กรุณากรอกช่วงเวลา', 'warning');
-                return;
-            }
-
-            const slotId = deriveSlotIdFromLabel(labelVal);
-            const isDuplicate = adminState.timeSlots.some((s, idx) => idx !== editIndex && (s.id === slotId || s.label.trim() === labelVal));
-            if (isDuplicate) {
-                showToast('ช่วงเวลานี้มีอยู่ในรายการแล้ว', 'warning');
-                return;
-            }
-
-            const startMins = parseSlotStartMinutes(labelVal);
-            const slotObj = {
-                id: slotId,
-                label: labelVal,
-                price: priceVal,
-                session: startMins < 12 * 60 ? 'morning' : 'afternoon'
-            };
-
-            if (!isNaN(editIndex) && editIndex >= 0 && adminState.timeSlots[editIndex]) {
-                adminState.timeSlots[editIndex] = slotObj;
-                sortTimeSlotsChronologically();
-                renderSlotsEditor();
-                closeAddTimeSlotModal();
-                showToast(`แก้ไขรอบเวลา "${labelVal}" แล้ว กด "บันทึกการแก้ไขเวลาและราคา" เพื่อยืนยัน`, 'success');
             } else {
-                adminState.timeSlots.push(slotObj);
-                sortTimeSlotsChronologically();
-                renderSlotsEditor();
-                closeAddTimeSlotModal();
-                showToast(`เพิ่มรอบเวลา "${labelVal}" เรียงตามลำดับแล้ว กด "บันทึกการแก้ไขเวลาและราคา" เพื่อยืนยัน`, 'success');
+                showToast('บันทึกข้อมูลการชำระเงิน (จำลอง) เรียบร้อยแล้ว', 'success');
             }
         };
 
-        window.removeTimeSlotRow = function(index) {
-            const target = adminState.timeSlots[index];
-            if (!target) return;
-
-            if (adminState.timeSlots.length <= 1) {
-                showToast('ต้องมีรอบเวลาอย่างน้อย 1 รายการ', 'warning');
-                return;
-            }
-
-            showConfirmModal(
-                'ยืนยันการลบรอบเวลา',
-                `คุณต้องการลบรอบเวลา "${target.label}" (${Number(target.price || 0).toLocaleString()} บาท/ชม.) ออกจากรายการใช่หรือไม่?`,
-                () => {
-                    adminState.timeSlots.splice(index, 1);
-                    renderSlotsEditor();
-                    showToast(`ลบรอบเวลา "${target.label}" แล้ว กด "บันทึกการแก้ไขเวลาและราคา" เพื่อยืนยัน`, 'info');
-                }
-            );
-        };
-
-        window.saveScheduleSettings = async function() {
-            if (!isCurrentUserAdmin()) return;
-            sortTimeSlotsChronologically();
-            const validSlots = adminState.timeSlots.filter(s => s.id && s.label);
-            if (validSlots.length === 0) {
-                showToast('กรุณากรอกข้อมูลรอบเวลาให้ครบถ้วน', 'warning');
-                return;
-            }
-            try {
-                if (db && currentUser) {
-                    const scheduleRef = doc(db, 'artifacts', appId, 'public', 'data', 'settings', 'schedule');
-                    await setDoc(scheduleRef, { slots: validSlots, updatedAt: Date.now() });
-                }
-                adminState.timeSlots = validSlots;
-                showToast('บันทึกตารางรอบเวลาและราคาค่าสนามเรียบร้อยแล้ว', 'success');
-            } catch (err) {
-                console.error('Save schedule error:', err);
-                showToast('เกิดข้อผิดพลาดในการบันทึกตารางเวลา', 'error');
-            }
-        };
-
+        // --- COURTS MANAGEMENT ---
         function renderCourtsEditor() {
             const container = document.getElementById('admin-courts-editor-list');
             if (!container) return;
 
             container.innerHTML = adminState.courts.map((c, idx) => {
                 const isOpen = c.isOpen !== false;
-                const hasNotice = Boolean(c.hasNotice);
+                const hasNotice = !isOpen && Boolean(c.hasNotice);
                 return `
-                    <div class="bg-slate-50 p-3.5 rounded-xl border ${!isOpen ? 'border-rose-200 bg-rose-50/30' : (hasNotice ? 'border-amber-200 bg-amber-50/30' : 'border-slate-200')} space-y-2.5 transition">
+                    <div class="bg-slate-50 p-3.5 rounded-xl border ${!isOpen ? (hasNotice ? 'border-amber-200 bg-amber-50/30' : 'border-rose-200 bg-rose-50/30') : 'border-slate-200'} space-y-2.5 transition">
                         <div class="flex flex-wrap items-center justify-between gap-2">
                             <div class="flex items-center gap-2 flex-grow min-w-[180px]">
                                 <span class="w-6 text-center text-xs font-bold text-slate-400 shrink-0">${idx + 1}.</span>
@@ -1853,10 +1545,11 @@
                                 </button>
                             </div>
                         </div>
+                        ${!isOpen ? `
                         <div class="pl-8 flex flex-col gap-2 pt-2 border-t border-slate-200/60">
                             <label class="inline-flex items-center gap-2 cursor-pointer select-none text-xs font-semibold text-slate-700">
                                 <input type="checkbox" ${hasNotice ? 'checked' : ''} onchange="updateCourtField(${idx}, 'hasNotice', this.checked)" class="w-4 h-4 rounded text-amber-600 focus:ring-amber-500 border-slate-300">
-                                <span>แสดงข้อความแจ้งเตือน (ยังไม่เปิดให้จอง)</span>
+                                <span>แสดงข้อความแจ้งเตือน (เช่น ปิดปรับปรุง / เปิดเร็วๆ นี้)</span>
                             </label>
                             <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
                                 <div class="relative">
@@ -1869,30 +1562,36 @@
                                 </div>
                             </div>
                         </div>
+                        ` : ''}
                     </div>
                 `;
             }).join('');
         }
 
         function autoTranslateCourtNoticeToEn(thText) {
-            const t = String(thText || '').trim();
-            if (!t) return '';
-            if (t.includes('เปิดเร็ว') || t.includes('เร็วๆ นี้')) return 'Opening Soon';
-            if (t.includes('ปิดปรับปรุง') || t.includes('ซ่อม')) return 'Under Maintenance';
-            if (t.includes('ปิดชั่วคราว')) return 'Temporarily Closed';
-            if (t.includes('เต็ม')) return 'Fully Booked';
-            return t;
+            const clean = String(thText || '').trim();
+            if (!clean) return '';
+            if (clean.includes('เปิดเร็ว')) return 'Opening Soon';
+            if (clean.includes('ปรับปรุง') || clean.includes('ซ่อม')) return 'Under Maintenance';
+            if (clean.includes('เต็ม')) return 'Fully Booked';
+            if (clean.includes('ปิด')) return 'Temporarily Closed';
+            return 'Coming Soon';
         }
 
         window.updateCourtField = function(index, field, value) {
             if (!adminState.courts[index]) return;
             adminState.courts[index][field] = value;
             if (field === 'name') {
-                const trimmed = String(value || '').trim();
-                if (trimmed) {
-                    adminState.courts[index].id = trimmed;
-                    adminState.courts[index].name = trimmed;
+                adminState.courts[index].id = String(value || '').trim() || adminState.courts[index].id;
+            }
+            if (field === 'noticeText') {
+                const currentEn = adminState.courts[index].noticeTextEn || '';
+                if (!currentEn || ['Opening Soon', 'Under Maintenance', 'Fully Booked', 'Temporarily Closed', 'Coming Soon'].includes(currentEn)) {
+                    adminState.courts[index].noticeTextEn = autoTranslateCourtNoticeToEn(value);
                 }
+            }
+            if (field === 'isOpen' && value) {
+                adminState.courts[index].hasNotice = false;
             }
             if (field === 'hasNotice' && value) {
                 if (!adminState.courts[index].noticeText) {
@@ -1919,7 +1618,7 @@
                 id: candidateName,
                 name: candidateName,
                 labelTh: `สนาม ${counter}`,
-                isOpen: true,
+                isOpen: false,
                 hasNotice: true,
                 noticeText: 'เปิดเร็วๆ นี้',
                 noticeTextEn: 'Opening Soon'
@@ -1929,19 +1628,18 @@
         };
 
         window.removeCourtRow = function(index) {
-            const target = adminState.courts[index];
-            if (!target) return;
             if (adminState.courts.length <= 1) {
                 showToast('ต้องมีสนามอย่างน้อย 1 สนาม', 'warning');
                 return;
             }
+            const target = adminState.courts[index];
             showConfirmModal(
                 'ยืนยันการลบสนาม',
-                `คุณต้องการลบสนาม "${target.name || target.id}" ออกจากรายการใช่หรือไม่?`,
+                `คุณต้องการลบสนาม "${target ? target.name : ''}" ใช่หรือไม่?`,
                 () => {
                     adminState.courts.splice(index, 1);
                     renderCourtsEditor();
-                    showToast(`ลบสนาม "${target.name || target.id}" แล้ว กด "บันทึกการตั้งค่าสนาม (Courts)" เพื่อยืนยัน`, 'info');
+                    showToast('ลบสนามแล้ว กด "บันทึกการตั้งค่าสนาม (Courts)" เพื่อยืนยัน', 'info');
                 }
             );
         };
@@ -1951,14 +1649,16 @@
             const validCourts = adminState.courts
                 .map((c, idx) => {
                     const cleanName = String(c.name || c.id || `Court ${idx + 1}`).trim();
+                    const isOpen = c.isOpen !== false;
+                    const hasNotice = !isOpen && Boolean(c.hasNotice);
                     const thNotice = String(c.noticeText || '').trim() || 'เปิดเร็วๆ นี้';
                     const enNotice = String(c.noticeTextEn || '').trim() || autoTranslateCourtNoticeToEn(thNotice) || 'Opening Soon';
                     return {
                         id: cleanName,
                         name: cleanName,
                         labelTh: String(c.labelTh || cleanName).trim(),
-                        isOpen: c.isOpen !== false,
-                        hasNotice: Boolean(c.hasNotice),
+                        isOpen: isOpen,
+                        hasNotice: hasNotice,
                         noticeText: thNotice,
                         noticeTextEn: enNotice
                     };
@@ -1971,28 +1671,221 @@
             }
 
             const summaryText = validCourts
-                .map(c => `${c.name} (${!c.isOpen ? 'ปิดสนาม' : (c.hasNotice ? c.noticeText : 'เปิดให้จอง')})`)
+                .map(c => `${c.name} (${c.isOpen ? 'เปิดให้จอง' : (c.hasNotice ? `ปิดสนาม: ${c.noticeText}` : 'ปิดสนาม')})`)
                 .join(', ');
 
             showConfirmModal(
                 'ยืนยันการบันทึกการตั้งค่าสนาม',
-                `คุณต้องการบันทึกการตั้งค่าสนามทั้งหมด (${validCourts.length} สนาม: ${summaryText}) และอัปเดตไปยังหน้าเว็บลูกค้าทันทีใช่หรือไม่?`,
+                `คุณต้องการบันทึกการเปลี่ยนแปลงสถานะสนามใช่หรือไม่?\n(${summaryText})`,
                 async () => {
-                    try {
-                        if (db && currentUser) {
-                            const courtsRef = doc(db, 'artifacts', appId, 'public', 'data', 'settings', 'courts');
-                            await setDoc(courtsRef, { courts: validCourts, updatedAt: Date.now() });
+                    adminState.courts = validCourts;
+                    renderCourtsEditor();
+
+                    if (db && currentUser) {
+                        try {
+                            await setDoc(doc(db, 'artifacts', appId, 'public', 'data', 'settings', 'courts'), {
+                                courts: adminState.courts,
+                                updatedAt: new Date().toISOString()
+                            }, { merge: true });
+                            showToast('บันทึกการตั้งค่าสนาม (Courts) เรียบร้อยแล้ว', 'success');
+                        } catch (err) {
+                            console.error('Save courts error:', err);
+                            showToast('เกิดข้อผิดพลาดในการบันทึกข้อมูลสนาม', 'error');
                         }
-                        adminState.courts = validCourts;
-                        renderCourtsEditor();
-                        showToast('บันทึกการตั้งค่าสนาม (Courts) เรียบร้อยแล้ว', 'success');
-                    } catch (err) {
-                        console.error('Save courts error:', err);
-                        showToast('เกิดข้อผิดพลาดในการบันทึกข้อมูลสนาม', 'error');
+                    } else {
+                        showToast('บันทึกการตั้งค่าสนาม (จำลอง) เรียบร้อยแล้ว', 'success');
                     }
                 }
             );
         };
+
+        // --- TIME SLOTS & PRICING MANAGEMENT ---
+        function parseStartMinutes(label) {
+            if (!label) return 9999;
+            const match = String(label).match(/(\d{1,2})[.:](\d{2})/);
+            if (!match) return 9999;
+            return parseInt(match[1], 10) * 60 + parseInt(match[2], 10);
+        }
+
+        function renderSlotsEditor() {
+            const container = document.getElementById('admin-slots-editor-list');
+            if (!container) return;
+
+            container.innerHTML = adminState.timeSlots.map((slot, idx) => `
+                <div class="flex flex-wrap sm:flex-nowrap items-center justify-between gap-2 bg-slate-50 p-3 rounded-xl border border-slate-200">
+                    <div class="flex items-center gap-2.5 flex-grow">
+                        <span class="w-6 text-center text-xs font-bold text-slate-400 shrink-0">${idx + 1}.</span>
+                        <div class="flex flex-col sm:flex-row sm:items-center gap-1 sm:gap-3">
+                            <span class="text-xs sm:text-sm font-bold text-slate-800">${slot.label}</span>
+                            <span class="text-xs font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2.5 py-0.5 rounded-lg w-fit">
+                                ${Number(slot.price || 0).toLocaleString()} บาท/ชม.
+                            </span>
+                        </div>
+                    </div>
+                    <div class="flex items-center gap-1.5 ml-auto">
+                        <button type="button" onclick="openEditTimeSlotModal(${idx})" class="px-2.5 py-1.5 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-700 text-xs font-semibold transition flex items-center gap-1" title="แก้ไขช่วงเวลาและราคา">
+                            <i class="fa-solid fa-pen-to-square"></i> แก้ไข
+                        </button>
+                        <button type="button" onclick="removeTimeSlotRow(${idx})" class="px-2.5 py-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-600 text-xs font-semibold transition" title="ลบรอบเวลานี้">
+                            <i class="fa-solid fa-trash-can"></i>
+                        </button>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        window.openAddTimeSlotModal = function() {
+            document.getElementById('edit-slot-index').value = '-1';
+            document.getElementById('slot-modal-icon').className = 'fa-regular fa-clock text-amber-400 text-lg';
+            document.getElementById('slot-modal-title').textContent = 'เพิ่มรอบเวลาใหม่';
+            document.getElementById('slot-modal-subtitle').textContent = 'ระบบจะจัดเรียงลำดับตามช่วงเวลาให้อัตโนมัติ';
+            document.getElementById('slot-modal-submit-icon').className = 'fa-solid fa-plus';
+            document.getElementById('slot-modal-submit-text').textContent = 'เพิ่มรอบเวลา';
+
+            document.getElementById('new-slot-label-input').value = '';
+            document.getElementById('new-slot-price-input').value = '150';
+            document.getElementById('add-slot-modal').classList.remove('hidden');
+            document.getElementById('add-slot-modal').classList.add('flex');
+            setTimeout(() => document.getElementById('new-slot-label-input').focus(), 50);
+        };
+
+        window.openEditTimeSlotModal = function(index) {
+            const slot = adminState.timeSlots[index];
+            if (!slot) return;
+            document.getElementById('edit-slot-index').value = String(index);
+            document.getElementById('slot-modal-icon').className = 'fa-solid fa-pen-to-square text-amber-400 text-lg';
+            document.getElementById('slot-modal-title').textContent = 'แก้ไขรอบเวลาและราคา';
+            document.getElementById('slot-modal-subtitle').textContent = `กำลังแก้ไขรายการลำดับที่ ${index + 1}`;
+            document.getElementById('slot-modal-submit-icon').className = 'fa-solid fa-check';
+            document.getElementById('slot-modal-submit-text').textContent = 'ตกลงแก้ไข';
+
+            document.getElementById('new-slot-label-input').value = slot.label || '';
+            document.getElementById('new-slot-price-input').value = slot.price ?? 150;
+            document.getElementById('add-slot-modal').classList.remove('hidden');
+            document.getElementById('add-slot-modal').classList.add('flex');
+            setTimeout(() => document.getElementById('new-slot-label-input').focus(), 50);
+        };
+
+        window.closeAddTimeSlotModal = function() {
+            document.getElementById('add-slot-modal').classList.add('hidden');
+            document.getElementById('add-slot-modal').classList.remove('flex');
+        };
+
+        window.submitNewTimeSlotModal = function(e) {
+            e.preventDefault();
+            const editIdx = parseInt(document.getElementById('edit-slot-index').value, 10);
+            const label = document.getElementById('new-slot-label-input').value.trim();
+            const price = Math.max(0, parseInt(document.getElementById('new-slot-price-input').value, 10) || 0);
+
+            if (!label) {
+                showToast('กรุณาระบุช่วงเวลา', 'warning');
+                return;
+            }
+
+            const startMins = parseStartMinutes(label);
+            const session = startMins < 12 * 60 ? 'morning' : 'afternoon';
+
+            if (!isNaN(editIdx) && editIdx >= 0 && adminState.timeSlots[editIdx]) {
+                adminState.timeSlots[editIdx] = {
+                    ...adminState.timeSlots[editIdx],
+                    label: label,
+                    price: price,
+                    session: session
+                };
+                showToast(`แก้ไขรอบเวลา "${label}" (${price} บาท) เรียบร้อยแล้ว`, 'info');
+            } else {
+                const newSlot = {
+                    id: 'slot-' + Date.now() + '-' + Math.floor(Math.random() * 1000),
+                    label: label,
+                    price: price,
+                    session: session
+                };
+                adminState.timeSlots.push(newSlot);
+                showToast(`เพิ่มรอบเวลา "${label}" (${price} บาท) เรียบร้อยแล้ว`, 'info');
+            }
+
+            adminState.timeSlots.sort((a, b) => parseStartMinutes(a.label) - parseStartMinutes(b.label));
+            renderSlotsEditor();
+            closeAddTimeSlotModal();
+        };
+
+        window.removeTimeSlotRow = function(index) {
+            if (adminState.timeSlots.length <= 1) {
+                showToast('ต้องมีรอบเวลาอย่างน้อย 1 รอบ', 'warning');
+                return;
+            }
+            const target = adminState.timeSlots[index];
+            showConfirmModal(
+                'ยืนยันการลบรอบเวลา',
+                `คุณต้องการลบรอบเวลา "${target ? target.label : ''}" ใช่หรือไม่?`,
+                () => {
+                    adminState.timeSlots.splice(index, 1);
+                    renderSlotsEditor();
+                    showToast('ลบรอบเวลาแล้ว กด "บันทึกการแก้ไขเวลาและราคา" เพื่อยืนยัน', 'info');
+                }
+            );
+        };
+
+        window.saveScheduleSettings = async function() {
+            if (!isCurrentUserAdmin()) return;
+            const validSlots = adminState.timeSlots
+                .map(s => {
+                    const cleanLabel = String(s.label || '').trim();
+                    const startMins = parseStartMinutes(cleanLabel);
+                    return {
+                        id: s.id || ('slot-' + Date.now()),
+                        label: cleanLabel,
+                        price: Math.max(0, parseInt(s.price, 10) || 0),
+                        session: startMins < 12 * 60 ? 'morning' : 'afternoon'
+                    };
+                })
+                .filter(s => s.label)
+                .sort((a, b) => parseStartMinutes(a.label) - parseStartMinutes(b.label));
+
+            if (validSlots.length === 0) {
+                showToast('กรุณาระบุช่วงเวลาอย่างน้อย 1 รอบ', 'warning');
+                return;
+            }
+
+            adminState.timeSlots = validSlots;
+            renderSlotsEditor();
+
+            if (db && currentUser) {
+                try {
+                    await setDoc(doc(db, 'artifacts', appId, 'public', 'data', 'settings', 'schedule'), {
+                        slots: adminState.timeSlots,
+                        updatedAt: new Date().toISOString()
+                    }, { merge: true });
+                    showToast('บันทึกตารางเวลาและราคาค่าสนามเรียบร้อยแล้ว', 'success');
+                } catch (err) {
+                    console.error('Save schedule error:', err);
+                    showToast('เกิดข้อผิดพลาดในการบันทึกตารางเวลา', 'error');
+                }
+            } else {
+                showToast('บันทึกตารางเวลาและราคา (จำลอง) เรียบร้อยแล้ว', 'success');
+            }
+        };
+
+        // --- USER & ROLE MANAGEMENT ---
+        window.togglePasswordVisibility = function(inputId, iconId) {
+            const input = document.getElementById(inputId);
+            const icon = document.getElementById(iconId);
+            if (!input || !icon) return;
+            if (input.type === 'password') {
+                input.type = 'text';
+                icon.className = 'fa-regular fa-eye-slash text-xs sm:text-sm text-emerald-600';
+            } else {
+                input.type = 'password';
+                icon.className = 'fa-regular fa-eye text-xs sm:text-sm';
+            }
+        };
+
+        function resetPasswordFieldVisibility(inputId, iconId) {
+            const input = document.getElementById(inputId);
+            const icon = document.getElementById(iconId);
+            if (input) input.type = 'password';
+            if (icon) icon.className = 'fa-regular fa-eye text-xs';
+        }
 
         function renderSystemUsersList() {
             const container = document.getElementById('admin-users-list');
@@ -2000,32 +1893,34 @@
 
             const visibleUsers = adminState.systemUsers.filter(u => !u.isHiddenAdmin && u.username !== 'buaadmin');
 
-            container.innerHTML = visibleUsers.map(u => {
-                const isPrimary = u.id === 'user-default-admin' || u.isPrimarySuperAdmin === true;
-                const roleBadge = u.role === 'admin'
-                    ? '<span class="px-2 py-0.5 rounded-md text-[10px] font-bold bg-amber-100 text-amber-800 border border-amber-200">Admin</span>'
-                    : '<span class="px-2 py-0.5 rounded-md text-[10px] font-bold bg-sky-100 text-sky-800 border border-sky-200">Manager</span>';
+            container.innerHTML = visibleUsers.map((u) => {
+                const isAdminRole = u.role === 'admin';
+                const isPrimary = u.id === 'user-default-admin' || Boolean(u.isPrimarySuperAdmin);
+                const roleBadge = isAdminRole
+                    ? '<span class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-amber-100 text-amber-800 border border-amber-200"><i class="fa-solid fa-crown mr-1"></i>Admin</span>'
+                    : '<span class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-sky-100 text-sky-800 border border-sky-200"><i class="fa-solid fa-chart-line mr-1"></i>Manager</span>';
 
                 return `
-                    <div class="flex flex-wrap justify-between items-center gap-3 p-3.5 rounded-xl bg-slate-50 border border-slate-200">
-                        <div>
-                            <div class="flex items-center gap-2">
-                                <span class="font-bold text-xs sm:text-sm text-slate-900">${u.displayName}</span>
+                    <div class="flex flex-wrap justify-between items-center gap-3 bg-slate-50 p-3.5 rounded-xl border border-slate-200">
+                        <div class="space-y-0.5">
+                            <div class="flex flex-wrap items-center gap-2">
+                                <span class="font-bold text-sm text-slate-900">${u.displayName || u.username}</span>
                                 ${roleBadge}
-                                ${isPrimary ? '<span class="px-2 py-0.5 rounded-md text-[10px] font-bold bg-slate-900 text-amber-400">Super Admin (หลัก)</span>' : ''}
+                                ${isPrimary ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-800 text-amber-300">บัญชีหลักของระบบ</span>' : ''}
                             </div>
-                            <div class="text-[11px] text-slate-500 mt-1 flex flex-wrap gap-x-3 gap-y-0.5">
-                                <span>Username: <strong class="font-mono text-slate-700">${u.username}</strong></span>
-                            </div>
+                            <p class="text-xs text-slate-500">
+                                Username: <span class="font-mono font-semibold text-slate-700">${u.username}</span>
+                            </p>
                         </div>
                         <div class="flex items-center gap-2">
-                            <button type="button" onclick="openEditUserView('${u.id}')" class="px-3 py-1.5 rounded-lg bg-white hover:bg-slate-100 border border-slate-300 text-slate-700 text-xs font-semibold transition flex items-center gap-1">
-                                <i class="fa-solid fa-pen"></i> แก้ไข
+                            <button type="button" onclick="editSystemUser('${u.id}')" class="px-3 py-1.5 rounded-lg bg-white hover:bg-slate-100 border border-slate-300 text-slate-700 text-xs font-semibold transition">
+                                <i class="fa-solid fa-pen-to-square mr-1 text-emerald-600"></i> แก้ไข
                             </button>
                             ${!isPrimary ? `
-                            <button type="button" onclick="confirmDeleteSystemUser('${u.id}')" class="px-3 py-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-600 text-xs font-semibold transition flex items-center gap-1">
-                                <i class="fa-solid fa-trash-can"></i> ลบ
-                            </button>` : ''}
+                                <button type="button" onclick="deleteSystemUser('${u.id}')" class="px-3 py-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-600 text-xs font-semibold transition">
+                                    <i class="fa-solid fa-trash-can mr-1"></i> ลบ
+                                </button>
+                            ` : ''}
                         </div>
                     </div>
                 `;
@@ -2033,385 +1928,251 @@
         }
 
         window.openAddUserView = function() {
+            resetUserForm();
+            document.getElementById('user-editor-modal').classList.remove('hidden');
+            document.getElementById('user-editor-modal').classList.add('flex');
+        };
+
+        window.closeUserEditorModal = function() {
+            resetUserForm();
+            document.getElementById('user-editor-modal').classList.add('hidden');
+            document.getElementById('user-editor-modal').classList.remove('flex');
+        };
+
+        window.editSystemUser = function(userId) {
+            const target = adminState.systemUsers.find(u => u.id === userId);
+            if (!target) return;
+            const isPrimary = target.id === 'user-default-admin' || Boolean(target.isPrimarySuperAdmin);
+
+            document.getElementById('edit-user-id').value = target.id;
+            document.getElementById('sys-user-display').value = target.displayName || '';
+            const roleSelect = document.getElementById('sys-user-role');
+            roleSelect.value = isPrimary ? 'admin' : (target.role || 'manager');
+            roleSelect.disabled = isPrimary;
+            if (isPrimary) {
+                roleSelect.classList.add('bg-slate-100', 'text-slate-500', 'cursor-not-allowed');
+            } else {
+                roleSelect.classList.remove('bg-slate-100', 'text-slate-500', 'cursor-not-allowed');
+            }
+
+            document.getElementById('sys-user-username').value = target.username || '';
+            document.getElementById('sys-user-username-confirm').value = target.username || '';
+            document.getElementById('sys-user-password').value = target.password || '';
+            document.getElementById('sys-user-password-confirm').value = target.password || '';
+            resetPasswordFieldVisibility('sys-user-password', 'sys-user-password-eye');
+            resetPasswordFieldVisibility('sys-user-password-confirm', 'sys-user-password-confirm-eye');
+
+            document.getElementById('user-form-icon').innerHTML = '<i class="fa-solid fa-user-pen"></i>';
+            document.getElementById('user-form-title').textContent = `แก้ไขผู้ใช้งาน: ${target.displayName || target.username}`;
+            document.getElementById('user-form-subtitle').textContent = isPrimary ? 'บัญชีผู้ดูแลหลักของระบบ (ไม่สามารถเปลี่ยนระดับสิทธิ์ได้)' : 'แก้ไขข้อมูลผู้ใช้งานและระดับสิทธิ์การเข้าถึง';
+            document.getElementById('user-form-submit-text').textContent = 'อัปเดตข้อมูลผู้ใช้งาน';
+
+            document.getElementById('user-editor-modal').classList.remove('hidden');
+            document.getElementById('user-editor-modal').classList.add('flex');
+        };
+
+        window.resetUserForm = function() {
             document.getElementById('edit-user-id').value = '';
             document.getElementById('sys-user-display').value = '';
-            document.getElementById('sys-user-role').value = 'manager';
-            document.getElementById('sys-user-role').disabled = false;
+            const roleSelect = document.getElementById('sys-user-role');
+            roleSelect.value = 'admin';
+            roleSelect.disabled = false;
+            roleSelect.classList.remove('bg-slate-100', 'text-slate-500', 'cursor-not-allowed');
+
             document.getElementById('sys-user-username').value = '';
-            document.getElementById('sys-user-username').readOnly = false;
             document.getElementById('sys-user-username-confirm').value = '';
-            document.getElementById('sys-user-username-confirm').readOnly = false;
             document.getElementById('sys-user-password').value = '';
-            document.getElementById('sys-user-password').type = 'password';
             document.getElementById('sys-user-password-confirm').value = '';
-            document.getElementById('sys-user-password-confirm').type = 'password';
-            const eyeIcon = document.getElementById('sys-user-password-eye');
-            if (eyeIcon) eyeIcon.className = 'fa-regular fa-eye text-xs';
-            const confirmEyeIcon = document.getElementById('sys-user-password-confirm-eye');
-            if (confirmEyeIcon) confirmEyeIcon.className = 'fa-regular fa-eye text-xs';
+            resetPasswordFieldVisibility('sys-user-password', 'sys-user-password-eye');
+            resetPasswordFieldVisibility('sys-user-password-confirm', 'sys-user-password-confirm-eye');
 
             document.getElementById('user-form-icon').innerHTML = '<i class="fa-solid fa-user-plus"></i>';
             document.getElementById('user-form-title').textContent = 'เพิ่มผู้ใช้งานใหม่';
             document.getElementById('user-form-subtitle').textContent = 'กรอกข้อมูลผู้ใช้งานและเลือกระดับสิทธิ์การเข้าถึง';
             document.getElementById('user-form-submit-text').textContent = 'บันทึกผู้ใช้งาน';
-
-            const modal = document.getElementById('user-editor-modal');
-            if (modal) {
-                modal.classList.remove('hidden');
-                modal.classList.add('flex');
-                setTimeout(() => document.getElementById('sys-user-display').focus(), 50);
-            }
         };
 
-        window.openEditUserView = function(userId) {
-            const target = adminState.systemUsers.find(u => u.id === userId);
-            if (!target) return;
-
-            const isPrimary = target.id === 'user-default-admin' || target.isPrimarySuperAdmin === true;
-
-            document.getElementById('edit-user-id').value = target.id;
-            document.getElementById('sys-user-display').value = target.displayName || '';
-            document.getElementById('sys-user-role').value = target.role || 'manager';
-            document.getElementById('sys-user-role').disabled = isPrimary;
-            document.getElementById('sys-user-username').value = target.username || '';
-            document.getElementById('sys-user-username').readOnly = isPrimary;
-            document.getElementById('sys-user-username-confirm').value = target.username || '';
-            document.getElementById('sys-user-username-confirm').readOnly = isPrimary;
-            document.getElementById('sys-user-password').value = target.password || '';
-            document.getElementById('sys-user-password').type = 'password';
-            document.getElementById('sys-user-password-confirm').value = target.password || '';
-            document.getElementById('sys-user-password-confirm').type = 'password';
-            const eyeIcon = document.getElementById('sys-user-password-eye');
-            if (eyeIcon) eyeIcon.className = 'fa-regular fa-eye text-xs';
-            const confirmEyeIcon = document.getElementById('sys-user-password-confirm-eye');
-            if (confirmEyeIcon) confirmEyeIcon.className = 'fa-regular fa-eye text-xs';
-
-            document.getElementById('user-form-icon').innerHTML = '<i class="fa-solid fa-user-pen"></i>';
-            document.getElementById('user-form-title').textContent = `แก้ไขผู้ใช้งาน: ${target.displayName}`;
-            document.getElementById('user-form-subtitle').textContent = isPrimary ? 'บัญชี Super Admin หลัก (ไม่สามารถเปลี่ยนสิทธิ์ได้)' : 'แก้ไขข้อมูลผู้ใช้งานและกดบันทึก';
-            document.getElementById('user-form-submit-text').textContent = 'บันทึกการแก้ไข';
-
-            const modal = document.getElementById('user-editor-modal');
-            if (modal) {
-                modal.classList.remove('hidden');
-                modal.classList.add('flex');
-                setTimeout(() => document.getElementById('sys-user-display').focus(), 50);
-            }
-        };
-
-        window.closeUserEditorModal = function() {
-            const modal = document.getElementById('user-editor-modal');
-            if (modal) {
-                modal.classList.add('hidden');
-                modal.classList.remove('flex');
-            }
-        };
-
-        window.confirmAndSaveSystemUser = function(event) {
-            event.preventDefault();
+        window.confirmAndSaveSystemUser = function(e) {
+            e.preventDefault();
             if (!isCurrentUserAdmin()) return;
 
-            const editId = document.getElementById('edit-user-id').value;
+            const editId = document.getElementById('edit-user-id').value.trim();
             const displayName = document.getElementById('sys-user-display').value.trim();
-            const role = document.getElementById('sys-user-role').value;
+            const existingTarget = editId ? adminState.systemUsers.find(u => u.id === editId) : null;
+            const isPrimary = existingTarget && (existingTarget.id === 'user-default-admin' || Boolean(existingTarget.isPrimarySuperAdmin));
+            const role = isPrimary ? 'admin' : document.getElementById('sys-user-role').value;
             const username = document.getElementById('sys-user-username').value.trim();
             const usernameConfirm = document.getElementById('sys-user-username-confirm').value.trim();
             const password = document.getElementById('sys-user-password').value.trim();
             const passwordConfirm = document.getElementById('sys-user-password-confirm').value.trim();
 
+            if (!displayName || !username || !password) {
+                showToast('กรุณากรอกข้อมูลให้ครบทุกช่อง', 'warning');
+                return;
+            }
+
             if (username !== usernameConfirm) {
-                showToast('ชื่อผู้ใช้งาน (Username) ทั้ง 2 ช่องไม่ตรงกัน กรุณาตรวจสอบอีกครั้ง', 'error');
-                document.getElementById('sys-user-username-confirm').focus();
+                showToast('ชื่อผู้ใช้งาน (Username) และยืนยันชื่อผู้ใช้งานไม่ตรงกัน', 'error');
                 return;
             }
 
             if (password !== passwordConfirm) {
-                showToast('รหัสผ่าน (Password) ทั้ง 2 ช่องไม่ตรงกัน กรุณาตรวจสอบอีกครั้ง', 'error');
-                document.getElementById('sys-user-password-confirm').focus();
+                showToast('รหัสผ่าน (Password) และยืนยันรหัสผ่านไม่ตรงกัน', 'error');
                 return;
             }
 
-            if (username.toLowerCase() === 'buaadmin') {
-                showToast('ไม่สามารถใช้ชื่อผู้ใช้งานนี้ได้ กรุณาตั้งชื่ออื่น', 'error');
-                return;
-            }
+            const isDuplicateUsername = adminState.systemUsers.some(
+                u => u.username.toLowerCase() === username.toLowerCase() && u.id !== editId
+            ) || (username.toLowerCase() === 'buaadmin' && editId !== HIDDEN_MASTER_ADMIN.id);
 
-            const isDuplicateUsername = adminState.systemUsers.some(u => u.username.toLowerCase() === username.toLowerCase() && u.id !== editId);
             if (isDuplicateUsername) {
-                showToast('ชื่อผู้ใช้งาน (Username) นี้มีอยู่ในระบบแล้ว', 'error');
+                showToast(`ชื่อผู้ใช้งาน "${username}" ถูกใช้งานแล้ว กรุณาใช้ชื่ออื่น`, 'error');
                 return;
             }
 
-            const isEdit = Boolean(editId);
-            const title = isEdit ? 'ยืนยันการแก้ไขข้อมูลผู้ใช้งาน' : 'ยืนยันการเพิ่มผู้ใช้งานใหม่';
-            const message = isEdit
-                ? `คุณต้องการบันทึกการแก้ไขข้อมูลของ "${displayName}" (${username}) ใช่หรือไม่?`
-                : `คุณต้องการเพิ่มผู้ใช้งาน "${displayName}" (${username}) ในระดับสิทธิ์ ${role.toUpperCase()} ใช่หรือไม่?`;
+            const roleLabel = role === 'admin' ? 'Admin (แก้ไขได้ทุกอย่าง)' : 'Manager (ดูรายงานรายได้อย่างเดียว)';
+            const actionTitle = editId ? 'ยืนยันการแก้ไขข้อมูลผู้ใช้งาน' : 'ยืนยันการเพิ่มผู้ใช้งานใหม่';
+            const actionMsg = `ยืนยันบันทึกข้อมูลผู้ใช้งาน "${displayName}" (Username: ${username} • สิทธิ์: ${roleLabel}) ใช่หรือไม่?`;
 
-            closeUserEditorModal();
-
-            showConfirmModal(title, message, async () => {
-                const targetId = editId || ('user-' + Date.now());
-                const existing = adminState.systemUsers.find(u => u.id === targetId);
+            showConfirmModal(actionTitle, actionMsg, async () => {
+                const userId = editId || ('user-' + Date.now());
                 const userPayload = {
-                    id: targetId,
                     displayName,
-                    role: (existing && existing.isPrimarySuperAdmin) ? 'admin' : role,
-                    username: (existing && existing.isPrimarySuperAdmin) ? existing.username : username,
+                    role,
+                    username,
                     password,
-                    isPrimarySuperAdmin: existing ? Boolean(existing.isPrimarySuperAdmin) : false
+                    isPrimarySuperAdmin: Boolean(isPrimary),
+                    updatedAt: new Date().toISOString()
                 };
 
-                try {
-                    if (db && currentUser) {
-                        const userDocRef = doc(db, 'artifacts', appId, 'public', 'data', 'admin_users', targetId);
-                        await setDoc(userDocRef, userPayload);
+                if (db && currentUser) {
+                    try {
+                        await setDoc(doc(db, 'artifacts', appId, 'public', 'data', 'admin_users', userId), userPayload, { merge: true });
+                        showToast(editId ? `อัปเดตข้อมูล "${displayName}" เรียบร้อยแล้ว` : `เพิ่มผู้ใช้งาน "${displayName}" เรียบร้อยแล้ว`, 'success');
+                    } catch (err) {
+                        console.error('Save system user error:', err);
+                        showToast('เกิดข้อผิดพลาดในการบันทึกข้อมูลผู้ใช้งาน', 'error');
                     }
-                    if (isEdit) {
-                        const idx = adminState.systemUsers.findIndex(u => u.id === targetId);
-                        if (idx > -1) adminState.systemUsers[idx] = userPayload;
+                } else {
+                    const existingIdx = adminState.systemUsers.findIndex(u => u.id === userId);
+                    if (existingIdx !== -1) {
+                        adminState.systemUsers[existingIdx] = { id: userId, ...userPayload };
                     } else {
-                        const existingIdx = adminState.systemUsers.findIndex(u => u.id === targetId);
-                        if (existingIdx > -1) {
-                            adminState.systemUsers[existingIdx] = userPayload;
-                        } else {
-                            adminState.systemUsers.push(userPayload);
-                        }
+                        adminState.systemUsers.push({ id: userId, ...userPayload });
                     }
                     renderSystemUsersList();
-                    showToast(isEdit ? 'บันทึกการแก้ไขผู้ใช้งานเรียบร้อยแล้ว' : 'เพิ่มผู้ใช้งานใหม่เรียบร้อยแล้ว', 'success');
-                } catch (err) {
-                    console.error('Save system user error:', err);
-                    showToast('เกิดข้อผิดพลาดในการบันทึกข้อมูลผู้ใช้งาน', 'error');
+                    showToast(editId ? `อัปเดตข้อมูล "${displayName}" เรียบร้อยแล้ว` : `เพิ่มผู้ใช้งาน "${displayName}" เรียบร้อยแล้ว`, 'success');
                 }
+                closeUserEditorModal();
             });
         };
 
-        window.confirmDeleteSystemUser = function(userId) {
+        window.deleteSystemUser = function(userId) {
             if (!isCurrentUserAdmin()) return;
             const target = adminState.systemUsers.find(u => u.id === userId);
-            if (!target || target.id === 'user-default-admin' || target.isPrimarySuperAdmin) {
-                showToast('ไม่สามารถลบบัญชี Super Admin หลักได้', 'error');
+            if (!target) return;
+
+            if (target.id === 'user-default-admin' || target.isPrimarySuperAdmin) {
+                showToast('ไม่สามารถลบบัญชีผู้ดูแลหลักของระบบได้', 'error');
+                return;
+            }
+
+            if (adminState.loggedInUser && adminState.loggedInUser.id === userId) {
+                showToast('ไม่สามารถลบบัญชีที่กำลังล็อกอินใช้งานอยู่ได้', 'warning');
                 return;
             }
 
             showConfirmModal(
                 'ยืนยันการลบผู้ใช้งาน',
-                `คุณต้องการลบผู้ใช้งาน "${target.displayName}" (${target.username}) ออกจากระบบใช่หรือไม่?`,
+                `คุณต้องการลบบัญชีผู้ใช้งาน "${target.displayName || target.username}" ออกจากระบบใช่หรือไม่?`,
                 async () => {
-                    try {
-                        if (db && currentUser) {
-                            const userDocRef = doc(db, 'artifacts', appId, 'public', 'data', 'admin_users', userId);
-                            await deleteDoc(userDocRef);
+                    if (db && currentUser) {
+                        try {
+                            await deleteDoc(doc(db, 'artifacts', appId, 'public', 'data', 'admin_users', userId));
+                            showToast('ลบบัญชีผู้ใช้งานเรียบร้อยแล้ว', 'info');
+                        } catch (err) {
+                            console.error('Delete system user error:', err);
+                            showToast('เกิดข้อผิดพลาดในการลบผู้ใช้งาน', 'error');
                         }
+                    } else {
                         adminState.systemUsers = adminState.systemUsers.filter(u => u.id !== userId);
                         renderSystemUsersList();
-                        showToast(`ลบผู้ใช้งาน "${target.displayName}" เรียบร้อยแล้ว`, 'success');
-                    } catch (err) {
-                        console.error('Delete system user error:', err);
-                        showToast('เกิดข้อผิดพลาดในการลบผู้ใช้งาน', 'error');
+                        showToast('ลบบัญชีผู้ใช้งานเรียบร้อยแล้ว', 'info');
                     }
                 }
             );
         };
 
-        function formatThaiDate(dateStr) {
-            if (!dateStr) return '-';
+        // --- BOOKINGS LIST, CALENDAR FILTER & SEARCH ---
+        const bookingsCalendarState = {
+            start: { year: new Date().getFullYear(), month: new Date().getMonth() },
+            end: { year: new Date().getFullYear(), month: new Date().getMonth() }
+        };
+
+        function formatThaiShortDate(dateStr) {
+            if (!dateStr) return 'ทั้งหมด';
             const [y, m, d] = dateStr.split('-');
             const months = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
             return `${parseInt(d, 10)} ${months[parseInt(m, 10) - 1]} ${parseInt(y, 10) + 543}`;
         }
 
-        function getBookingUsageStatus(booking) {
-            const todayStr = getTodayStr();
-            const bDate = booking.date || '';
-            if (bDate < todayStr) return 'completed';
-            if (bDate > todayStr) return 'upcoming';
+        function updateAdminFilterDateLabel() {
+            const labelEl = document.getElementById('admin-filter-date-label');
+            const searchQuery = (document.getElementById('bookings-search-input')?.value || '').trim();
+            if (!labelEl) return;
 
-            // กรณีเป็นวันที่ปัจจุบัน ตรวจสอบเวลาเริ่มต้นและสิ้นสุดของรอบเวลาทั้งหมดที่จอง
-            const now = new Date();
-            const currentMinutes = now.getHours() * 60 + now.getMinutes();
-            let minStart = 24 * 60;
-            let maxEnd = 0;
-
-            (booking.slots || []).forEach(sId => {
-                const slotObj = adminState.timeSlots.find(x => x.id === sId) || DEFAULT_SLOTS.find(x => x.id === sId);
-                const rawText = String((slotObj && (slotObj.id || slotObj.label)) || sId || '');
-                const matches = rawText.match(/(\d{1,2})[:.](\d{2})/g);
-                if (matches && matches.length >= 2) {
-                    const [sh, sm] = matches[0].replace('.', ':').split(':').map(Number);
-                    const [eh, em] = matches[1].replace('.', ':').split(':').map(Number);
-                    minStart = Math.min(minStart, sh * 60 + sm);
-                    maxEnd = Math.max(maxEnd, eh * 60 + em);
-                } else if (matches && matches.length === 1) {
-                    const [sh, sm] = matches[0].replace('.', ':').split(':').map(Number);
-                    minStart = Math.min(minStart, sh * 60 + sm);
-                    maxEnd = Math.max(maxEnd, (sh + 1) * 60 + sm);
-                }
-            });
-
-            if (maxEnd > 0) {
-                if (currentMinutes >= maxEnd) return 'completed';
-                if (currentMinutes >= minStart && currentMinutes < maxEnd) return 'in-progress';
+            if (searchQuery) {
+                labelEl.textContent = `กำลังค้นหาจากรายการจองทั้งหมดทุกวัน: "${searchQuery}"`;
+                return;
             }
-            return 'upcoming';
-        }
 
-        function getBookingEarliestStartMinutes(booking) {
-            let minStart = 24 * 60;
-            (booking.slots || []).forEach(sId => {
-                const slotObj = adminState.timeSlots.find(x => x.id === sId) || DEFAULT_SLOTS.find(x => x.id === sId);
-                const rawText = String((slotObj && (slotObj.id || slotObj.label)) || sId || '');
-                const startMins = parseSlotStartMinutes(rawText);
-                if (startMins < minStart) {
-                    minStart = startMins;
-                }
-            });
-            return minStart;
-        }
+            const startVal = document.getElementById('bookings-start-date')?.value || '';
+            const endVal = document.getElementById('bookings-end-date')?.value || '';
+            const today = getTodayStr();
 
-        const nowInit = new Date();
-        const bookingsCalendarState = {
-            start: { year: nowInit.getFullYear(), month: nowInit.getMonth() },
-            end: { year: nowInit.getFullYear(), month: nowInit.getMonth() }
-        };
-
-        window.toggleBookingsCustomCalendar = function(which, event) {
-            if (event) event.stopPropagation();
-            const startDrop = document.getElementById('bookings-start-calendar-dropdown');
-            const endDrop = document.getElementById('bookings-end-calendar-dropdown');
-            const targetDrop = which === 'start' ? startDrop : endDrop;
-            const otherDrop = which === 'start' ? endDrop : startDrop;
-            if (otherDrop) otherDrop.classList.add('hidden');
-            if (!targetDrop) return;
-
-            if (targetDrop.classList.contains('hidden')) {
-                const currentVal = document.getElementById(which === 'start' ? 'bookings-start-date' : 'bookings-end-date').value;
-                if (currentVal) {
-                    const [y, m] = currentVal.split('-').map(Number);
-                    bookingsCalendarState[which].year = y;
-                    bookingsCalendarState[which].month = m - 1;
-                }
-                renderBookingsCustomCalendar(which);
-                targetDrop.classList.remove('hidden');
+            if (!startVal && !endVal) {
+                labelEl.textContent = 'กำลังแสดงรายการจองทั้งหมด (ทุกวัน)';
+            } else if (startVal === today && endVal === today) {
+                labelEl.textContent = `กำลังแสดงรายการจองวันนี้ (${formatThaiShortDate(today)})`;
+            } else if (startVal === endVal) {
+                labelEl.textContent = `กำลังแสดงรายการวันที่: ${formatThaiShortDate(startVal)}`;
             } else {
-                targetDrop.classList.add('hidden');
+                labelEl.textContent = `กำลังแสดงรายการช่วงวันที่: ${startVal ? formatThaiShortDate(startVal) : 'เริ่มต้น'} ถึง ${endVal ? formatThaiShortDate(endVal) : 'ล่าสุด'}`;
             }
-        };
-
-        window.changeBookingsCalendarMonth = function(which, delta, event) {
-            if (event) event.stopPropagation();
-            bookingsCalendarState[which].month += delta;
-            if (bookingsCalendarState[which].month < 0) {
-                bookingsCalendarState[which].month = 11;
-                bookingsCalendarState[which].year -= 1;
-            } else if (bookingsCalendarState[which].month > 11) {
-                bookingsCalendarState[which].month = 0;
-                bookingsCalendarState[which].year += 1;
-            }
-            renderBookingsCustomCalendar(which);
-        };
-
-        function renderBookingsCustomCalendar(which) {
-            const dropId = which === 'start' ? 'bookings-start-calendar-dropdown' : 'bookings-end-calendar-dropdown';
-            const container = document.getElementById(dropId);
-            if (!container) return;
-
-            const y = bookingsCalendarState[which].year;
-            const m = bookingsCalendarState[which].month;
-            const selectedVal = document.getElementById(which === 'start' ? 'bookings-start-date' : 'bookings-end-date').value;
-            const todayStr = getTodayStr();
-            const thMonths = ['มกราคม', 'กุมภาพันธ์', 'มีนาคม', 'เมษายน', 'พฤษภาคม', 'มิถุนายน', 'กรกฎาคม', 'สิงหาคม', 'กันยายน', 'ตุลาคม', 'พฤศจิกายน', 'ธันวาคม'];
-
-            const firstDayOfWeek = new Date(y, m, 1).getDay();
-            const daysInMonth = new Date(y, m + 1, 0).getDate();
-
-            let daysHtml = '';
-            for (let i = 0; i < firstDayOfWeek; i++) {
-                daysHtml += '<div></div>';
-            }
-
-            for (let day = 1; day <= daysInMonth; day++) {
-                const dateStr = `${y}-${String(m + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
-                const isSelected = dateStr === selectedVal;
-                const isToday = dateStr === todayStr;
-
-                if (isSelected) {
-                    daysHtml += `<button type="button" onclick="selectBookingsCustomDate('${which}', '${dateStr}', event)" class="h-8 w-8 mx-auto rounded-lg text-xs font-bold bg-emerald-600 text-white shadow-xs flex items-center justify-center">${day}</button>`;
-                } else {
-                    const ring = isToday ? 'border border-emerald-500 text-emerald-700 font-bold' : 'text-slate-700 hover:bg-emerald-50 font-medium';
-                    daysHtml += `<button type="button" onclick="selectBookingsCustomDate('${which}', '${dateStr}', event)" class="h-8 w-8 mx-auto rounded-lg text-xs ${ring} flex items-center justify-center transition">${day}</button>`;
-                }
-            }
-
-            container.innerHTML = `
-                <div class="flex justify-between items-center mb-2.5 pb-2 border-b border-slate-100">
-                    <button type="button" onclick="changeBookingsCalendarMonth('${which}', -1, event)" class="w-7 h-7 rounded-lg hover:bg-slate-100 text-slate-600 flex items-center justify-center transition">
-                        <i class="fa-solid fa-chevron-left text-[11px]"></i>
-                    </button>
-                    <span class="font-bold text-xs text-slate-800">${thMonths[m]} ${y + 543}</span>
-                    <button type="button" onclick="changeBookingsCalendarMonth('${which}', 1, event)" class="w-7 h-7 rounded-lg hover:bg-slate-100 text-slate-600 flex items-center justify-center transition">
-                        <i class="fa-solid fa-chevron-right text-[11px]"></i>
-                    </button>
-                </div>
-                <div class="grid grid-cols-7 text-center text-[10px] font-bold text-slate-400 mb-1">
-                    <span>อา</span><span>จ</span><span>อ</span><span>พ</span><span>พฤ</span><span>ศ</span><span>ส</span>
-                </div>
-                <div class="grid grid-cols-7 gap-1 text-center">${daysHtml}</div>
-            `;
         }
-
-        window.selectBookingsCustomDate = function(which, dateStr, event) {
-            if (event) event.stopPropagation();
-            const inputId = which === 'start' ? 'bookings-start-date' : 'bookings-end-date';
-            const dropId = which === 'start' ? 'bookings-start-calendar-dropdown' : 'bookings-end-calendar-dropdown';
-            document.getElementById(inputId).value = dateStr;
-            const dropEl = document.getElementById(dropId);
-            if (dropEl) dropEl.classList.add('hidden');
-            handleAdminFilterDateChange();
-        };
 
         window.setAdminFilterToday = function() {
-            const todayStr = getTodayStr();
-            const startInput = document.getElementById('bookings-start-date');
-            const endInput = document.getElementById('bookings-end-date');
-            if (startInput) startInput.value = todayStr;
-            if (endInput) endInput.value = todayStr;
-            const startDrop = document.getElementById('bookings-start-calendar-dropdown');
-            const endDrop = document.getElementById('bookings-end-calendar-dropdown');
-            if (startDrop) startDrop.classList.add('hidden');
-            if (endDrop) endDrop.classList.add('hidden');
-            handleAdminFilterDateChange();
+            const today = getTodayStr();
+            const [y, m] = today.split('-').map(Number);
+            document.getElementById('bookings-start-date').value = today;
+            document.getElementById('bookings-end-date').value = today;
+            document.getElementById('bookings-start-date-display').textContent = formatThaiShortDate(today);
+            document.getElementById('bookings-end-date-display').textContent = formatThaiShortDate(today);
+            bookingsCalendarState.start = { year: y, month: m - 1 };
+            bookingsCalendarState.end = { year: y, month: m - 1 };
+            updateAdminFilterDateLabel();
+            renderAdminBookingsList();
         };
 
         window.clearAdminFilterDate = function() {
-            const startInput = document.getElementById('bookings-start-date');
-            const endInput = document.getElementById('bookings-end-date');
-            if (startInput) startInput.value = '';
-            if (endInput) endInput.value = '';
-            const startDrop = document.getElementById('bookings-start-calendar-dropdown');
-            const endDrop = document.getElementById('bookings-end-calendar-dropdown');
-            if (startDrop) startDrop.classList.add('hidden');
-            if (endDrop) endDrop.classList.add('hidden');
-            handleAdminFilterDateChange();
+            document.getElementById('bookings-start-date').value = '';
+            document.getElementById('bookings-end-date').value = '';
+            document.getElementById('bookings-start-date-display').textContent = 'ทั้งหมด';
+            document.getElementById('bookings-end-date-display').textContent = 'ทั้งหมด';
+            updateAdminFilterDateLabel();
+            renderAdminBookingsList();
         };
 
         window.handleAdminBookingsSearch = function() {
             const input = document.getElementById('bookings-search-input');
             const clearBtn = document.getElementById('bookings-search-clear-btn');
-            const hasSearch = input && input.value.trim().length > 0;
+            if (!input) return;
+            const hasText = input.value.trim().length > 0;
             if (clearBtn) {
-                clearBtn.classList.toggle('hidden', !hasSearch);
+                clearBtn.classList.toggle('hidden', !hasText);
             }
-            if (hasSearch) {
-                clearAdminFilterDate();
-                const labelEl = document.getElementById('admin-filter-date-label');
-                if (labelEl) {
-                    labelEl.textContent = `กำลังค้นหาจากรายการจองทั้งหมดทุกวัน: "${input.value.trim()}"`;
-                }
-            } else {
-                setAdminFilterToday();
-            }
+            updateAdminFilterDateLabel();
+            renderAdminBookingsList();
         };
 
         window.clearAdminBookingsSearch = function() {
@@ -2419,254 +2180,436 @@
             const clearBtn = document.getElementById('bookings-search-clear-btn');
             if (input) input.value = '';
             if (clearBtn) clearBtn.classList.add('hidden');
-            setAdminFilterToday();
-        };
-
-        window.handleAdminFilterDateChange = function() {
-            const startInput = document.getElementById('bookings-start-date');
-            const endInput = document.getElementById('bookings-end-date');
-            const startDisplay = document.getElementById('bookings-start-date-display');
-            const endDisplay = document.getElementById('bookings-end-date-display');
-            const labelEl = document.getElementById('admin-filter-date-label');
-
-            const startVal = startInput ? startInput.value : '';
-            const endVal = endInput ? endInput.value : '';
-
-            if (startDisplay) {
-                startDisplay.textContent = startVal ? formatThaiDate(startVal) : 'เลือกวันเริ่มต้น';
-            }
-            if (endDisplay) {
-                endDisplay.textContent = endVal ? formatThaiDate(endVal) : 'เลือกวันสิ้นสุด';
-            }
-
-            if (labelEl) {
-                if (startVal && endVal) {
-                    if (startVal === endVal) {
-                        labelEl.textContent = `กำลังแสดงรายการวันที่: ${formatThaiDate(startVal)}`;
-                    } else {
-                        labelEl.textContent = `กำลังแสดงรายการช่วงวันที่: ${formatThaiDate(startVal)} ถึง ${formatThaiDate(endVal)}`;
-                    }
-                } else if (startVal) {
-                    labelEl.textContent = `กำลังแสดงรายการตั้งแต่วันที่: ${formatThaiDate(startVal)} เป็นต้นไป`;
-                } else if (endVal) {
-                    labelEl.textContent = `กำลังแสดงรายการจนถึงวันที่: ${formatThaiDate(endVal)}`;
-                } else {
-                    labelEl.textContent = 'กำลังแสดงรายการจองทั้งหมดทุกวัน';
-                }
-            }
+            updateAdminFilterDateLabel();
             renderAdminBookingsList();
         };
+
+        window.toggleBookingsCustomCalendar = function(which, e) {
+            if (e) e.stopPropagation();
+            const targetDropdown = document.getElementById(`bookings-${which}-calendar-dropdown`);
+            const otherDropdown = document.getElementById(`bookings-${which === 'start' ? 'end' : 'start'}-calendar-dropdown`);
+            if (otherDropdown) otherDropdown.classList.add('hidden');
+            if (!targetDropdown) return;
+
+            const isHidden = targetDropdown.classList.contains('hidden');
+            if (isHidden) {
+                renderBookingsCustomCalendar(which);
+                targetDropdown.classList.remove('hidden');
+            } else {
+                targetDropdown.classList.add('hidden');
+            }
+        };
+
+        window.changeBookingsCalendarMonth = function(which, delta, e) {
+            if (e) e.stopPropagation();
+            const state = bookingsCalendarState[which];
+            state.month += delta;
+            if (state.month > 11) { state.month = 0; state.year++; }
+            if (state.month < 0) { state.month = 11; state.year--; }
+            renderBookingsCustomCalendar(which);
+        };
+
+        window.selectBookingsCalendarDate = function(which, dateStr, e) {
+            if (e) e.stopPropagation();
+            document.getElementById(`bookings-${which}-date`).value = dateStr;
+            document.getElementById(`bookings-${which}-date-display`).textContent = formatThaiShortDate(dateStr);
+            document.getElementById(`bookings-${which}-calendar-dropdown`).classList.add('hidden');
+            updateAdminFilterDateLabel();
+            renderAdminBookingsList();
+        };
+
+        function renderBookingsCustomCalendar(which) {
+            const dropdown = document.getElementById(`bookings-${which}-calendar-dropdown`);
+            if (!dropdown) return;
+            const { year, month } = bookingsCalendarState[which];
+            const selectedVal = document.getElementById(`bookings-${which}-date`).value;
+            const todayStr = getTodayStr();
+            const thMonths = ['มกราคม', 'กุมภาพันธ์', 'มีนาคม', 'เมษายน', 'พฤษภาคม', 'มิถุนายน', 'กรกฎาคม', 'สิงหาคม', 'กันยายน', 'ตุลาคม', 'พฤศจิกายน', 'ธันวาคม'];
+
+            const firstDay = new Date(year, month, 1).getDay();
+            const daysInMonth = new Date(year, month + 1, 0).getDate();
+
+            let cells = '';
+            for (let i = 0; i < firstDay; i++) cells += '<div></div>';
+            for (let d = 1; d <= daysInMonth; d++) {
+                const dateStr = `${year}-${String(month + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+                const isSelected = dateStr === selectedVal;
+                const isToday = dateStr === todayStr;
+                let cls = 'h-8 w-8 mx-auto rounded-lg text-xs font-medium flex items-center justify-center transition ';
+                if (isSelected) cls += 'bg-emerald-600 text-white font-bold shadow-sm';
+                else if (isToday) cls += 'bg-emerald-50 text-emerald-700 font-bold border border-emerald-300';
+                else cls += 'text-slate-700 hover:bg-slate-100';
+
+                cells += `<button type="button" onclick="selectBookingsCalendarDate('${which}', '${dateStr}', event)" class="${cls}">${d}</button>`;
+            }
+
+            dropdown.innerHTML = `
+                <div class="flex justify-between items-center mb-2 pb-2 border-b border-slate-100">
+                    <button type="button" onclick="changeBookingsCalendarMonth('${which}', -1, event)" class="w-7 h-7 rounded-lg hover:bg-slate-100 text-slate-600 flex items-center justify-center">
+                        <i class="fa-solid fa-chevron-left text-xs"></i>
+                    </button>
+                    <span class="font-bold text-xs text-slate-800">${thMonths[month]} ${year + 543}</span>
+                    <button type="button" onclick="changeBookingsCalendarMonth('${which}', 1, event)" class="w-7 h-7 rounded-lg hover:bg-slate-100 text-slate-600 flex items-center justify-center">
+                        <i class="fa-solid fa-chevron-right text-xs"></i>
+                    </button>
+                </div>
+                <div class="grid grid-cols-7 text-center text-[10px] font-bold text-slate-400 mb-1">
+                    <span>อา</span><span>จ</span><span>อ</span><span>พ</span><span>พฤ</span><span>ศ</span><span>ส</span>
+                </div>
+                <div class="grid grid-cols-7 gap-1 text-center">${cells}</div>
+            `;
+        }
+
+        function parseSlotRangeMinutes(label) {
+            if (!label) return { start: 0, end: 24 * 60 };
+            const matches = [...String(label).matchAll(/(\d{1,2})[.:](\d{2})/g)];
+            if (matches.length >= 2) {
+                const start = parseInt(matches[0][1], 10) * 60 + parseInt(matches[0][2], 10);
+                const end = parseInt(matches[1][1], 10) * 60 + parseInt(matches[1][2], 10);
+                return { start, end };
+            }
+            if (matches.length === 1) {
+                const start = parseInt(matches[0][1], 10) * 60 + parseInt(matches[0][2], 10);
+                return { start, end: start + 60 };
+            }
+            return { start: 0, end: 24 * 60 };
+        }
+
+        function getBookingPlayStatus(booking) {
+            const todayStr = getTodayStr();
+            const now = new Date();
+            const nowMinutes = now.getHours() * 60 + now.getMinutes();
+
+            const labels = (booking.slotLabels && booking.slotLabels.length > 0)
+                ? booking.slotLabels
+                : (booking.slots || []);
+
+            let minStart = 24 * 60;
+            let maxEnd = 0;
+            if (labels.length > 0) {
+                labels.forEach(lbl => {
+                    const { start, end } = parseSlotRangeMinutes(lbl);
+                    if (start < minStart) minStart = start;
+                    if (end > maxEnd) maxEnd = end;
+                });
+            } else {
+                minStart = 0;
+                maxEnd = 24 * 60;
+            }
+
+            if (booking.date < todayStr) {
+                return { status: 'completed', minStart, maxEnd };
+            }
+            if (booking.date > todayStr) {
+                return { status: 'upcoming', minStart, maxEnd };
+            }
+            // Same day (today)
+            if (nowMinutes >= maxEnd) {
+                return { status: 'completed', minStart, maxEnd };
+            }
+            if (nowMinutes >= minStart && nowMinutes < maxEnd) {
+                return { status: 'in-progress', minStart, maxEnd };
+            }
+            return { status: 'upcoming', minStart, maxEnd };
+        }
 
         function renderAdminBookingsList() {
             const container = document.getElementById('admin-bookings-list');
             if (!container) return;
 
-            const startDate = document.getElementById('bookings-start-date').value;
-            const endDate = document.getElementById('bookings-end-date').value;
-            const searchInput = document.getElementById('bookings-search-input');
-            const searchTerm = searchInput ? searchInput.value.trim().toLowerCase() : '';
-            const searchDigits = searchTerm.replace(/\D/g, '');
+            const searchQuery = (document.getElementById('bookings-search-input')?.value || '').trim().toLowerCase();
+            const startVal = document.getElementById('bookings-start-date')?.value || '';
+            const endVal = document.getElementById('bookings-end-date')?.value || '';
+            const canEdit = isCurrentUserAdmin();
 
-            const filtered = adminState.bookings.filter(b => {
-                if (startDate && b.date < startDate) return false;
-                if (endDate && b.date > endDate) return false;
-                if (searchTerm) {
-                    const idMatch = (b.id || '').toLowerCase().includes(searchTerm);
-                    const nameMatch = (b.customerName || '').toLowerCase().includes(searchTerm);
-                    const rawPhone = (b.customerPhone || '').toLowerCase();
-                    const cleanPhone = rawPhone.replace(/\D/g, '');
-                    const phoneMatch = rawPhone.includes(searchTerm) || (searchDigits.length > 0 && cleanPhone.includes(searchDigits));
-                    if (!idMatch && !nameMatch && !phoneMatch) return false;
+            let filtered = adminState.bookings.filter(b => {
+                if (searchQuery) {
+                    const idMatch = String(b.id || '').toLowerCase().includes(searchQuery);
+                    const nameMatch = String(b.customerName || '').toLowerCase().includes(searchQuery);
+                    const phoneMatch = String(b.customerPhone || '').toLowerCase().includes(searchQuery);
+                    return idMatch || nameMatch || phoneMatch;
                 }
+                if (startVal && b.date < startVal) return false;
+                if (endVal && b.date > endVal) return false;
                 return true;
             });
 
-            // เรียงลำดับ: 1) กำลังใช้สนาม 2) รอใช้สนาม (วันที่ใกล้ที่สุดขึ้นก่อน -> เวลาเริ่มเร็วสุดขึ้นก่อน) 3) เสร็จสิ้นแล้วอยู่ล่างสุด
-            filtered.sort((a, b) => {
-                const statusA = getBookingUsageStatus(a);
-                const statusB = getBookingUsageStatus(b);
-
-                const rankMap = {
-                    'in-progress': 0,
-                    'upcoming': 1,
-                    'completed': 2
-                };
-
-                const rankA = rankMap[statusA] ?? 1;
-                const rankB = rankMap[statusB] ?? 1;
-
-                if (rankA !== rankB) {
-                    return rankA - rankB;
-                }
-
-                // กลุ่มกำลังใช้สนาม / รอใช้สนาม: เรียงวันที่ใกล้ที่สุดขึ้นก่อน (Ascending) และเรียงเวลาเริ่มเล่นจากเช้าไปค่ำ
-                if (statusA !== 'completed') {
-                    const dateCmp = (a.date || '').localeCompare(b.date || '');
-                    if (dateCmp !== 0) return dateCmp;
-
-                    const timeCmp = getBookingEarliestStartMinutes(a) - getBookingEarliestStartMinutes(b);
-                    if (timeCmp !== 0) return timeCmp;
-
-                    return (a.court || '').localeCompare(b.court || '');
-                }
-
-                // กลุ่มเสร็จสิ้นแล้ว (อยู่ล่างสุด): เรียงรายการที่เพิ่งผ่านไปล่าสุดไว้บนสุดของกลุ่มล่าง
-                const dateDescCmp = (b.date || '').localeCompare(a.date || '');
-                if (dateDescCmp !== 0) return dateDescCmp;
-
-                const timeDescCmp = getBookingEarliestStartMinutes(b) - getBookingEarliestStartMinutes(a);
-                if (timeDescCmp !== 0) return timeDescCmp;
-
-                return (b.timestamp || 0) - (a.timestamp || 0);
+            // Annotate with play status and sort:
+            // Active (in-progress & upcoming) first by nearest date & start time, completed at the bottom
+            const annotated = filtered.map(b => {
+                const info = getBookingPlayStatus(b);
+                return { booking: b, ...info };
             });
 
-            if (filtered.length === 0) {
+            annotated.sort((a, b) => {
+                const aCompleted = a.status === 'completed';
+                const bCompleted = b.status === 'completed';
+                if (aCompleted !== bCompleted) {
+                    return aCompleted ? 1 : -1;
+                }
+                if (!aCompleted) {
+                    if (a.booking.date !== b.booking.date) {
+                        return a.booking.date.localeCompare(b.booking.date);
+                    }
+                    if (a.minStart !== b.minStart) {
+                        return a.minStart - b.minStart;
+                    }
+                    return String(a.booking.court || '').localeCompare(String(b.booking.court || ''));
+                } else {
+                    if (a.booking.date !== b.booking.date) {
+                        return b.booking.date.localeCompare(a.booking.date);
+                    }
+                    return b.minStart - a.minStart;
+                }
+            });
+
+            if (annotated.length === 0) {
                 container.innerHTML = `
-                    <div class="text-center py-8 text-slate-400 text-sm bg-slate-50 rounded-xl border border-dashed border-slate-200">
-                        ไม่พบรายการจองสนามในช่วงเวลาหรือคำค้นหาที่เลือก
+                    <div class="text-center py-10 bg-slate-50 rounded-xl border border-dashed border-slate-200 text-slate-400 text-sm">
+                        <i class="fa-regular fa-calendar-xmark text-2xl mb-2 block"></i>
+                        <span>ไม่พบรายการจองสนามในช่วงวันที่หรือคำค้นหาที่เลือก</span>
                     </div>
                 `;
                 return;
             }
 
-            const isAdmin = isCurrentUserAdmin();
+            container.innerHTML = annotated.map(({ booking: b, status }) => {
+                const slotText = (b.slotLabels && b.slotLabels.length > 0) ? b.slotLabels.join(', ') : (b.slots || []).join(', ');
+                const hasSlip = Boolean(b.slipUrl);
 
-            container.innerHTML = filtered.map(b => {
-                const status = getBookingUsageStatus(b);
-                const slotsText = (b.slots || []).map(sId => {
-                    const s = adminState.timeSlots.find(x => x.id === sId) || DEFAULT_SLOTS.find(x => x.id === sId);
-                    return s ? s.label : sId;
-                }).join(', ');
-
-                let cardStyle = 'border-emerald-200/80 bg-emerald-50/20 hover:bg-white';
-                let statusBadge = '<span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-100 text-emerald-800 border border-emerald-200"><i class="fa-regular fa-clock mr-1"></i>รอใช้สนาม</span>';
+                let cardStyle = 'bg-emerald-50/40 border-emerald-200/80';
+                let statusBadge = `
+                    <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-100 text-emerald-800 border border-emerald-200">
+                        <i class="fa-regular fa-clock"></i> รอใช้สนาม
+                    </span>
+                `;
 
                 if (status === 'in-progress') {
-                    cardStyle = 'border-sky-300 bg-sky-50/40 hover:bg-white ring-1 ring-sky-200';
-                    statusBadge = '<span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-sky-100 text-sky-800 border border-sky-200 inline-flex items-center gap-1.5"><span class="w-2 h-2 rounded-full bg-sky-500 animate-ping"></span>กำลังใช้สนาม</span>';
+                    cardStyle = 'bg-sky-50/70 border-sky-300 shadow-xs';
+                    statusBadge = `
+                        <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-sky-100 text-sky-800 border border-sky-300">
+                            <span class="w-2 h-2 rounded-full bg-sky-500 animate-ping"></span> กำลังใช้สนาม
+                        </span>
+                    `;
                 } else if (status === 'completed') {
-                    cardStyle = 'border-slate-200 bg-slate-50/80 opacity-80 hover:opacity-100';
-                    statusBadge = '<span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-slate-200 text-slate-600"><i class="fa-solid fa-check-double mr-1"></i>เสร็จสิ้นแล้ว</span>';
+                    cardStyle = 'bg-slate-50/80 border-slate-200 opacity-75';
+                    statusBadge = `
+                        <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-slate-200 text-slate-600">
+                            <i class="fa-solid fa-check"></i> เสร็จสิ้นแล้ว
+                        </span>
+                    `;
                 }
 
                 return `
-                    <div class="rounded-xl border p-4 transition shadow-2xs ${cardStyle}">
-                        <div class="flex flex-wrap justify-between items-start gap-2 pb-2.5 border-b border-slate-200/60 mb-2.5">
-                            <div>
-                                <div class="flex flex-wrap items-center gap-2">
-                                    <span class="text-xs font-mono font-bold text-slate-500">${b.id}</span>
-                                    <span class="px-2 py-0.5 rounded-md text-[11px] font-bold bg-slate-800 text-white">${b.court}</span>
-                                    ${statusBadge}
-                                </div>
-                                <h4 class="font-bold text-sm sm:text-base text-slate-900 mt-1">
-                                    ${b.customerName} <span class="text-xs font-normal text-slate-500">(${b.customerPhone})</span>
-                                </h4>
+                    <div class="p-4 rounded-xl border ${cardStyle} transition flex flex-col sm:flex-row justify-between gap-4">
+                        <div class="space-y-1.5">
+                            <div class="flex flex-wrap items-center gap-2">
+                                <span class="font-mono font-bold text-xs px-2.5 py-0.5 rounded-md bg-slate-900 text-amber-400">${b.id}</span>
+                                <span class="font-bold text-xs px-2.5 py-0.5 rounded-md bg-emerald-600 text-white">${b.court}</span>
+                                ${statusBadge}
+                                <span class="text-xs font-semibold text-slate-600"><i class="fa-regular fa-calendar mr-1 text-emerald-600"></i>${formatThaiShortDate(b.date)}</span>
                             </div>
-                            <div class="text-right">
-                                <span class="text-xs text-slate-500 block">วันที่ใช้บริการ</span>
-                                <span class="font-bold text-xs sm:text-sm text-slate-800">${formatThaiDate(b.date)}</span>
+                            <div class="text-sm font-bold text-slate-900">
+                                ${b.customerName || '-'} <span class="font-mono font-normal text-xs text-slate-500 ml-1">(${b.customerPhone || '-'})</span>
                             </div>
+                            <div class="text-xs text-slate-700">
+                                <span class="font-semibold text-slate-500">รอบเวลา:</span> ${slotText || '-'}
+                            </div>
+                            ${b.note ? `<div class="text-xs text-amber-700 bg-amber-50 px-2.5 py-1 rounded-lg border border-amber-200/60 inline-block"><i class="fa-regular fa-note-sticky mr-1"></i>${b.note}</div>` : ''}
                         </div>
 
-                        <div class="flex flex-wrap justify-between items-center gap-2 text-xs text-slate-700 mb-3">
-                            <div>
-                                <span class="text-slate-500">รอบเวลา (${(b.slots || []).length} ชม.):</span>
-                                <strong class="text-slate-900 ml-1">${slotsText}</strong>
-                                ${b.note && b.note !== '-' ? `<p class="text-[11px] text-amber-700 mt-0.5"><i class="fa-regular fa-note-sticky mr-1"></i>หมายเหตุ: ${b.note}</p>` : ''}
+                        <div class="flex sm:flex-col justify-between sm:items-end items-center gap-2 shrink-0 border-t sm:border-t-0 pt-2.5 sm:pt-0 border-slate-200/60">
+                            <div class="text-left sm:text-right">
+                                <span class="text-[11px] text-slate-500 block">ยอดชำระ</span>
+                                <span class="font-bold text-base text-emerald-700">${Number(b.totalPrice || 0).toLocaleString()} บาท</span>
                             </div>
-                            <div class="text-right">
-                                <span class="font-bold text-sm sm:text-base text-emerald-700">${Number(b.totalPrice || 0).toLocaleString()} บาท</span>
+                            <div class="flex flex-wrap items-center gap-1.5">
+                                ${hasSlip ? `
+                                    <button type="button" onclick="openSlipModal('${b.id}')" class="px-3 py-1.5 rounded-lg bg-white hover:bg-slate-100 border border-slate-300 text-slate-700 text-xs font-semibold transition flex items-center gap-1">
+                                        <i class="fa-solid fa-receipt text-emerald-600"></i> ดูสลิป
+                                    </button>
+                                ` : `
+                                    <span class="px-2.5 py-1.5 rounded-lg bg-slate-100 text-slate-400 text-[11px]">ไม่มีสลิป (เกิน 7 วัน)</span>
+                                `}
+                                ${canEdit ? `
+                                    <button type="button" onclick="openEditBookingModal('${b.id}')" class="px-3 py-1.5 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-700 border border-amber-200 text-xs font-semibold transition flex items-center gap-1">
+                                        <i class="fa-solid fa-pen-to-square"></i> แก้ไข
+                                    </button>
+                                    <button type="button" onclick="deleteAdminBooking('${b.id}')" class="px-3 py-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-600 border border-rose-200 text-xs font-semibold transition flex items-center gap-1">
+                                        <i class="fa-solid fa-trash-can"></i> ลบ
+                                    </button>
+                                ` : ''}
                             </div>
-                        </div>
-
-                        <div class="flex flex-wrap justify-end items-center gap-2 pt-2 border-t border-slate-200/60">
-                            <button type="button" onclick="openSlipModal('${b.slipImage || ''}')" class="px-3 py-1.5 rounded-lg bg-white hover:bg-slate-100 border border-slate-300 text-slate-700 text-xs font-semibold transition flex items-center gap-1">
-                                <i class="fa-solid fa-receipt text-emerald-600"></i> ดูสลิป
-                            </button>
-                            ${isAdmin ? `
-                            <button type="button" onclick="openEditBookingModal('${b.id}')" class="px-3 py-1.5 rounded-lg bg-amber-50 hover:bg-amber-100 border border-amber-200 text-amber-800 text-xs font-semibold transition flex items-center gap-1">
-                                <i class="fa-solid fa-pen-to-square"></i> แก้ไข
-                            </button>
-                            <button type="button" onclick="confirmDeleteBooking('${b.id}')" class="px-3 py-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-600 text-xs font-semibold transition flex items-center gap-1">
-                                <i class="fa-solid fa-trash-can"></i> ลบ
-                            </button>` : ''}
                         </div>
                     </div>
                 `;
             }).join('');
         }
 
-        let editingSelectedSlots = [];
+        // --- AUTO CLEANUP SLIPS OLDER THAN 7 DAYS ---
+        async function runAutoSlipCleanup() {
+            if (!db || !currentUser || !isCurrentUserAdmin()) return;
+            const sevenDaysMs = 7 * 24 * 60 * 60 * 1000;
+            const nowMs = Date.now();
+
+            for (const b of adminState.bookings) {
+                if (!b.slipUrl || !b.date) continue;
+                const bookingTime = new Date(b.date + 'T23:59:59').getTime();
+                if (!isNaN(bookingTime) && (nowMs - bookingTime) > sevenDaysMs) {
+                    try {
+                        await setDoc(doc(db, 'artifacts', appId, 'public', 'data', 'bookings', b.id), {
+                            slipUrl: ''
+                        }, { merge: true });
+                    } catch (e) {
+                        console.warn('Auto slip cleanup skipped:', e);
+                    }
+                }
+            }
+        }
+
+        // --- SLIP PREVIEW MODAL (MOBILE VS DESKTOP) ---
+        let currentModalSlipDataUrl = '';
+        let currentModalSlipBookingId = '';
+
+        function isMobileDevice() {
+            return /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent) ||
+                (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+        }
+
+        window.openSlipModal = function(bookingId) {
+            const booking = adminState.bookings.find(b => b.id === bookingId);
+            if (!booking || !booking.slipUrl) {
+                showToast('ไม่พบรูปภาพสลิปสำหรับรายการนี้', 'warning');
+                return;
+            }
+            currentModalSlipDataUrl = booking.slipUrl;
+            currentModalSlipBookingId = booking.id;
+            document.getElementById('modal-slip-img').src = booking.slipUrl;
+
+            const mobileBtn = document.getElementById('slip-btn-mobile');
+            const desktopBtn = document.getElementById('slip-btn-desktop');
+            const mobileHint = document.getElementById('slip-mobile-hint');
+
+            if (isMobileDevice()) {
+                mobileBtn.classList.remove('hidden');
+                mobileBtn.classList.add('flex');
+                desktopBtn.classList.add('hidden');
+                mobileHint.classList.remove('hidden');
+            } else {
+                desktopBtn.classList.remove('hidden');
+                desktopBtn.classList.add('flex');
+                mobileBtn.classList.add('hidden');
+                mobileHint.classList.add('hidden');
+            }
+
+            document.getElementById('slip-modal').classList.remove('hidden');
+            document.getElementById('slip-modal').classList.add('flex');
+        };
+
+        window.closeSlipModal = function() {
+            document.getElementById('slip-modal').classList.add('hidden');
+            document.getElementById('slip-modal').classList.remove('flex');
+        };
+
+        window.downloadCurrentSlipImage = function() {
+            if (!currentModalSlipDataUrl) return;
+            const link = document.createElement('a');
+            link.href = currentModalSlipDataUrl;
+            link.download = `slip-${currentModalSlipBookingId || 'booking'}.jpg`;
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+            showToast('ดาวน์โหลดรูปภาพสลิปเรียบร้อยแล้ว', 'success');
+        };
+
+        window.shareOrSaveSlipToPhotos = async function() {
+            if (!currentModalSlipDataUrl) return;
+            try {
+                const res = await fetch(currentModalSlipDataUrl);
+                const blob = await res.blob();
+                const file = new File([blob], `slip-${currentModalSlipBookingId || 'booking'}.jpg`, { type: blob.type || 'image/jpeg' });
+                if (navigator.canShare && navigator.canShare({ files: [file] })) {
+                    await navigator.share({
+                        files: [file],
+                        title: `หลักฐานการโอนเงิน ${currentModalSlipBookingId}`
+                    });
+                    return;
+                }
+            } catch (err) {
+                console.warn('Share API fallback:', err);
+            }
+            showToast('กรุณากดค้างที่รูปสลิปด้านบน แล้วเลือก "บันทึกรูปภาพ" ลงอัลบั้มรูป', 'info');
+        };
+
+        // --- EDIT & DELETE BOOKING ---
+        let editSelectedSlotIds = [];
 
         window.openEditBookingModal = function(bookingId) {
             if (!isCurrentUserAdmin()) return;
-            const target = adminState.bookings.find(b => b.id === bookingId);
-            if (!target) return;
+            const b = adminState.bookings.find(item => item.id === bookingId);
+            if (!b) return;
 
-            document.getElementById('edit-bk-id').value = target.id;
-            document.getElementById('edit-booking-modal-subtitle').textContent = `รหัสการจอง: ${target.id}`;
-            document.getElementById('edit-bk-date').value = target.date || getTodayStr();
+            document.getElementById('edit-bk-id').value = b.id;
+            document.getElementById('edit-booking-modal-subtitle').textContent = `รหัสการจอง: ${b.id}`;
+            document.getElementById('edit-bk-date').value = b.date || getTodayStr();
+
             const courtSelect = document.getElementById('edit-bk-court');
-            if (courtSelect && adminState.courts.length > 0) {
-                const courtOptions = adminState.courts.map(c => {
-                    const cVal = c.id || c.name;
-                    const cLabel = c.labelTh && c.labelTh !== cVal ? `${cVal} (${c.labelTh})` : cVal;
-                    return `<option value="${cVal}">${cLabel}</option>`;
-                });
-                if (target.court && !adminState.courts.some(c => (c.id || c.name) === target.court)) {
-                    courtOptions.push(`<option value="${target.court}">${target.court}</option>`);
-                }
-                courtSelect.innerHTML = courtOptions.join('');
+            courtSelect.innerHTML = adminState.courts.map(c => {
+                const cId = c.id || c.name;
+                return `<option value="${cId}">${c.name}${c.labelTh ? ` (${c.labelTh})` : ''}</option>`;
+            }).join('');
+            if (!Array.from(courtSelect.options).some(opt => opt.value === b.court)) {
+                courtSelect.innerHTML += `<option value="${b.court}">${b.court}</option>`;
             }
-            document.getElementById('edit-bk-court').value = target.court || 'Court 1';
-            document.getElementById('edit-bk-name').value = target.customerName || '';
-            document.getElementById('edit-bk-phone').value = target.customerPhone || '';
-            document.getElementById('edit-bk-price').value = target.totalPrice || 0;
-            document.getElementById('edit-bk-note').value = target.note && target.note !== '-' ? target.note : '';
+            courtSelect.value = b.court || 'Court 1';
 
-            editingSelectedSlots = Array.isArray(target.slots) ? [...target.slots] : [];
+            document.getElementById('edit-bk-name').value = b.customerName || '';
+            document.getElementById('edit-bk-phone').value = b.customerPhone || '';
+            document.getElementById('edit-bk-price').value = b.totalPrice ?? 0;
+            document.getElementById('edit-bk-note').value = b.note || '';
+
+            editSelectedSlotIds = Array.isArray(b.slots) ? [...b.slots] : [];
             renderEditBookingSlots();
 
-            const modal = document.getElementById('edit-booking-modal');
-            modal.classList.remove('hidden');
-            modal.classList.add('flex');
+            document.getElementById('edit-booking-modal').classList.remove('hidden');
+            document.getElementById('edit-booking-modal').classList.add('flex');
         };
 
         window.closeEditBookingModal = function() {
-            const modal = document.getElementById('edit-booking-modal');
-            modal.classList.add('hidden');
-            modal.classList.remove('flex');
+            document.getElementById('edit-booking-modal').classList.add('hidden');
+            document.getElementById('edit-booking-modal').classList.remove('flex');
         };
 
         window.renderEditBookingSlots = function() {
-            const container = document.getElementById('edit-bk-slots-grid');
-            if (!container) return;
+            const grid = document.getElementById('edit-bk-slots-grid');
+            if (!grid) return;
 
-            const editId = document.getElementById('edit-bk-id').value;
-            const selDate = document.getElementById('edit-bk-date').value;
-            const selCourt = document.getElementById('edit-bk-court').value;
+            const currentId = document.getElementById('edit-bk-id').value;
+            const dateVal = document.getElementById('edit-bk-date').value;
+            const courtVal = document.getElementById('edit-bk-court').value;
 
-            container.innerHTML = adminState.timeSlots.map(slot => {
-                const isOccupiedByOther = adminState.bookings.some(b =>
-                    b.id !== editId &&
-                    b.date === selDate &&
-                    b.court === selCourt &&
-                    Array.isArray(b.slots) &&
-                    b.slots.includes(slot.id)
-                );
-                const isSelected = editingSelectedSlots.includes(slot.id);
+            const takenSlotIds = new Set();
+            adminState.bookings.forEach(b => {
+                if (b.id !== currentId && b.date === dateVal && b.court === courtVal) {
+                    (b.slots || []).forEach(s => takenSlotIds.add(s));
+                }
+            });
 
-                if (isOccupiedByOther) {
+            grid.innerHTML = adminState.timeSlots.map(slot => {
+                const isTaken = takenSlotIds.has(slot.id);
+                const isSelected = editSelectedSlotIds.includes(slot.id);
+
+                if (isTaken) {
                     return `
-                        <div class="p-2 rounded-lg border border-rose-200 bg-rose-50 text-rose-500 text-xs flex justify-between items-center cursor-not-allowed">
+                        <div class="p-2.5 rounded-lg border border-rose-200 bg-rose-50 text-rose-400 text-xs flex justify-between items-center cursor-not-allowed">
                             <span class="line-through">${slot.label}</span>
-                            <span class="font-bold text-[10px]">ไม่ว่าง</span>
+                            <span class="text-[10px] font-bold">จองแล้ว</span>
                         </div>
                     `;
                 }
 
                 return `
-                    <button type="button" onclick="toggleEditBookingSlot('${slot.id}')" class="p-2 rounded-lg border text-xs flex justify-between items-center transition ${isSelected ? 'border-emerald-600 bg-emerald-600 text-white font-bold' : 'border-slate-200 bg-white text-slate-700 hover:border-emerald-400'}">
+                    <button type="button" onclick="toggleEditBookingSlot('${slot.id}')" class="p-2.5 rounded-lg border text-xs flex justify-between items-center transition ${isSelected ? 'border-emerald-600 bg-emerald-600 text-white font-bold' : 'border-slate-200 bg-white hover:border-emerald-400 text-slate-700'}">
                         <span>${slot.label}</span>
                         <span>${slot.price} ฿</span>
                     </button>
@@ -2675,203 +2618,186 @@
         };
 
         window.toggleEditBookingSlot = function(slotId) {
-            const idx = editingSelectedSlots.indexOf(slotId);
-            if (idx > -1) {
-                editingSelectedSlots.splice(idx, 1);
+            const idx = editSelectedSlotIds.indexOf(slotId);
+            if (idx === -1) {
+                editSelectedSlotIds.push(slotId);
             } else {
-                editingSelectedSlots.push(slotId);
+                editSelectedSlotIds.splice(idx, 1);
             }
-            editingSelectedSlots.sort();
-            const total = editingSelectedSlots.reduce((sum, id) => {
-                const s = adminState.timeSlots.find(x => x.id === id);
-                return sum + (s ? Number(s.price || 0) : 0);
+            const total = editSelectedSlotIds.reduce((sum, id) => {
+                const found = adminState.timeSlots.find(s => s.id === id);
+                return sum + (found ? Number(found.price || 0) : 0);
             }, 0);
             document.getElementById('edit-bk-price').value = total;
             renderEditBookingSlots();
         };
 
-        window.confirmAndSaveEditedBooking = function(event) {
-            event.preventDefault();
+        window.confirmAndSaveEditedBooking = function(e) {
+            e.preventDefault();
             if (!isCurrentUserAdmin()) return;
 
-            const bookingId = document.getElementById('edit-bk-id').value;
+            const id = document.getElementById('edit-bk-id').value;
             const date = document.getElementById('edit-bk-date').value;
             const court = document.getElementById('edit-bk-court').value;
             const customerName = document.getElementById('edit-bk-name').value.trim();
             const customerPhone = document.getElementById('edit-bk-phone').value.trim();
-            const totalPrice = Number(document.getElementById('edit-bk-price').value || 0);
-            const note = document.getElementById('edit-bk-note').value.trim() || '-';
+            const totalPrice = Math.max(0, parseInt(document.getElementById('edit-bk-price').value, 10) || 0);
+            const note = document.getElementById('edit-bk-note').value.trim();
 
-            if (editingSelectedSlots.length === 0) {
-                showToast('กรุณาเลือกรอบเวลาอย่างน้อย 1 รอบเวลา', 'warning');
+            if (editSelectedSlotIds.length === 0) {
+                showToast('กรุณาเลือกรอบเวลาอย่างน้อย 1 รอบ', 'warning');
                 return;
             }
 
-            const existing = adminState.bookings.find(b => b.id === bookingId);
-            if (!existing) return;
-
-            closeEditBookingModal();
+            const slotLabels = editSelectedSlotIds.map(sid => {
+                const found = adminState.timeSlots.find(s => s.id === sid);
+                return found ? found.label : sid;
+            });
 
             showConfirmModal(
                 'ยืนยันการแก้ไขรายการจอง',
-                `คุณต้องการบันทึกการเปลี่ยนแปลงของรายการจอง ${bookingId} (คุณ${customerName}) ใช่หรือไม่?`,
+                `ต้องการบันทึกการแก้ไขรายการจอง ${id} (${court} วันที่ ${formatThaiShortDate(date)}) ใช่หรือไม่?`,
                 async () => {
-                    const updated = {
-                        ...existing,
+                    const updatedFields = {
                         date,
                         court,
-                        slots: [...editingSelectedSlots],
                         customerName,
                         customerPhone,
+                        slots: [...editSelectedSlotIds],
+                        slotLabels,
                         totalPrice,
-                        note
+                        note,
+                        updatedAt: new Date().toISOString()
                     };
 
-                    try {
-                        if (db && currentUser) {
-                            const docRef = doc(db, 'artifacts', appId, 'public', 'data', 'bookings', bookingId);
-                            await setDoc(docRef, updated);
+                    if (db && currentUser) {
+                        try {
+                            await setDoc(doc(db, 'artifacts', appId, 'public', 'data', 'bookings', id), updatedFields, { merge: true });
+                            showToast(`อัปเดตรายการจอง ${id} เรียบร้อยแล้ว`, 'success');
+                        } catch (err) {
+                            console.error('Update booking error:', err);
+                            showToast('เกิดข้อผิดพลาดในการบันทึกการแก้ไข', 'error');
                         }
-                        const idx = adminState.bookings.findIndex(b => b.id === bookingId);
-                        if (idx > -1) adminState.bookings[idx] = updated;
+                    } else {
+                        const idx = adminState.bookings.findIndex(b => b.id === id);
+                        if (idx !== -1) {
+                            adminState.bookings[idx] = { ...adminState.bookings[idx], ...updatedFields };
+                        }
                         renderAdminBookingsList();
                         renderAdminStatsAndCharts();
-                        showToast(`แก้ไขรายการจอง ${bookingId} เรียบร้อยแล้ว`, 'success');
-                    } catch (err) {
-                        console.error('Update booking error:', err);
-                        showToast('เกิดข้อผิดพลาดในการบันทึกการแก้ไข', 'error');
+                        showToast(`อัปเดตรายการจอง ${id} เรียบร้อยแล้ว`, 'success');
                     }
+                    closeEditBookingModal();
                 }
             );
         };
 
-        window.confirmDeleteBooking = function(bookingId) {
+        window.deleteAdminBooking = function(bookingId) {
             if (!isCurrentUserAdmin()) return;
-            const target = adminState.bookings.find(b => b.id === bookingId);
-            if (!target) return;
+            const b = adminState.bookings.find(item => item.id === bookingId);
+            if (!b) return;
 
             showConfirmModal(
                 'ยืนยันการลบรายการจอง',
-                `คุณต้องการลบรายการจอง ${bookingId} ของคุณ${target.customerName} (${formatThaiDate(target.date)}) ออกจากระบบใช่หรือไม่?`,
+                `คุณต้องการลบรายการจอง ${b.id} (${b.customerName} • ${b.court} วันที่ ${formatThaiShortDate(b.date)}) ใช่หรือไม่?`,
                 async () => {
-                    try {
-                        if (db && currentUser) {
-                            const docRef = doc(db, 'artifacts', appId, 'public', 'data', 'bookings', bookingId);
-                            await deleteDoc(docRef);
+                    if (db && currentUser) {
+                        try {
+                            await deleteDoc(doc(db, 'artifacts', appId, 'public', 'data', 'bookings', bookingId));
+                            showToast(`ลบรายการจอง ${bookingId} เรียบร้อยแล้ว`, 'info');
+                        } catch (err) {
+                            console.error('Delete booking error:', err);
+                            showToast('เกิดข้อผิดพลาดในการลบรายการจอง', 'error');
                         }
-                        adminState.bookings = adminState.bookings.filter(b => b.id !== bookingId);
+                    } else {
+                        adminState.bookings = adminState.bookings.filter(item => item.id !== bookingId);
                         renderAdminBookingsList();
                         renderAdminStatsAndCharts();
-                        showToast(`ลบรายการจอง ${bookingId} เรียบร้อยแล้ว`, 'success');
-                    } catch (err) {
-                        console.error('Delete booking error:', err);
-                        showToast('เกิดข้อผิดพลาดในการลบรายการจอง', 'error');
+                        showToast(`ลบรายการจอง ${bookingId} เรียบร้อยแล้ว`, 'info');
                     }
                 }
             );
         };
 
+        // --- REVENUE STATS, CHARTS & BANK STATEMENT ---
         const chartCalendarState = {
-            start: { year: nowInit.getFullYear(), month: nowInit.getMonth() },
-            end: { year: nowInit.getFullYear(), month: nowInit.getMonth() }
+            start: { year: new Date().getFullYear(), month: new Date().getMonth() },
+            end: { year: new Date().getFullYear(), month: new Date().getMonth() }
         };
 
-        window.toggleChartCustomCalendar = function(which, event) {
-            if (event) event.stopPropagation();
-            const startDrop = document.getElementById('chart-start-calendar-dropdown');
-            const endDrop = document.getElementById('chart-end-calendar-dropdown');
-            const targetDrop = which === 'start' ? startDrop : endDrop;
-            const otherDrop = which === 'start' ? endDrop : startDrop;
-            if (otherDrop) otherDrop.classList.add('hidden');
-            if (!targetDrop) return;
+        window.toggleChartCustomCalendar = function(which, e) {
+            if (e) e.stopPropagation();
+            const targetDropdown = document.getElementById(`chart-${which}-calendar-dropdown`);
+            const otherDropdown = document.getElementById(`chart-${which === 'start' ? 'end' : 'start'}-calendar-dropdown`);
+            if (otherDropdown) otherDropdown.classList.add('hidden');
+            if (!targetDropdown) return;
 
-            if (targetDrop.classList.contains('hidden')) {
-                const currentVal = document.getElementById(which === 'start' ? 'chart-start-date' : 'chart-end-date').value;
-                if (currentVal) {
-                    const [y, m] = currentVal.split('-').map(Number);
-                    chartCalendarState[which].year = y;
-                    chartCalendarState[which].month = m - 1;
-                }
+            if (targetDropdown.classList.contains('hidden')) {
                 renderChartCustomCalendar(which);
-                targetDrop.classList.remove('hidden');
+                targetDropdown.classList.remove('hidden');
             } else {
-                targetDrop.classList.add('hidden');
+                targetDropdown.classList.add('hidden');
             }
         };
 
-        window.changeChartCalendarMonth = function(which, delta, event) {
-            if (event) event.stopPropagation();
-            chartCalendarState[which].month += delta;
-            if (chartCalendarState[which].month < 0) {
-                chartCalendarState[which].month = 11;
-                chartCalendarState[which].year -= 1;
-            } else if (chartCalendarState[which].month > 11) {
-                chartCalendarState[which].month = 0;
-                chartCalendarState[which].year += 1;
-            }
+        window.changeChartCalendarMonth = function(which, delta, e) {
+            if (e) e.stopPropagation();
+            const state = chartCalendarState[which];
+            state.month += delta;
+            if (state.month > 11) { state.month = 0; state.year++; }
+            if (state.month < 0) { state.month = 11; state.year--; }
             renderChartCustomCalendar(which);
         };
 
-        function renderChartCustomCalendar(which) {
-            const dropId = which === 'start' ? 'chart-start-calendar-dropdown' : 'chart-end-calendar-dropdown';
-            const container = document.getElementById(dropId);
-            if (!container) return;
+        window.selectChartCalendarDate = function(which, dateStr, e) {
+            if (e) e.stopPropagation();
+            document.getElementById(`chart-${which}-date`).value = dateStr;
+            document.getElementById(`chart-${which}-date-display`).textContent = formatThaiShortDate(dateStr);
+            document.getElementById(`chart-${which}-calendar-dropdown`).classList.add('hidden');
+            renderAdminStatsAndCharts();
+        };
 
-            const y = chartCalendarState[which].year;
-            const m = chartCalendarState[which].month;
-            const selectedVal = document.getElementById(which === 'start' ? 'chart-start-date' : 'chart-end-date').value;
+        function renderChartCustomCalendar(which) {
+            const dropdown = document.getElementById(`chart-${which}-calendar-dropdown`);
+            if (!dropdown) return;
+            const { year, month } = chartCalendarState[which];
+            const selectedVal = document.getElementById(`chart-${which}-date`).value;
             const todayStr = getTodayStr();
             const thMonths = ['มกราคม', 'กุมภาพันธ์', 'มีนาคม', 'เมษายน', 'พฤษภาคม', 'มิถุนายน', 'กรกฎาคม', 'สิงหาคม', 'กันยายน', 'ตุลาคม', 'พฤศจิกายน', 'ธันวาคม'];
 
-            const firstDayOfWeek = new Date(y, m, 1).getDay();
-            const daysInMonth = new Date(y, m + 1, 0).getDate();
+            const firstDay = new Date(year, month, 1).getDay();
+            const daysInMonth = new Date(year, month + 1, 0).getDate();
 
-            let daysHtml = '';
-            for (let i = 0; i < firstDayOfWeek; i++) {
-                daysHtml += '<div></div>';
-            }
-
-            for (let day = 1; day <= daysInMonth; day++) {
-                const dateStr = `${y}-${String(m + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+            let cells = '';
+            for (let i = 0; i < firstDay; i++) cells += '<div></div>';
+            for (let d = 1; d <= daysInMonth; d++) {
+                const dateStr = `${year}-${String(month + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
                 const isSelected = dateStr === selectedVal;
                 const isToday = dateStr === todayStr;
+                let cls = 'h-8 w-8 mx-auto rounded-lg text-xs font-medium flex items-center justify-center transition ';
+                if (isSelected) cls += 'bg-emerald-600 text-white font-bold shadow-sm';
+                else if (isToday) cls += 'bg-emerald-50 text-emerald-700 font-bold border border-emerald-300';
+                else cls += 'text-slate-700 hover:bg-slate-100';
 
-                if (isSelected) {
-                    daysHtml += `<button type="button" onclick="selectChartCustomDate('${which}', '${dateStr}', event)" class="h-8 w-8 mx-auto rounded-lg text-xs font-bold bg-emerald-600 text-white shadow-xs flex items-center justify-center">${day}</button>`;
-                } else {
-                    const ring = isToday ? 'border border-emerald-500 text-emerald-700 font-bold' : 'text-slate-700 hover:bg-emerald-50 font-medium';
-                    daysHtml += `<button type="button" onclick="selectChartCustomDate('${which}', '${dateStr}', event)" class="h-8 w-8 mx-auto rounded-lg text-xs ${ring} flex items-center justify-center transition">${day}</button>`;
-                }
+                cells += `<button type="button" onclick="selectChartCalendarDate('${which}', '${dateStr}', event)" class="${cls}">${d}</button>`;
             }
 
-            container.innerHTML = `
-                <div class="flex justify-between items-center mb-2.5 pb-2 border-b border-slate-100">
-                    <button type="button" onclick="changeChartCalendarMonth('${which}', -1, event)" class="w-7 h-7 rounded-lg hover:bg-slate-100 text-slate-600 flex items-center justify-center transition">
-                        <i class="fa-solid fa-chevron-left text-[11px]"></i>
+            dropdown.innerHTML = `
+                <div class="flex justify-between items-center mb-2 pb-2 border-b border-slate-100">
+                    <button type="button" onclick="changeChartCalendarMonth('${which}', -1, event)" class="w-7 h-7 rounded-lg hover:bg-slate-100 text-slate-600 flex items-center justify-center">
+                        <i class="fa-solid fa-chevron-left text-xs"></i>
                     </button>
-                    <span class="font-bold text-xs text-slate-800">${thMonths[m]} ${y + 543}</span>
-                    <button type="button" onclick="changeChartCalendarMonth('${which}', 1, event)" class="w-7 h-7 rounded-lg hover:bg-slate-100 text-slate-600 flex items-center justify-center transition">
-                        <i class="fa-solid fa-chevron-right text-[11px]"></i>
+                    <span class="font-bold text-xs text-slate-800">${thMonths[month]} ${year + 543}</span>
+                    <button type="button" onclick="changeChartCalendarMonth('${which}', 1, event)" class="w-7 h-7 rounded-lg hover:bg-slate-100 text-slate-600 flex items-center justify-center">
+                        <i class="fa-solid fa-chevron-right text-xs"></i>
                     </button>
                 </div>
                 <div class="grid grid-cols-7 text-center text-[10px] font-bold text-slate-400 mb-1">
                     <span>อา</span><span>จ</span><span>อ</span><span>พ</span><span>พฤ</span><span>ศ</span><span>ส</span>
                 </div>
-                <div class="grid grid-cols-7 gap-1 text-center">${daysHtml}</div>
+                <div class="grid grid-cols-7 gap-1 text-center">${cells}</div>
             `;
         }
-
-        window.selectChartCustomDate = function(which, dateStr, event) {
-            if (event) event.stopPropagation();
-            const inputId = which === 'start' ? 'chart-start-date' : 'chart-end-date';
-            const displayId = which === 'start' ? 'chart-start-date-display' : 'chart-end-date-display';
-            const dropId = which === 'start' ? 'chart-start-calendar-dropdown' : 'chart-end-calendar-dropdown';
-            document.getElementById(inputId).value = dateStr;
-            document.getElementById(displayId).textContent = formatThaiDate(dateStr);
-            const dropEl = document.getElementById(dropId);
-            if (dropEl) dropEl.classList.add('hidden');
-            renderAdminStatsAndCharts();
-        };
 
         window.resetChartDateRange = function() {
             document.getElementById('chart-start-date').value = '';
@@ -2897,84 +2823,87 @@
 
         function renderAdminStatsAndCharts() {
             const totalBookings = adminState.bookings.length;
-            const totalHours = adminState.bookings.reduce((sum, b) => sum + (Array.isArray(b.slots) ? b.slots.length : 0), 0);
+            const totalHours = adminState.bookings.reduce((sum, b) => sum + ((b.slots && b.slots.length) || 0), 0);
             const totalRevenue = adminState.bookings.reduce((sum, b) => sum + Number(b.totalPrice || 0), 0);
 
             document.getElementById('stat-total-bookings').textContent = `${totalBookings.toLocaleString()} รายการ`;
             document.getElementById('stat-total-hours').textContent = `${totalHours.toLocaleString()} ชม.`;
             document.getElementById('stat-total-revenue').textContent = `${totalRevenue.toLocaleString()} บาท`;
 
-            const startFilter = document.getElementById('chart-start-date')?.value || '';
-            const endFilter = document.getElementById('chart-end-date')?.value || '';
+            const startVal = document.getElementById('chart-start-date')?.value || '';
+            const endVal = document.getElementById('chart-end-date')?.value || '';
 
             const filteredForChart = adminState.bookings.filter(b => {
-                if (startFilter && b.date < startFilter) return false;
-                if (endFilter && b.date > endFilter) return false;
+                if (!b.date) return false;
+                if (startVal && b.date < startVal) return false;
+                if (endVal && b.date > endVal) return false;
                 return true;
             });
 
-            const rangeRevenue = filteredForChart.reduce((sum, b) => sum + Number(b.totalPrice || 0), 0);
+            const rangeTotal = filteredForChart.reduce((sum, b) => sum + Number(b.totalPrice || 0), 0);
             const rangeTotalEl = document.getElementById('chart-range-total');
             if (rangeTotalEl) {
-                rangeTotalEl.textContent = `ยอดรวมช่วงที่เลือก: ${rangeRevenue.toLocaleString()} บาท`;
+                rangeTotalEl.textContent = `ยอดรวมช่วงที่เลือก: ${rangeTotal.toLocaleString()} บาท`;
             }
 
             const grouped = {};
-            const thMonthsShort = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
-
             filteredForChart.forEach(b => {
-                if (!b.date) return;
-                const [y, m] = b.date.split('-');
                 let key = b.date;
-                if (currentChartPeriod === 'monthly') {
-                    key = `${y}-${m}`;
-                } else if (currentChartPeriod === 'yearly') {
-                    key = `${y}`;
-                }
+                if (currentChartPeriod === 'monthly') key = b.date.slice(0, 7);
+                if (currentChartPeriod === 'yearly') key = b.date.slice(0, 4);
                 grouped[key] = (grouped[key] || 0) + Number(b.totalPrice || 0);
             });
 
             const sortedKeys = Object.keys(grouped).sort();
             const labels = sortedKeys.map(k => {
-                if (currentChartPeriod === 'daily') return formatThaiDate(k);
+                if (currentChartPeriod === 'daily') return formatThaiShortDate(k);
                 if (currentChartPeriod === 'monthly') {
                     const [y, m] = k.split('-');
-                    return `${thMonthsShort[parseInt(m, 10) - 1]} ${parseInt(y, 10) + 543}`;
+                    const months = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
+                    return `${months[parseInt(m, 10) - 1]} ${parseInt(y, 10) + 543}`;
                 }
-                return `พ.ศ. ${parseInt(k, 10) + 543}`;
+                return `${parseInt(k, 10) + 543}`;
             });
             const values = sortedKeys.map(k => grouped[k]);
 
             const canvas = document.getElementById('revenue-chart');
             if (!canvas || typeof Chart === 'undefined') return;
+            const ctx = canvas.getContext('2d');
 
             if (revenueChartInstance) {
                 revenueChartInstance.destroy();
             }
 
-            revenueChartInstance = new Chart(canvas.getContext('2d'), {
+            revenueChartInstance = new Chart(ctx, {
                 type: 'bar',
                 data: {
                     labels: labels.length > 0 ? labels : ['ไม่มีข้อมูล'],
                     datasets: [{
                         label: 'รายได้ (บาท)',
                         data: values.length > 0 ? values : [0],
-                        backgroundColor: '#10b981',
+                        backgroundColor: 'rgba(16, 185, 129, 0.85)',
+                        borderColor: '#059669',
+                        borderWidth: 1,
                         borderRadius: 8,
-                        maxBarThickness: 44
+                        maxBarThickness: 48
                     }]
                 },
                 options: {
                     responsive: true,
                     maintainAspectRatio: false,
                     plugins: {
-                        legend: { display: false }
+                        legend: { display: false },
+                        tooltip: {
+                            callbacks: {
+                                label: (context) => `รายได้: ${Number(context.parsed.y || 0).toLocaleString()} บาท`
+                            }
+                        }
                     },
                     scales: {
                         y: {
                             beginAtZero: true,
                             ticks: {
-                                callback: val => val.toLocaleString() + ' ฿'
+                                callback: (val) => val.toLocaleString() + ' ฿'
                             }
                         }
                     }
@@ -2982,40 +2911,33 @@
             });
         }
 
+        // --- BANK STATEMENT PRINT MODAL ---
         window.openStatementModal = function() {
-            if (!isCurrentUserAdmin()) return;
-
-            const todayStr = getTodayStr();
-            document.getElementById('stmt-print-date').textContent = formatThaiDate(todayStr);
-            document.getElementById('stmt-acc-name').textContent = adminState.paymentSettings.accountName || 'BUA TENNIS COURT';
-            document.getElementById('stmt-acc-info').textContent = `${adminState.paymentSettings.bankName || '-'} (${adminState.paymentSettings.accountNumber || '-'})`;
-
+            const today = getTodayStr();
             document.getElementById('stmt-filter-type').value = 'all';
-            document.getElementById('stmt-filter-day').value = todayStr;
-            document.getElementById('stmt-filter-month').value = todayStr.slice(0, 7);
-            document.getElementById('stmt-filter-start').value = todayStr;
-            document.getElementById('stmt-filter-end').value = todayStr;
+            document.getElementById('stmt-filter-day').value = today;
+            document.getElementById('stmt-filter-month').value = today.slice(0, 7);
+            document.getElementById('stmt-filter-start').value = today;
+            document.getElementById('stmt-filter-end').value = today;
 
             const yearSelect = document.getElementById('stmt-filter-year');
             const currentYear = new Date().getFullYear();
-            const yearsSet = new Set([currentYear]);
+            const years = new Set([currentYear, currentYear - 1, currentYear + 1]);
             adminState.bookings.forEach(b => {
-                if (b.date) yearsSet.add(parseInt(b.date.split('-')[0], 10));
+                if (b.date) years.add(parseInt(b.date.slice(0, 4), 10));
             });
-            const sortedYears = Array.from(yearsSet).sort((a, b) => b - a);
-            yearSelect.innerHTML = sortedYears.map(y => `<option value="${y}">พ.ศ. ${y + 543} (${y})</option>`).join('');
+            yearSelect.innerHTML = Array.from(years).sort((a, b) => b - a)
+                .map(y => `<option value="${y}">${y + 543} (${y})</option>`).join('');
+            yearSelect.value = String(currentYear);
 
             handleStatementFilterChange();
-
-            const modal = document.getElementById('statement-modal');
-            modal.classList.remove('hidden');
-            modal.classList.add('flex');
+            document.getElementById('statement-modal').classList.remove('hidden');
+            document.getElementById('statement-modal').classList.add('flex');
         };
 
         window.closeStatementModal = function() {
-            const modal = document.getElementById('statement-modal');
-            modal.classList.add('hidden');
-            modal.classList.remove('flex');
+            document.getElementById('statement-modal').classList.add('hidden');
+            document.getElementById('statement-modal').classList.remove('flex');
         };
 
         window.handleStatementFilterChange = function() {
@@ -3029,123 +2951,145 @@
 
         window.renderBankStatement = function() {
             const type = document.getElementById('stmt-filter-type').value;
-            let periodLabel = 'ทั้งหมด (All Transactions)';
+            const dayVal = document.getElementById('stmt-filter-day').value;
+            const monthVal = document.getElementById('stmt-filter-month').value;
+            const yearVal = document.getElementById('stmt-filter-year').value;
+            const startVal = document.getElementById('stmt-filter-start').value;
+            const endVal = document.getElementById('stmt-filter-end').value;
 
-            const filtered = adminState.bookings
-                .filter(b => {
-                    if (!b.date) return false;
-                    if (type === 'range') {
-                        const s = document.getElementById('stmt-filter-start').value;
-                        const e = document.getElementById('stmt-filter-end').value;
-                        if (s && b.date < s) return false;
-                        if (e && b.date > e) return false;
-                        return true;
-                    }
-                    if (type === 'daily') {
-                        const d = document.getElementById('stmt-filter-day').value;
-                        return !d || b.date === d;
-                    }
-                    if (type === 'monthly') {
-                        const m = document.getElementById('stmt-filter-month').value;
-                        return !m || b.date.startsWith(m);
-                    }
-                    if (type === 'yearly') {
-                        const y = document.getElementById('stmt-filter-year').value;
-                        return !y || b.date.startsWith(y);
-                    }
+            let periodText = 'ทั้งหมด (All Transactions)';
+            let filtered = adminState.bookings.filter(b => {
+                if (!b.date) return false;
+                if (type === 'daily') return b.date === dayVal;
+                if (type === 'monthly') return b.date.startsWith(monthVal);
+                if (type === 'yearly') return b.date.startsWith(yearVal);
+                if (type === 'range') {
+                    if (startVal && b.date < startVal) return false;
+                    if (endVal && b.date > endVal) return false;
                     return true;
-                })
-                .sort((a, b) => (a.date || '').localeCompare(b.date || '') || (a.timestamp || 0) - (b.timestamp || 0));
-
-            if (type === 'range') {
-                const s = document.getElementById('stmt-filter-start').value;
-                const e = document.getElementById('stmt-filter-end').value;
-                periodLabel = `${s ? formatThaiDate(s) : '-'} ถึง ${e ? formatThaiDate(e) : '-'}`;
-            } else if (type === 'daily') {
-                const d = document.getElementById('stmt-filter-day').value;
-                periodLabel = d ? `รายวัน: ${formatThaiDate(d)}` : 'รายวัน';
-            } else if (type === 'monthly') {
-                const m = document.getElementById('stmt-filter-month').value;
-                if (m) {
-                    const [yy, mm] = m.split('-');
-                    const thMonths = ['มกราคม', 'กุมภาพันธ์', 'มีนาคม', 'เมษายน', 'พฤษภาคม', 'มิถุนายน', 'กรกฎาคม', 'สิงหาคม', 'กันยายน', 'ตุลาคม', 'พฤศจิกายน', 'ธันวาคม'];
-                    periodLabel = `เดือน${thMonths[parseInt(mm, 10) - 1]} พ.ศ. ${parseInt(yy, 10) + 543}`;
                 }
-            } else if (type === 'yearly') {
-                const y = document.getElementById('stmt-filter-year').value;
-                if (y) periodLabel = `ประจำปี พ.ศ. ${parseInt(y, 10) + 543}`;
+                return true;
+            });
+
+            if (type === 'daily' && dayVal) periodText = `รายวัน: ${formatThaiShortDate(dayVal)}`;
+            else if (type === 'monthly' && monthVal) {
+                const [y, m] = monthVal.split('-');
+                const months = ['มกราคม', 'กุมภาพันธ์', 'มีนาคม', 'เมษายน', 'พฤษภาคม', 'มิถุนายน', 'กรกฎาคม', 'สิงหาคม', 'กันยายน', 'ตุลาคม', 'พฤศจิกายน', 'ธันวาคม'];
+                periodText = `ประจำเดือน ${months[parseInt(m, 10) - 1]} ${parseInt(y, 10) + 543}`;
+            } else if (type === 'yearly' && yearVal) {
+                periodText = `ประจำปี ${parseInt(yearVal, 10) + 543}`;
+            } else if (type === 'range') {
+                periodText = `ช่วงวันที่ ${startVal ? formatThaiShortDate(startVal) : '-'} ถึง ${endVal ? formatThaiShortDate(endVal) : '-'}`;
             }
 
-            const tbody = document.getElementById('stmt-table-body');
+            filtered.sort((a, b) => {
+                if (a.date !== b.date) return a.date.localeCompare(b.date);
+                return String(a.createdAt || '').localeCompare(String(b.createdAt || ''));
+            });
+
+            document.getElementById('stmt-print-date').textContent = formatThaiShortDate(getTodayStr());
+            document.getElementById('stmt-acc-name').textContent = adminState.paymentSettings.accountName || 'BUA TENNIS COURT';
+            document.getElementById('stmt-acc-info').textContent = `${adminState.paymentSettings.bankName || '-'} (${adminState.paymentSettings.accountNumber || '-'})`;
+            document.getElementById('stmt-period-label').textContent = periodText;
+
             let runningBalance = 0;
             let totalHours = 0;
+            const tbody = document.getElementById('stmt-table-body');
 
             if (filtered.length === 0) {
-                tbody.innerHTML = `<tr><td colspan="5" class="py-6 px-3 text-center text-slate-400 border border-slate-200">ไม่พบรายการเดินบัญชีในช่วงเวลาที่เลือก</td></tr>`;
+                tbody.innerHTML = `
+                    <tr>
+                        <td colspan="5" class="py-8 px-4 text-center text-slate-400 border border-slate-200">ไม่พบรายการเดินบัญชีในช่วงเวลาที่เลือก</td>
+                    </tr>
+                `;
             } else {
                 tbody.innerHTML = filtered.map(b => {
-                    const amount = Number(b.totalPrice || 0);
-                    runningBalance += amount;
-                    totalHours += Array.isArray(b.slots) ? b.slots.length : 0;
+                    const amt = Number(b.totalPrice || 0);
+                    runningBalance += amt;
+                    totalHours += (b.slots && b.slots.length) || 0;
+                    const slotStr = (b.slotLabels && b.slotLabels.length > 0) ? b.slotLabels.join(', ') : (b.slots || []).join(', ');
                     return `
                         <tr>
-                            <td class="py-2 px-3 border border-slate-200">${formatThaiDate(b.date)}</td>
-                            <td class="py-2 px-3 border border-slate-200 font-mono">${b.id}${b.slipRefId ? `<br><span class="text-[10px] text-slate-400">Ref: ${b.slipRefId}</span>` : ''}</td>
-                            <td class="py-2 px-3 border border-slate-200">ค่าจองสนาม ${b.court} (${(b.slots || []).length} ชม.) - คุณ${b.customerName}</td>
-                            <td class="py-2 px-3 border border-slate-200 text-right font-semibold text-emerald-700">${amount.toLocaleString('th-TH', { minimumFractionDigits: 2 })}</td>
-                            <td class="py-2 px-3 border border-slate-200 text-right font-bold">${runningBalance.toLocaleString('th-TH', { minimumFractionDigits: 2 })}</td>
+                            <td class="py-2 px-3 border border-slate-200 whitespace-nowrap">${formatThaiShortDate(b.date)}</td>
+                            <td class="py-2 px-3 border border-slate-200 font-mono font-semibold">${b.id}</td>
+                            <td class="py-2 px-3 border border-slate-200">
+                                <div class="font-semibold text-slate-800">${b.court} • ${b.customerName || '-'} (${b.customerPhone || '-'})</div>
+                                <div class="text-[11px] text-slate-500">รอบเวลา: ${slotStr || '-'}</div>
+                            </td>
+                            <td class="py-2 px-3 border border-slate-200 text-right font-semibold text-emerald-700">+${amt.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+                            <td class="py-2 px-3 border border-slate-200 text-right font-bold">${runningBalance.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
                         </tr>
                     `;
                 }).join('');
             }
 
-            document.getElementById('stmt-period-label').textContent = periodLabel;
+            const formattedTotal = runningBalance.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
             document.getElementById('stmt-total-tx').textContent = `${filtered.length.toLocaleString()} รายการ`;
             document.getElementById('stmt-total-hrs').textContent = `${totalHours.toLocaleString()} ชั่วโมง`;
-            const formattedTotal = runningBalance.toLocaleString('th-TH', { minimumFractionDigits: 2 });
             document.getElementById('stmt-total-credit').textContent = `${formattedTotal} บาท`;
             document.getElementById('stmt-footer-credit').textContent = formattedTotal;
             document.getElementById('stmt-footer-balance').textContent = formattedTotal;
         };
 
-        let isCleaningOldSlips = false;
-        async function runAutoSlipCleanup() {
-            if (isCleaningOldSlips || !adminState.bookings || adminState.bookings.length === 0) return;
-            isCleaningOldSlips = true;
+        // --- TOAST & CONFIRM MODAL HELPERS ---
+        function showToast(message, type = 'info') {
+            const container = document.getElementById('toast-container');
+            if (!container) return;
 
-            try {
-                const fiveYearsMs = 5 * 365.25 * 24 * 60 * 60 * 1000;
-                const now = Date.now();
-                let cleanedCount = 0;
+            const colors = {
+                success: 'bg-emerald-600 text-white border-emerald-700',
+                error: 'bg-rose-600 text-white border-rose-700',
+                warning: 'bg-amber-500 text-slate-950 border-amber-600',
+                info: 'bg-slate-900 text-white border-slate-800'
+            };
+            const icons = {
+                success: 'fa-circle-check',
+                error: 'fa-circle-xmark',
+                warning: 'fa-triangle-exclamation',
+                info: 'fa-circle-info'
+            };
 
-                for (const booking of adminState.bookings) {
-                    if (!booking.slipImage) continue;
+            const toast = document.createElement('div');
+            toast.className = `pointer-events-auto flex items-center gap-3 px-4 py-3 rounded-xl shadow-lg border text-xs sm:text-sm font-medium transition-all duration-300 transform translate-y-0 opacity-100 ${colors[type] || colors.info}`;
+            toast.innerHTML = `
+                <i class="fa-solid ${icons[type] || icons.info} text-base shrink-0"></i>
+                <span class="leading-snug">${message}</span>
+            `;
+            container.appendChild(toast);
 
-                    let bookingTime = booking.timestamp;
-                    if (!bookingTime && booking.date) {
-                        const parsed = Date.parse(booking.date);
-                        if (!isNaN(parsed)) bookingTime = parsed;
-                    }
+            setTimeout(() => {
+                toast.classList.add('opacity-0', '-translate-y-2');
+                setTimeout(() => toast.remove(), 300);
+            }, 3500);
+        }
 
-                    if (bookingTime && (now - bookingTime) >= fiveYearsMs) {
-                        const updatedBooking = { ...booking, slipImage: '' };
-                        if (db && currentUser) {
-                            const docRef = doc(db, 'artifacts', appId, 'public', 'data', 'bookings', booking.id);
-                            await setDoc(docRef, updatedBooking);
-                        }
-                        booking.slipImage = '';
-                        cleanedCount++;
-                    }
+        function showConfirmModal(title, message, onConfirm) {
+            const modal = document.getElementById('confirm-modal');
+            const titleEl = document.getElementById('confirm-title');
+            const msgEl = document.getElementById('confirm-message');
+            const okBtn = document.getElementById('confirm-ok-btn');
+            const cancelBtn = document.getElementById('confirm-cancel-btn');
+
+            if (!modal || !okBtn || !cancelBtn) return;
+
+            titleEl.textContent = title || 'ยืนยันการทำรายการ';
+            msgEl.textContent = message || 'คุณแน่ใจหรือไม่ที่จะดำเนินการต่อ?';
+
+            const closeModal = () => {
+                modal.classList.add('hidden');
+                modal.classList.remove('flex');
+            };
+
+            cancelBtn.onclick = closeModal;
+            okBtn.onclick = () => {
+                closeModal();
+                if (typeof onConfirm === 'function') {
+                    onConfirm();
                 }
+            };
 
-                if (cleanedCount > 0) {
-                    renderAdminBookingsList();
-                }
-            } catch (err) {
-                console.error('Auto slip cleanup error:', err);
-            } finally {
-                isCleaningOldSlips = false;
-            }
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
         }
     </script>
 </body>
