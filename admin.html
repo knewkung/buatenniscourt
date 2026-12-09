@@ -2375,7 +2375,10 @@
 
             container.innerHTML = annotated.map(({ booking: b, status }) => {
                 const slotText = (b.slotLabels && b.slotLabels.length > 0) ? b.slotLabels.join(', ') : (b.slots || []).join(', ');
-                const hasSlip = Boolean(b.slipUrl);
+                const slipSrc = b.slipUrl || b.slipImage || b.slip || b.paymentSlip || '';
+                const hasSlip = Boolean(slipSrc && String(slipSrc).trim().length > 10);
+                const cleanNote = (b.note !== undefined && b.note !== null) ? String(b.note).trim() : '';
+                const hasValidNote = cleanNote !== '' && cleanNote !== '-';
 
                 let cardStyle = 'bg-emerald-50/40 border-emerald-200/80';
                 let statusBadge = `
@@ -2415,7 +2418,7 @@
                             <div class="text-xs text-slate-700">
                                 <span class="font-semibold text-slate-500">รอบเวลา:</span> ${slotText || '-'}
                             </div>
-                            ${b.note ? `<div class="text-xs text-amber-700 bg-amber-50 px-2.5 py-1 rounded-lg border border-amber-200/60 inline-block"><i class="fa-regular fa-note-sticky mr-1"></i>${b.note}</div>` : ''}
+                            ${hasValidNote ? `<div class="text-xs text-amber-700 bg-amber-50 px-2.5 py-1 rounded-lg border border-amber-200/60 inline-block"><i class="fa-regular fa-note-sticky mr-1"></i>${cleanNote}</div>` : ''}
                         </div>
 
                         <div class="flex sm:flex-col justify-between sm:items-end items-center gap-2 shrink-0 border-t sm:border-t-0 pt-2.5 sm:pt-0 border-slate-200/60">
@@ -2453,7 +2456,8 @@
             const nowMs = Date.now();
 
             for (const b of adminState.bookings) {
-                if (!b.slipUrl || !b.date) continue;
+                const slipSrc = b.slipUrl || b.slipImage || b.slip || b.paymentSlip || '';
+                if (!slipSrc || !b.date) continue;
                 const bookingTime = new Date(b.date + 'T23:59:59').getTime();
                 if (!isNaN(bookingTime) && (nowMs - bookingTime) > sevenDaysMs) {
                     try {
@@ -2478,13 +2482,18 @@
 
         window.openSlipModal = function(bookingId) {
             const booking = adminState.bookings.find(b => b.id === bookingId);
-            if (!booking || !booking.slipUrl) {
+            const slipSrc = booking ? (booking.slipUrl || booking.slipImage || booking.slip || booking.paymentSlip || '') : '';
+            if (!booking || !slipSrc) {
                 showToast('ไม่พบรูปภาพสลิปสำหรับรายการนี้', 'warning');
                 return;
             }
-            currentModalSlipDataUrl = booking.slipUrl;
+            currentModalSlipDataUrl = slipSrc;
             currentModalSlipBookingId = booking.id;
-            document.getElementById('modal-slip-img').src = booking.slipUrl;
+            const imgEl = document.getElementById('modal-slip-img');
+            imgEl.onerror = function() {
+                showToast('ไม่สามารถโหลดรูปภาพสลิปได้ (ไฟล์อาจเสียหายหรือหมดอายุ)', 'error');
+            };
+            imgEl.src = slipSrc;
 
             const mobileBtn = document.getElementById('slip-btn-mobile');
             const desktopBtn = document.getElementById('slip-btn-desktop');
