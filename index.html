@@ -930,6 +930,46 @@
             return parseInt(match[1], 10) * 60 + parseInt(match[2], 10);
         }
 
+        function parseSlotEndMinutes(label) {
+            if (!label) return 24 * 60;
+            const matches = [...String(label).matchAll(/(\d{1,2})[.:](\d{2})/g)];
+            if (matches.length >= 2) {
+                return parseInt(matches[1][1], 10) * 60 + parseInt(matches[1][2], 10);
+            }
+            if (matches.length === 1) {
+                return parseInt(matches[0][1], 10) * 60 + parseInt(matches[0][2], 10) + 60;
+            }
+            return 24 * 60;
+        }
+
+        function isCustomerBookingCompleted(booking) {
+            if (!booking || !booking.date) return false;
+            const normDate = normalizeBookingDateStr(booking.date);
+            const todayStr = getTodayStr();
+            if (normDate < todayStr) return true;
+            if (normDate > todayStr) return false;
+
+            const now = new Date();
+            const nowMinutes = now.getHours() * 60 + now.getMinutes();
+
+            const labels = (booking.slotLabels && booking.slotLabels.length > 0)
+                ? booking.slotLabels
+                : (booking.slots || []).map(sid => {
+                    const found = window.TIME_SLOTS.find(s => s.id === sid);
+                    return found ? found.label : sid;
+                });
+
+            if (labels.length === 0) return false;
+
+            let maxEnd = 0;
+            labels.forEach(lbl => {
+                const endMins = parseSlotEndMinutes(lbl);
+                if (endMins > maxEnd) maxEnd = endMins;
+            });
+
+            return nowMinutes >= maxEnd;
+        }
+
         function isSlotPassedForDate(dateStr, slotLabel) {
             const todayStr = getTodayStr();
             if (dateStr < todayStr) return true;
@@ -1856,7 +1896,7 @@
                 container.innerHTML = `
                     <div class="text-center py-10 text-slate-400 text-sm bg-slate-50 rounded-xl border border-dashed border-slate-200">
                         <i class="fa-regular fa-circle-xmark text-2xl mb-2 block text-rose-400"></i>
-                        <span>${appState.lang === 'en' ? 'No bookings found for this phone number' : 'ไม่พบข้อมูลการจองสำหรับเบอร์โทรศัพท์นี้'}</span>
+                        <span>${appState.lang === 'en' ? 'No active bookings found for this phone number' : 'ไม่พบรายการจองที่ยังไม่เสร็จสิ้นสำหรับเบอร์โทรศัพท์นี้'}</span>
                     </div>
                 `;
                 return;
@@ -1907,13 +1947,16 @@
             }
 
             const matched = appState.bookings
-                .filter(b => String(b.customerPhone || '').replace(/\D/g, '') === phoneDigits)
+                .filter(b =>
+                    String(b.customerPhone || '').replace(/\D/g, '') === phoneDigits &&
+                    !isCustomerBookingCompleted(b)
+                )
                 .sort((a, b) => {
                     if (appState.lastConfirmedBookingId) {
                         if (a.id === appState.lastConfirmedBookingId) return -1;
                         if (b.id === appState.lastConfirmedBookingId) return 1;
                     }
-                    return String(b.date || '').localeCompare(String(a.date || ''));
+                    return String(a.date || '').localeCompare(String(b.date || ''));
                 });
 
             renderCustomerBookingResults(matched, appState.lastConfirmedBookingId);
@@ -2164,7 +2207,10 @@
                         searchInput.value = phoneDigits;
                     }
                     const matched = appState.bookings
-                        .filter(b => String(b.customerPhone || '').replace(/\D/g, '') === phoneDigits)
+                        .filter(b =>
+                            String(b.customerPhone || '').replace(/\D/g, '') === phoneDigits &&
+                            !isCustomerBookingCompleted(b)
+                        )
                         .sort((a, b) => {
                             if (a.id === targetId) return -1;
                             if (b.id === targetId) return 1;
