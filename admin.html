@@ -486,7 +486,7 @@
                         <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
                         <span id="admin-db-sync-text">ซิงค์เรียลไทม์</span>
                     </div>
-                    <!-- Facebook-style Notification Bell -->
+                    <!-- Notification Bell -->
                     <div id="admin-notif-wrapper" class="hidden relative">
                         <button type="button" onclick="toggleAdminNotifDropdown(event)" class="relative w-10 h-10 rounded-full bg-slate-800 hover:bg-slate-700 text-slate-200 hover:text-white flex items-center justify-center transition border border-slate-700 cursor-pointer" title="การแจ้งเตือนการจองใหม่">
                             <i class="fa-solid fa-bell text-base"></i>
@@ -521,7 +521,7 @@
         </div>
     </header>
 
-    <!-- Facebook-style Bottom-Left Live Popup Container -->
+    <!-- Bottom-Left Live Popup Container -->
     <div id="fb-live-notif-container" class="fixed bottom-4 left-4 z-[90] flex flex-col gap-2.5 max-w-sm w-[calc(100vw-2rem)] pointer-events-none"></div>
 
     <!-- MAIN CONTENT -->
@@ -1236,30 +1236,9 @@
             }
         }
 
-        function applyBookingsSnapshotDocs(docsArray, isInitialLoad, knownBookingIds) {
-            const loaded = [];
-            const newlyArrived = [];
-            const readIds = getReadNotificationIds();
-            const readBeforeTs = getNotificationsReadBeforeTimestamp();
-
-            docsArray.forEach((item) => {
-                loaded.push(item);
-                const itemTs = getBookingSortTimestamp(item);
-                const isAlreadyRead = readIds.has(item.id) || (readBeforeTs > 0 && itemTs > 0 && itemTs <= readBeforeTs);
-                if (!isInitialLoad && !knownBookingIds.has(item.id) && !isAlreadyRead) {
-                    newlyArrived.push(item);
-                }
-                knownBookingIds.add(item.id);
-            });
-
-            adminState.bookings = loaded;
+        function applyBookingsSnapshotDocs(docsArray) {
+            adminState.bookings = docsArray;
             adminState.isInitialBookingsLoaded = true;
-
-            if (newlyArrived.length > 0 && adminState.isLoggedIn) {
-                newlyArrived
-                    .sort((a, b) => getBookingSortTimestamp(a) - getBookingSortTimestamp(b))
-                    .forEach(newBk => triggerNewBookingNotification(newBk));
-            }
 
             if (adminState.isLoggedIn) {
                 renderAdminBookingsList();
@@ -1322,7 +1301,7 @@
             return allDocs;
         }
 
-        async function fastRestBootstrapFetch(knownBookingIds) {
+        async function fastRestBootstrapFetch() {
             if (!firebaseConfig || !firebaseConfig.projectId || !firebaseConfig.apiKey) return;
             const baseUrl = `https://firestore.googleapis.com/v1/projects/${firebaseConfig.projectId}/databases/(default)/documents/artifacts/${appId}/public/data`;
             const keyParam = `?key=${encodeURIComponent(firebaseConfig.apiKey)}`;
@@ -1366,7 +1345,7 @@
                     }),
                 fetchAllBookingsRestPages(baseUrl, keyParam)
                     .then(docsArray => {
-                        applyBookingsSnapshotDocs(docsArray, true, knownBookingIds);
+                        applyBookingsSnapshotDocs(docsArray);
                         updateSyncStatusBadge('online', 'ซิงค์เรียลไทม์');
                     })
                     .catch(() => {
@@ -1392,12 +1371,7 @@
                 }
                 auth = getAuth(app);
 
-                const knownBookingIds = new Set(adminState.bookings.map(b => b.id));
-
-                let isInitialBookingsSnapshot = true;
-                fastRestBootstrapFetch(knownBookingIds).then(() => {
-                    isInitialBookingsSnapshot = false;
-                });
+                fastRestBootstrapFetch();
 
                 const attachRealtimeListeners = () => {
                     const settingsRef = doc(db, 'artifacts', appId, 'public', 'data', 'settings', 'payment');
@@ -1436,19 +1410,17 @@
                         }
                     }, (err) => console.warn('Courts sync warning:', err));
 
+                    // ซิงค์เวลาที่แอดมินกดอ่านแจ้งเตือนล่าสุด (ใช้ค่าเดียวตรงกันทุกเครื่อง)
                     onSnapshot(notifStateRef, (snap) => {
                         if (snap.exists()) {
                             const data = snap.data();
-                            if (Array.isArray(data.readIds)) {
-                                const merged = getReadNotificationIds();
-                                data.readIds.forEach(id => merged.add(id));
-                                saveReadNotificationIds(merged, false);
-                            }
-                            if (typeof data.readBeforeTs === 'number' && data.readBeforeTs > getNotificationsReadBeforeTimestamp()) {
-                                saveNotificationsReadBeforeTimestamp(data.readBeforeTs, false);
-                            }
-                            if (adminState.isLoggedIn) {
-                                renderAdminNotificationsList();
+                            const cloudLastReadAt = Number(data.lastReadAt || 0);
+                            if (cloudLastReadAt > notifState.lastReadAt) {
+                                notifState.lastReadAt = cloudLastReadAt;
+                                try { localStorage.setItem(NOTIF_LAST_READ_KEY, String(cloudLastReadAt)); } catch (e) {}
+                                if (adminState.isLoggedIn) {
+                                    renderAdminNotificationsList();
+                                }
                             }
                         }
                     }, (err) => console.warn('Notif state sync warning:', err));
@@ -1489,19 +1461,33 @@
                         }
                     }, (err) => console.warn('Admin users sync warning:', err));
 
+                    // ติดตามการจองแบบเรียลไทม์: ข้ามการโหลดครั้งแรก และแจ้งเตือนเฉพาะรายการใหม่ที่เพิ่มเข้ามาจริง
+                    let isFirstBookingsSnapshot = true;
                     onSnapshot(bookingsCol, (snapshot) => {
-                        // รอให้ Snapshot ได้ข้อมูลครบทั้ง Collection ไม่ให้แสดงผลค้างระหว่างกำลังดึงเอกสาร
                         if (snapshot.metadata && snapshot.metadata.fromCache && snapshot.empty) return;
+
                         const docsArray = [];
                         snapshot.forEach((docSnap) => {
                             docsArray.push({ id: docSnap.id, ...docSnap.data() });
                         });
-                        const treatAsInitial = isInitialBookingsSnapshot || (snapshot.metadata && snapshot.metadata.fromCache && knownBookingIds.size === 0);
-                        applyBookingsSnapshotDocs(docsArray, treatAsInitial, knownBookingIds);
-                        if (!snapshot.metadata || !snapshot.metadata.fromCache || docsArray.length > 0) {
-                            isInitialBookingsSnapshot = false;
+
+                        if (!isFirstBookingsSnapshot && adminState.isLoggedIn) {
+                            snapshot.docChanges().forEach((change) => {
+                                if (change.type === 'added') {
+                                    const newBooking = { id: change.doc.id, ...change.doc.data() };
+                                    const bTs = getBookingSortTimestamp(newBooking);
+                                    if (bTs > notifState.lastReadAt && !notifState.shownPopupIds.has(newBooking.id)) {
+                                        notifState.shownPopupIds.add(newBooking.id);
+                                        triggerNewBookingNotification(newBooking);
+                                    }
+                                }
+                            });
                         }
+
+                        isFirstBookingsSnapshot = false;
+                        applyBookingsSnapshotDocs(docsArray);
                         updateSyncStatusBadge('online', 'ซิงค์เรียลไทม์');
+
                         if (adminState.isLoggedIn) {
                             runAutoSlipCleanup();
                         }
@@ -1532,85 +1518,59 @@
             }
         };
 
-        // --- FACEBOOK-STYLE REALTIME NOTIFICATIONS ---
-        const READ_NOTIFS_KEY = `${appId}_admin_read_notifs_v1`;
-        const READ_BEFORE_TS_KEY = `${appId}_admin_read_before_ts_v1`;
+        // --- NEW RELIABLE REALTIME NOTIFICATION SYSTEM ---
+        const NOTIF_LAST_READ_KEY = `${appId}_admin_notif_last_read_v2`;
+        const notifState = {
+            lastReadAt: Number(localStorage.getItem(NOTIF_LAST_READ_KEY) || 0),
+            shownPopupIds: new Set()
+        };
 
-        function getReadNotificationIds() {
+        // ปลดล็อกเสียงแจ้งเตือนเมื่อแอดมินคลิกบนหน้าเว็บครั้งแรก
+        let sharedAudioCtx = null;
+        document.addEventListener('pointerdown', () => {
             try {
-                const raw = localStorage.getItem(READ_NOTIFS_KEY);
-                const arr = raw ? JSON.parse(raw) : [];
-                return new Set(Array.isArray(arr) ? arr : []);
-            } catch (e) {
-                return new Set();
-            }
-        }
-
-        function getNotificationsReadBeforeTimestamp() {
-            try {
-                const raw = localStorage.getItem(READ_BEFORE_TS_KEY);
-                const val = Number(raw || 0);
-                return isNaN(val) ? 0 : val;
-            } catch (e) {
-                return 0;
-            }
-        }
-
-        function syncNotificationReadStateToCloud(idSet, readBeforeTs) {
-            if (!db) return;
-            try {
-                const payload = {
-                    readIds: Array.from(idSet).slice(-300),
-                    readBeforeTs: Number(readBeforeTs || 0),
-                    updatedAt: new Date().toISOString()
-                };
-                setDoc(doc(db, 'artifacts', appId, 'public', 'data', 'settings', 'admin_notifications'), payload, { merge: true }).catch(() => {});
+                const AudioCtx = window.AudioContext || window.webkitAudioContext;
+                if (AudioCtx && !sharedAudioCtx) {
+                    sharedAudioCtx = new AudioCtx();
+                }
+                if (sharedAudioCtx && sharedAudioCtx.state === 'suspended') {
+                    sharedAudioCtx.resume();
+                }
             } catch (e) {}
-        }
-
-        function saveReadNotificationIds(idSet, syncCloud = true) {
-            try {
-                localStorage.setItem(READ_NOTIFS_KEY, JSON.stringify(Array.from(idSet).slice(-300)));
-            } catch (e) {}
-            if (syncCloud) {
-                syncNotificationReadStateToCloud(idSet, getNotificationsReadBeforeTimestamp());
-            }
-        }
-
-        function saveNotificationsReadBeforeTimestamp(ts, syncCloud = true) {
-            try {
-                localStorage.setItem(READ_BEFORE_TS_KEY, String(ts));
-            } catch (e) {}
-            if (syncCloud) {
-                syncNotificationReadStateToCloud(getReadNotificationIds(), ts);
-            }
-        }
-
-        function isNotificationItemRead(booking, readIds, readBeforeTs) {
-            if (!booking || !booking.id) return true;
-            if (readIds.has(booking.id)) return true;
-            const itemTs = getBookingSortTimestamp(booking);
-            if (readBeforeTs > 0 && itemTs > 0 && itemTs <= readBeforeTs) return true;
-            return false;
-        }
+        }, { once: true });
 
         function playNotificationSound() {
             try {
                 const AudioCtx = window.AudioContext || window.webkitAudioContext;
                 if (!AudioCtx) return;
-                const ctx = new AudioCtx();
-                const osc = ctx.createOscillator();
-                const gain = ctx.createGain();
+                if (!sharedAudioCtx) sharedAudioCtx = new AudioCtx();
+                if (sharedAudioCtx.state === 'suspended') sharedAudioCtx.resume();
+
+                const osc = sharedAudioCtx.createOscillator();
+                const gain = sharedAudioCtx.createGain();
                 osc.type = 'sine';
-                osc.frequency.setValueAtTime(880, ctx.currentTime);
-                osc.frequency.exponentialRampToValueAtTime(1174.66, ctx.currentTime + 0.12);
-                gain.gain.setValueAtTime(0.15, ctx.currentTime);
-                gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.35);
+                osc.frequency.setValueAtTime(880, sharedAudioCtx.currentTime);
+                osc.frequency.exponentialRampToValueAtTime(1174.66, sharedAudioCtx.currentTime + 0.14);
+                gain.gain.setValueAtTime(0.18, sharedAudioCtx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.001, sharedAudioCtx.currentTime + 0.38);
                 osc.connect(gain);
-                gain.connect(ctx.destination);
+                gain.connect(sharedAudioCtx.destination);
                 osc.start();
-                osc.stop(ctx.currentTime + 0.36);
+                osc.stop(sharedAudioCtx.currentTime + 0.4);
             } catch (e) {}
+        }
+
+        function updateLastReadTimestamp(ts) {
+            notifState.lastReadAt = ts;
+            try {
+                localStorage.setItem(NOTIF_LAST_READ_KEY, String(ts));
+            } catch (e) {}
+            if (db) {
+                setDoc(doc(db, 'artifacts', appId, 'public', 'data', 'settings', 'admin_notifications'), {
+                    lastReadAt: ts,
+                    updatedAt: new Date().toISOString()
+                }, { merge: true }).catch(() => {});
+            }
         }
 
         function triggerNewBookingNotification(booking) {
@@ -1624,14 +1584,13 @@
             const slotText = (booking.slotLabels && booking.slotLabels.length > 0)
                 ? booking.slotLabels.join(', ')
                 : (booking.slots || []).join(', ');
-
             const coachText = booking.includeCoach ? ' • พร้อมโค้ช' : '';
 
             const card = document.createElement('div');
             card.className = 'pointer-events-auto bg-white rounded-2xl shadow-2xl border border-slate-200 p-3.5 flex items-start gap-3 cursor-pointer hover:bg-slate-50 transition-all duration-300';
             card.onclick = () => {
                 card.remove();
-                window.openBookingFromNotification(booking.id, booking.date);
+                window.openBookingFromNotification(booking.id);
             };
             card.innerHTML = `
                 <div class="relative shrink-0">
@@ -1674,9 +1633,7 @@
             }
             if (b.date) {
                 const baseDate = new Date(b.date + 'T00:00:00').getTime();
-                const idDigitsMatch = String(b.id || '').match(/(\d{6,})$/);
-                const tieBreaker = idDigitsMatch ? (Number(idDigitsMatch[1]) % 86400000) : 0;
-                if (!isNaN(baseDate)) return baseDate + tieBreaker;
+                if (!isNaN(baseDate)) return baseDate;
             }
             return 0;
         }
@@ -1687,17 +1644,11 @@
             const unreadPill = document.getElementById('admin-notif-unread-pill');
             if (!listEl) return;
 
-            const readIds = getReadNotificationIds();
-            const readBeforeTs = getNotificationsReadBeforeTimestamp();
-            const sortedBookings = [...adminState.bookings]
-                .sort((a, b) => {
-                    const diff = getBookingSortTimestamp(b) - getBookingSortTimestamp(a);
-                    if (diff !== 0) return diff;
-                    return String(b.id || '').localeCompare(String(a.id || ''));
-                })
-                .slice(0, 30);
+            const recentBookings = [...adminState.bookings]
+                .sort((a, b) => getBookingSortTimestamp(b) - getBookingSortTimestamp(a))
+                .slice(0, 20);
 
-            const unreadCount = sortedBookings.filter(b => !isNotificationItemRead(b, readIds, readBeforeTs)).length;
+            const unreadCount = recentBookings.filter(b => getBookingSortTimestamp(b) > notifState.lastReadAt).length;
 
             if (badgeEl) {
                 if (unreadCount > 0) {
@@ -1716,7 +1667,7 @@
                 }
             }
 
-            if (sortedBookings.length === 0) {
+            if (recentBookings.length === 0) {
                 listEl.innerHTML = `
                     <div class="p-8 text-center text-slate-400 text-xs">
                         <i class="fa-regular fa-bell-slash text-2xl mb-2 block"></i>
@@ -1726,11 +1677,11 @@
                 return;
             }
 
-            listEl.innerHTML = sortedBookings.map(b => {
-                const isUnread = !isNotificationItemRead(b, readIds, readBeforeTs);
+            listEl.innerHTML = recentBookings.map(b => {
+                const isUnread = getBookingSortTimestamp(b) > notifState.lastReadAt;
                 const slotText = (b.slotLabels && b.slotLabels.length > 0) ? b.slotLabels.join(', ') : (b.slots || []).join(', ');
                 return `
-                    <div onclick="openBookingFromNotification('${b.id}', '${b.date || ''}')" class="p-3.5 flex items-start gap-3 cursor-pointer transition ${isUnread ? 'bg-blue-50/70 hover:bg-blue-100/70' : 'bg-white hover:bg-slate-50'}">
+                    <div onclick="openBookingFromNotification('${b.id}')" class="p-3.5 flex items-start gap-3 cursor-pointer transition ${isUnread ? 'bg-blue-50/70 hover:bg-blue-100/70' : 'bg-white hover:bg-slate-50'}">
                         <div class="w-9 h-9 rounded-full ${isUnread ? 'bg-emerald-600 text-white' : 'bg-slate-100 text-slate-500'} flex items-center justify-center shrink-0 mt-0.5">
                             <i class="fa-solid fa-table-tennis-paddle-ball text-xs"></i>
                         </div>
@@ -1749,8 +1700,7 @@
             if (e) e.stopPropagation();
             const dropdown = document.getElementById('admin-notif-dropdown');
             if (!dropdown) return;
-            const isHidden = dropdown.classList.contains('hidden');
-            if (isHidden) {
+            if (dropdown.classList.contains('hidden')) {
                 renderAdminNotificationsList();
                 dropdown.classList.remove('hidden');
             } else {
@@ -1759,25 +1709,25 @@
         };
 
         window.markAllNotificationsAsRead = function() {
-            const readIds = getReadNotificationIds();
             let maxTs = Date.now();
             adminState.bookings.forEach(b => {
-                readIds.add(b.id);
                 const bTs = getBookingSortTimestamp(b);
                 if (bTs > maxTs) maxTs = bTs;
             });
-            saveReadNotificationIds(readIds, false);
-            saveNotificationsReadBeforeTimestamp(maxTs, true);
-            document.getElementById('fb-live-notif-container').innerHTML = '';
+            updateLastReadTimestamp(maxTs);
+            const popupBox = document.getElementById('fb-live-notif-container');
+            if (popupBox) popupBox.innerHTML = '';
             renderAdminNotificationsList();
+            showToast('ทำเครื่องหมายว่าอ่านแจ้งเตือนทั้งหมดแล้ว', 'info');
         };
 
-        window.openBookingFromNotification = function(bookingId, bookingDate) {
-            const readIds = getReadNotificationIds();
-            readIds.add(bookingId);
-            saveReadNotificationIds(readIds);
+        window.openBookingFromNotification = function(bookingId) {
+            const target = adminState.bookings.find(b => b.id === bookingId);
+            const targetTs = target ? getBookingSortTimestamp(target) : Date.now();
+            if (targetTs > notifState.lastReadAt) {
+                updateLastReadTimestamp(targetTs);
+            }
             renderAdminNotificationsList();
-
             document.getElementById('admin-notif-dropdown')?.classList.add('hidden');
 
             const searchInput = document.getElementById('bookings-search-input');
