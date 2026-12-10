@@ -1458,7 +1458,6 @@
                             docsArray.forEach(d => {
                                 if (!notifState.knownBookingIds.has(d.id)) {
                                     notifState.knownBookingIds.add(d.id);
-                                    notifState.liveArrivedOrder.set(d.id, Date.now() + notifState.liveArrivedOrder.size);
                                     if (adminState.isLoggedIn && !notifState.shownPopupIds.has(d.id)) {
                                         notifState.shownPopupIds.add(d.id);
                                         triggerNewBookingNotification(d);
@@ -1490,7 +1489,6 @@
                                 latestDocs.forEach(d => {
                                     if (!notifState.knownBookingIds.has(d.id)) {
                                         notifState.knownBookingIds.add(d.id);
-                                        notifState.liveArrivedOrder.set(d.id, Date.now() + notifState.liveArrivedOrder.size);
                                         hasNew = true;
                                         if (!notifState.shownPopupIds.has(d.id)) {
                                             notifState.shownPopupIds.add(d.id);
@@ -1552,8 +1550,7 @@
             knownBookingIds: new Set(),
             shownPopupIds: new Set(),
             unreadBookingIds: new Set(),
-            readBookingIds: loadInitialReadIds(),
-            liveArrivedOrder: new Map()
+            readBookingIds: loadInitialReadIds()
         };
 
         // ปลดล็อกเสียงแจ้งเตือนเมื่อแอดมินคลิกบนหน้าเว็บครั้งแรก
@@ -1665,30 +1662,19 @@
 
         function getBookingSortTimestamp(b) {
             if (!b) return 0;
-            // 1. หากเป็นรายการที่เพิ่งเข้ามาแบบเรียลไทม์ ให้เรียงตามลำดับที่เข้ามาจริงบนสุดเสมอ
-            if (b.id && notifState.liveArrivedOrder.has(b.id)) {
-                return 9000000000000 + notifState.liveArrivedOrder.get(b.id);
-            }
-            // 2. ใช้เวลาสร้างรายการ (createdAt) เป็นหลัก
             if (b.createdAt) {
                 if (typeof b.createdAt === 'number') return b.createdAt;
                 if (typeof b.createdAt === 'object' && typeof b.createdAt.seconds === 'number') {
                     return b.createdAt.seconds * 1000;
                 }
-                const parsedMs = Date.parse(String(b.createdAt));
-                if (!isNaN(parsedMs)) return parsedMs;
+                const t = new Date(b.createdAt).getTime();
+                if (!isNaN(t)) return t;
             }
-            // 3. กรณีรายการเก่าที่ไม่มี createdAt ให้ดึงตัวเลขท้ายรหัสการจอง + วันที่จองมาช่วยเรียง
-            let fallbackTs = 0;
             if (b.date) {
-                const baseDate = Date.parse(String(b.date) + 'T00:00:00');
-                if (!isNaN(baseDate)) fallbackTs = baseDate;
+                const baseDate = new Date(b.date + 'T00:00:00').getTime();
+                if (!isNaN(baseDate)) return baseDate;
             }
-            const idDigitsMatch = String(b.id || '').match(/(\d{6,})$/);
-            if (idDigitsMatch) {
-                fallbackTs += (Number(idDigitsMatch[1]) % 86400000);
-            }
-            return fallbackTs;
+            return 0;
         }
 
         function renderAdminNotificationsList() {
@@ -1697,12 +1683,12 @@
             const unreadPill = document.getElementById('admin-notif-unread-pill');
             if (!listEl) return;
 
-            // เรียงลำดับตามเวลาที่จองล่าสุดเสมอ เพื่อไม่ให้รายการหายหรือสลับตำแหน่งเมื่อกดอ่านแล้ว
             const recentBookings = [...adminState.bookings]
                 .sort((a, b) => {
-                    const diff = getBookingSortTimestamp(b) - getBookingSortTimestamp(a);
-                    if (diff !== 0) return diff;
-                    return String(b.id || '').localeCompare(String(a.id || ''));
+                    const aUnread = isBookingUnreadInBell(a) ? 1 : 0;
+                    const bUnread = isBookingUnreadInBell(b) ? 1 : 0;
+                    if (aUnread !== bUnread) return bUnread - aUnread;
+                    return getBookingSortTimestamp(b) - getBookingSortTimestamp(a);
                 })
                 .slice(0, 20);
 
