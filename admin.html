@@ -1458,6 +1458,7 @@
                             docsArray.forEach(d => {
                                 if (!notifState.knownBookingIds.has(d.id)) {
                                     notifState.knownBookingIds.add(d.id);
+                                    notifState.liveArrivedOrder.set(d.id, Date.now() + notifState.liveArrivedOrder.size);
                                     if (adminState.isLoggedIn && !notifState.shownPopupIds.has(d.id)) {
                                         notifState.shownPopupIds.add(d.id);
                                         triggerNewBookingNotification(d);
@@ -1489,6 +1490,7 @@
                                 latestDocs.forEach(d => {
                                     if (!notifState.knownBookingIds.has(d.id)) {
                                         notifState.knownBookingIds.add(d.id);
+                                        notifState.liveArrivedOrder.set(d.id, Date.now() + notifState.liveArrivedOrder.size);
                                         hasNew = true;
                                         if (!notifState.shownPopupIds.has(d.id)) {
                                             notifState.shownPopupIds.add(d.id);
@@ -1550,7 +1552,8 @@
             knownBookingIds: new Set(),
             shownPopupIds: new Set(),
             unreadBookingIds: new Set(),
-            readBookingIds: loadInitialReadIds()
+            readBookingIds: loadInitialReadIds(),
+            liveArrivedOrder: new Map()
         };
 
         // ปลดล็อกเสียงแจ้งเตือนเมื่อแอดมินคลิกบนหน้าเว็บครั้งแรก
@@ -1662,19 +1665,30 @@
 
         function getBookingSortTimestamp(b) {
             if (!b) return 0;
+            // 1. หากเป็นรายการที่เพิ่งเข้ามาแบบเรียลไทม์ ให้เรียงตามลำดับที่เข้ามาจริงบนสุดเสมอ
+            if (b.id && notifState.liveArrivedOrder.has(b.id)) {
+                return 9000000000000 + notifState.liveArrivedOrder.get(b.id);
+            }
+            // 2. ใช้เวลาสร้างรายการ (createdAt) เป็นหลัก
             if (b.createdAt) {
                 if (typeof b.createdAt === 'number') return b.createdAt;
                 if (typeof b.createdAt === 'object' && typeof b.createdAt.seconds === 'number') {
                     return b.createdAt.seconds * 1000;
                 }
-                const t = new Date(b.createdAt).getTime();
-                if (!isNaN(t)) return t;
+                const parsedMs = Date.parse(String(b.createdAt));
+                if (!isNaN(parsedMs)) return parsedMs;
             }
+            // 3. กรณีรายการเก่าที่ไม่มี createdAt ให้ดึงตัวเลขท้ายรหัสการจอง + วันที่จองมาช่วยเรียง
+            let fallbackTs = 0;
             if (b.date) {
-                const baseDate = new Date(b.date + 'T00:00:00').getTime();
-                if (!isNaN(baseDate)) return baseDate;
+                const baseDate = Date.parse(String(b.date) + 'T00:00:00');
+                if (!isNaN(baseDate)) fallbackTs = baseDate;
             }
-            return 0;
+            const idDigitsMatch = String(b.id || '').match(/(\d{6,})$/);
+            if (idDigitsMatch) {
+                fallbackTs += (Number(idDigitsMatch[1]) % 86400000);
+            }
+            return fallbackTs;
         }
 
         function renderAdminNotificationsList() {
