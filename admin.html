@@ -1305,6 +1305,23 @@
             return obj;
         }
 
+        // ดึงข้อมูลการจองทั้งหมดทุกหน้า (รองรับ Pagination ของ Firestore REST API เพื่อดึงครบทั้ง BK- และ BUA- พร้อมกันในครั้งเดียว)
+        async function fetchAllBookingsRestPages(baseUrl, keyParam) {
+            let allDocs = [];
+            let pageToken = '';
+            do {
+                const tokenQuery = pageToken ? `&pageToken=${encodeURIComponent(pageToken)}` : '';
+                const res = await fetch(`${baseUrl}/bookings${keyParam}&pageSize=1000${tokenQuery}`, { cache: 'no-store' });
+                if (!res.ok) break;
+                const json = await res.json();
+                if (json && Array.isArray(json.documents)) {
+                    allDocs = allDocs.concat(json.documents.map(parseFirestoreRestDoc).filter(Boolean));
+                }
+                pageToken = (json && json.nextPageToken) ? json.nextPageToken : '';
+            } while (pageToken);
+            return allDocs;
+        }
+
         async function fastRestBootstrapFetch(knownBookingIds) {
             if (!firebaseConfig || !firebaseConfig.projectId || !firebaseConfig.apiKey) return;
             const baseUrl = `https://firestore.googleapis.com/v1/projects/${firebaseConfig.projectId}/databases/(default)/documents/artifacts/${appId}/public/data`;
@@ -1347,17 +1364,10 @@
                             if (adminState.isLoggedIn) renderLockedSlotsManager();
                         }
                     }),
-                fetch(`${baseUrl}/bookings${keyParam}&pageSize=300`, { cache: 'no-store' })
-                    .then(r => r.ok ? r.json() : null)
-                    .then(json => {
-                        if (json && Array.isArray(json.documents)) {
-                            const docsArray = json.documents.map(parseFirestoreRestDoc).filter(Boolean);
-                            applyBookingsSnapshotDocs(docsArray, true, knownBookingIds);
-                            updateSyncStatusBadge('online', 'ซิงค์เรียลไทม์');
-                        } else {
-                            adminState.isInitialBookingsLoaded = true;
-                            if (adminState.isLoggedIn) renderAdminBookingsList();
-                        }
+                fetchAllBookingsRestPages(baseUrl, keyParam)
+                    .then(docsArray => {
+                        applyBookingsSnapshotDocs(docsArray, true, knownBookingIds);
+                        updateSyncStatusBadge('online', 'ซิงค์เรียลไทม์');
                     })
                     .catch(() => {
                         adminState.isInitialBookingsLoaded = true;
@@ -1480,6 +1490,8 @@
                     }, (err) => console.warn('Admin users sync warning:', err));
 
                     onSnapshot(bookingsCol, (snapshot) => {
+                        // รอให้ Snapshot ได้ข้อมูลครบทั้ง Collection ไม่ให้แสดงผลค้างระหว่างกำลังดึงเอกสาร
+                        if (snapshot.metadata && snapshot.metadata.fromCache && snapshot.empty) return;
                         const docsArray = [];
                         snapshot.forEach((docSnap) => {
                             docsArray.push({ id: docSnap.id, ...docSnap.data() });
