@@ -1683,12 +1683,12 @@
             const unreadPill = document.getElementById('admin-notif-unread-pill');
             if (!listEl) return;
 
+            // เรียงลำดับตามเวลาที่จองล่าสุดเสมอ เพื่อไม่ให้รายการหายหรือสลับตำแหน่งเมื่อกดอ่านแล้ว
             const recentBookings = [...adminState.bookings]
                 .sort((a, b) => {
-                    const aUnread = isBookingUnreadInBell(a) ? 1 : 0;
-                    const bUnread = isBookingUnreadInBell(b) ? 1 : 0;
-                    if (aUnread !== bUnread) return bUnread - aUnread;
-                    return getBookingSortTimestamp(b) - getBookingSortTimestamp(a);
+                    const diff = getBookingSortTimestamp(b) - getBookingSortTimestamp(a);
+                    if (diff !== 0) return diff;
+                    return String(b.id || '').localeCompare(String(a.id || ''));
                 })
                 .slice(0, 20);
 
