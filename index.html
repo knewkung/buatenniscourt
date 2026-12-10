@@ -1403,32 +1403,52 @@
             '034': 'ธนาคารเพื่อการเกษตรและสหกรณ์การเกษตร (BAAC)'
         };
 
+        // ฟังก์ชันสร้าง Hash สำหรับข้อความ QR ทั้งเส้น ป้องกันการตัดสตริงสั้นเกินไปบนมือถือ
+        function hashQrString(str) {
+            let h1 = 0xdeadbeef, h2 = 0x41c6ce57;
+            for (let i = 0; i < str.length; i++) {
+                const ch = str.charCodeAt(i);
+                h1 = Math.imul(h1 ^ ch, 2654435761);
+                h2 = Math.imul(h2 ^ ch, 1597334677);
+            }
+            h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
+            h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
+            return (4294967296 * (2097151 & h2) + (h1 >>> 0)).toString(36);
+        }
+
         function parseThaiBankSlipQr(qrRaw) {
             if (!qrRaw || typeof qrRaw !== 'string') return null;
-            const miniSlipMatch = qrRaw.match(/^00\d{2}0006(\d{3})01(\d{2})([A-Za-z0-9]+)/);
+            const cleanQr = qrRaw.trim();
+
+            // 1. จับรูปแบบ Mini-Slip มาตรฐาน (รองรับ Tag ย่อยนำหน้า 0006 และรหัสอ้างอิงทุกตัวอักษร)
+            const miniSlipMatch = cleanQr.match(/0006(\d{3})01(\d{2})([A-Za-z0-9\-_]+)/);
             if (miniSlipMatch) {
                 const bankCode = miniSlipMatch[1];
                 const refLen = parseInt(miniSlipMatch[2], 10);
-                const refId = miniSlipMatch[3].slice(0, refLen);
+                const extractedRef = miniSlipMatch[3].slice(0, refLen);
+                const safeRefId = extractedRef.length >= 10 ? extractedRef : `QR-${hashQrString(cleanQr)}`;
                 return {
                     bankCode,
                     bankName: BANK_NAMES[bankCode] || `ธนาคารรหัส ${bankCode}`,
-                    refId
+                    refId: safeRefId
                 };
             }
-            const bankCodeRegex = new RegExp('0006(\\d{3})');
-            if (qrRaw.startsWith('00') && qrRaw.length >= 25 && (qrRaw.includes('5102TH') || bankCodeRegex.test(qrRaw))) {
-                const bMatch = qrRaw.match(bankCodeRegex);
+
+            // 2. กรณี QR สลิปรูปแบบอื่น ใช้ Hash ของข้อความ QR ทั้งเส้น (ไม่ซ้ำกับสลิปใบอื่นแน่นอน)
+            const bankCodeRegex = /0006(\d{3})/;
+            if (cleanQr.startsWith('00') && cleanQr.length >= 25 && (cleanQr.includes('5102TH') || bankCodeRegex.test(cleanQr))) {
+                const bMatch = cleanQr.match(bankCodeRegex);
                 const bankCode = bMatch ? bMatch[1] : '';
                 return {
                     bankCode,
                     bankName: BANK_NAMES[bankCode] || 'ธนาคารพาณิชย์ไทย',
-                    refId: qrRaw.slice(8, 32)
+                    refId: `QR-${hashQrString(cleanQr)}`
                 };
             }
             return null;
         }
 
+        // สแกน QR Code จากรูปภาพรองรับ 2 ระดับความละเอียดสำหรับรูปถ่าย/สลิปขนาดใหญ่บนมือถือ
         function scanQrFromDataUrl(dataUrl) {
             return new Promise((resolve) => {
                 if (typeof jsQR === 'undefined') {
@@ -1438,21 +1458,26 @@
                 const img = new Image();
                 img.onload = () => {
                     try {
-                        const canvas = document.createElement('canvas');
-                        const maxDim = 1000;
-                        let w = img.width;
-                        let h = img.height;
-                        if (w > maxDim || h > maxDim) {
-                            const scale = Math.min(maxDim / w, maxDim / h);
-                            w = Math.round(w * scale);
-                            h = Math.round(h * scale);
-                        }
-                        canvas.width = w;
-                        canvas.height = h;
-                        const ctx = canvas.getContext('2d');
-                        ctx.drawImage(img, 0, 0, w, h);
-                        const imageData = ctx.getImageData(0, 0, w, h);
-                        const code = jsQR(imageData.data, imageData.width, imageData.height, { inversionAttempts: 'attemptBoth' });
+                        const tryDecodeAtSize = (maxDim) => {
+                            const canvas = document.createElement('canvas');
+                            let w = img.width;
+                            let h = img.height;
+                            if (w > maxDim || h > maxDim) {
+                                const scale = Math.min(maxDim / w, maxDim / h);
+                                w = Math.round(w * scale);
+                                h = Math.round(h * scale);
+                            }
+                            canvas.width = w;
+                            canvas.height = h;
+                            const ctx = canvas.getContext('2d');
+                            ctx.fillStyle = '#ffffff';
+                            ctx.fillRect(0, 0, w, h);
+                            ctx.drawImage(img, 0, 0, w, h);
+                            const imageData = ctx.getImageData(0, 0, w, h);
+                            return jsQR(imageData.data, imageData.width, imageData.height, { inversionAttempts: 'attemptBoth' });
+                        };
+
+                        const code = tryDecodeAtSize(1200) || tryDecodeAtSize(700);
                         resolve(code ? code.data : null);
                     } catch (e) {
                         resolve(null);
