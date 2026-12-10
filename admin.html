@@ -486,25 +486,36 @@
                         <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
                         <span id="admin-db-sync-text">ซิงค์เรียลไทม์</span>
                     </div>
-                    <!-- Notification Bell -->
+                    <!-- Notification Bell (Facebook Style) -->
                     <div id="admin-notif-wrapper" class="hidden relative">
                         <button type="button" onclick="toggleAdminNotifDropdown(event)" class="relative w-10 h-10 rounded-full bg-slate-800 hover:bg-slate-700 text-slate-200 hover:text-white flex items-center justify-center transition border border-slate-700 cursor-pointer" title="การแจ้งเตือนการจองใหม่">
                             <i class="fa-solid fa-bell text-base"></i>
                             <span id="admin-notif-badge" class="hidden absolute -top-1 -right-1 min-w-[20px] h-5 px-1.5 rounded-full bg-rose-600 text-white text-[11px] font-bold flex items-center justify-center shadow-md ring-2 ring-slate-900">0</span>
                         </button>
 
-                        <!-- Dropdown Panel -->
-                        <div id="admin-notif-dropdown" onclick="event.stopPropagation()" class="hidden absolute right-0 mt-2.5 w-80 sm:w-96 bg-white text-slate-800 rounded-2xl shadow-2xl border border-slate-200 overflow-hidden z-50">
-                            <div class="px-4 py-3 bg-slate-50 border-b border-slate-200 flex justify-between items-center">
-                                <div class="flex items-center gap-2">
-                                    <h4 class="font-bold text-sm text-slate-900">การแจ้งเตือน</h4>
-                                    <span id="admin-notif-unread-pill" class="hidden px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-100 text-rose-700">ใหม่ 0</span>
+                        <!-- Dropdown Panel (Facebook Style) -->
+                        <div id="admin-notif-dropdown" onclick="event.stopPropagation()" class="hidden absolute right-0 mt-2.5 w-80 sm:w-[400px] bg-white text-slate-800 rounded-2xl shadow-2xl border border-slate-200 overflow-hidden z-50">
+                            <div class="px-4 pt-3.5 pb-2.5 bg-white border-b border-slate-100">
+                                <div class="flex justify-between items-center mb-2.5">
+                                    <div class="flex items-center gap-2">
+                                        <h4 class="font-bold text-lg text-slate-900 tracking-tight">การแจ้งเตือน</h4>
+                                        <span id="admin-notif-unread-pill" class="hidden px-2 py-0.5 rounded-full text-[11px] font-bold bg-blue-100 text-blue-700">ใหม่ 0</span>
+                                    </div>
+                                    <button type="button" onclick="markAllNotificationsAsRead()" class="text-xs font-semibold text-blue-600 hover:bg-blue-50 px-2.5 py-1 rounded-lg transition">
+                                        อ่านทั้งหมดแล้ว
+                                    </button>
                                 </div>
-                                <button type="button" onclick="markAllNotificationsAsRead()" class="text-[11px] font-semibold text-blue-600 hover:text-blue-800 hover:underline transition">
-                                    อ่านทั้งหมดแล้ว
-                                </button>
+                                <!-- Facebook Filter Tabs: ทั้งหมด / ยังไม่ได้อ่าน -->
+                                <div class="flex items-center gap-1.5">
+                                    <button type="button" id="notif-tab-all" onclick="setNotifFilterTab('all', event)" class="px-3 py-1.5 rounded-full text-xs font-bold bg-blue-50 text-blue-600 transition">
+                                        ทั้งหมด
+                                    </button>
+                                    <button type="button" id="notif-tab-unread" onclick="setNotifFilterTab('unread', event)" class="px-3 py-1.5 rounded-full text-xs font-semibold text-slate-600 hover:bg-slate-100 transition">
+                                        ยังไม่ได้อ่าน
+                                    </button>
+                                </div>
                             </div>
-                            <div id="admin-notif-list" class="max-h-96 overflow-y-auto divide-y divide-slate-100">
+                            <div id="admin-notif-list" class="max-h-[420px] overflow-y-auto divide-y divide-slate-100/80 p-1.5 space-y-0.5">
                                 <div class="p-8 text-center text-slate-400 text-xs">
                                     <i class="fa-regular fa-bell-slash text-2xl mb-2 block"></i>
                                     <span>ยังไม่มีการแจ้งเตือนการจองใหม่</span>
@@ -1284,7 +1295,6 @@
             return obj;
         }
 
-        // ดึงข้อมูลการจองทั้งหมดทุกหน้า (รองรับ Pagination ของ Firestore REST API เพื่อดึงครบทั้ง BK- และ BUA- พร้อมกันในครั้งเดียว)
         async function fetchAllBookingsRestPages(baseUrl, keyParam) {
             let allDocs = [];
             let pageToken = '';
@@ -1410,7 +1420,6 @@
                         }
                     }, (err) => console.warn('Courts sync warning:', err));
 
-                    // ซิงค์เวลาที่แอดมินกดอ่านแจ้งเตือนล่าสุด (ใช้ค่าเดียวตรงกันทุกเครื่อง)
                     onSnapshot(notifStateRef, (snap) => {
                         if (snap.exists()) {
                             const data = snap.data();
@@ -1439,7 +1448,25 @@
                             if (adminState.isLoggedIn) renderLockedSlotsManager();
                         }
                     }, (err) => console.warn('Locked slots sync warning:', err));
-                    // ติดตามการจองแบบเรียลไทม์ + ตรวจจับรายการใหม่จากรหัสการจอง (ID) ที่ยังไม่เคยเห็น
+
+                    onSnapshot(usersCol, (snapshot) => {
+                        const cloudUsers = [];
+                        snapshot.forEach(docSnap => {
+                            cloudUsers.push({ id: docSnap.id, ...docSnap.data() });
+                        });
+                        if (cloudUsers.length > 0) {
+                            const merged = [...DEFAULT_SYSTEM_USERS];
+                            cloudUsers.forEach(cu => {
+                                const idx = merged.findIndex(m => m.id === cu.id);
+                                if (idx !== -1) merged[idx] = { ...merged[idx], ...cu };
+                                else merged.push(cu);
+                            });
+                            adminState.systemUsers = merged;
+                            try { localStorage.setItem(ADMIN_CACHE_KEYS.users, JSON.stringify(adminState.systemUsers)); } catch (e) {}
+                            if (adminState.isLoggedIn) renderSystemUsersList();
+                        }
+                    }, (err) => console.warn('Users sync warning:', err));
+
                     let isFirstBookingsSnapshot = true;
                     onSnapshot(bookingsCol, (snapshot) => {
                         if (snapshot.metadata && snapshot.metadata.fromCache && snapshot.empty) return;
@@ -1450,11 +1477,9 @@
                         });
 
                         if (isFirstBookingsSnapshot) {
-                            // บันทึก ID ทั้งหมดที่มีอยู่แล้วตอนเปิดหน้าเว็บ เพื่อไม่ให้เด้งเตือนรายการเก่า
                             docsArray.forEach(d => notifState.knownBookingIds.add(d.id));
                             isFirstBookingsSnapshot = false;
                         } else {
-                            // ตรวจจับรายการจองใหม่ที่ยังไม่เคยอยู่ใน knownBookingIds
                             docsArray.forEach(d => {
                                 if (!notifState.knownBookingIds.has(d.id)) {
                                     notifState.knownBookingIds.add(d.id);
@@ -1477,7 +1502,6 @@
                         updateSyncStatusBadge('error', 'การเชื่อมต่อขัดข้อง');
                     });
 
-                    // ระบบสำรอง (Fallback Polling ทุก 12 วินาที) เผื่อกรณี WebSocket/LongPolling บนมือถือหลุด
                     setInterval(async () => {
                         if (!adminState.isLoggedIn || !firebaseConfig) return;
                         try {
@@ -1525,13 +1549,14 @@
             }
         };
 
-        // --- NEW RELIABLE REALTIME NOTIFICATION SYSTEM ---
+        // --- NEW RELIABLE REALTIME NOTIFICATION SYSTEM (FACEBOOK STYLE) ---
         const NOTIF_LAST_READ_KEY = `${appId}_admin_notif_last_read_v2`;
         const NOTIF_READ_IDS_KEY = `${appId}_admin_notif_read_ids_v2`;
+        const NOTIF_HIDDEN_IDS_KEY = `${appId}_admin_notif_hidden_ids_v2`;
 
-        function loadInitialReadIds() {
+        function loadIdSetFromLocal(storageKey) {
             try {
-                const raw = localStorage.getItem(NOTIF_READ_IDS_KEY);
+                const raw = localStorage.getItem(storageKey);
                 const arr = raw ? JSON.parse(raw) : [];
                 return new Set(Array.isArray(arr) ? arr : []);
             } catch (e) {
@@ -1542,6 +1567,7 @@
         function saveReadIdsToLocal() {
             try {
                 localStorage.setItem(NOTIF_READ_IDS_KEY, JSON.stringify(Array.from(notifState.readBookingIds).slice(-300)));
+                localStorage.setItem(NOTIF_HIDDEN_IDS_KEY, JSON.stringify(Array.from(notifState.hiddenBookingIds).slice(-300)));
             } catch (e) {}
         }
 
@@ -1550,10 +1576,27 @@
             knownBookingIds: new Set(),
             shownPopupIds: new Set(),
             unreadBookingIds: new Set(),
-            readBookingIds: loadInitialReadIds()
+            readBookingIds: loadIdSetFromLocal(NOTIF_READ_IDS_KEY),
+            hiddenBookingIds: loadIdSetFromLocal(NOTIF_HIDDEN_IDS_KEY),
+            filterTab: 'all',
+            openMenuId: null
         };
 
-        // ปลดล็อกเสียงแจ้งเตือนเมื่อแอดมินคลิกบนหน้าเว็บครั้งแรก
+        function formatFacebookRelativeTime(ts) {
+            if (!ts || isNaN(ts)) return 'เมื่อสักครู่';
+            const diffSec = Math.max(0, Math.floor((Date.now() - ts) / 1000));
+            if (diffSec < 60) return 'เมื่อสักครู่';
+            const diffMin = Math.floor(diffSec / 60);
+            if (diffMin < 60) return `${diffMin} นาทีที่แล้ว`;
+            const diffHr = Math.floor(diffMin / 60);
+            if (diffHr < 24) return `${diffHr} ชม. ที่แล้ว`;
+            const diffDay = Math.floor(diffHr / 24);
+            if (diffDay === 1) return 'เมื่อวานนี้';
+            if (diffDay < 7) return `${diffDay} วันที่แล้ว`;
+            const d = new Date(ts);
+            return d.toLocaleDateString('th-TH', { day: 'numeric', month: 'short' });
+        }
+
         let sharedAudioCtx = null;
         document.addEventListener('pointerdown', () => {
             try {
@@ -1603,8 +1646,20 @@
             }
         }
 
+        function saveOnlyReadIds() {
+            saveReadIdsToLocal();
+            if (db) {
+                setDoc(doc(db, 'artifacts', appId, 'public', 'data', 'settings', 'admin_notifications'), {
+                    lastReadAt: notifState.lastReadAt,
+                    readIds: Array.from(notifState.readBookingIds).slice(-300),
+                    updatedAt: new Date().toISOString()
+                }, { merge: true }).catch(() => {});
+            }
+        }
+
         function isBookingUnreadInBell(booking) {
             if (!booking || !booking.id) return false;
+            if (notifState.hiddenBookingIds.has(booking.id)) return false;
             if (notifState.readBookingIds.has(booking.id)) return false;
             if (notifState.unreadBookingIds.has(booking.id)) return true;
             return getBookingSortTimestamp(booking) > notifState.lastReadAt;
@@ -1613,6 +1668,7 @@
         function triggerNewBookingNotification(booking) {
             if (!booking || !booking.id) return;
             notifState.readBookingIds.delete(booking.id);
+            notifState.hiddenBookingIds.delete(booking.id);
             notifState.unreadBookingIds.add(booking.id);
             playNotificationSound();
             renderAdminNotificationsList();
@@ -1624,32 +1680,37 @@
                 ? booking.slotLabels.join(', ')
                 : (booking.slots || []).join(', ');
             const coachText = booking.includeCoach ? ' • พร้อมโค้ช' : '';
+            const initialChar = (booking.customerName || 'ล').trim().charAt(0).toUpperCase();
 
             const card = document.createElement('div');
-            card.className = 'pointer-events-auto bg-white rounded-2xl shadow-2xl border border-slate-200 p-3.5 flex items-start gap-3 cursor-pointer hover:bg-slate-50 transition-all duration-300';
+            card.className = 'pointer-events-auto bg-white rounded-2xl shadow-2xl border border-slate-200/90 p-3.5 flex items-start gap-3 cursor-pointer hover:bg-slate-50 transition-all duration-300';
             card.onclick = () => {
                 card.remove();
                 window.openBookingFromNotification(booking.id);
             };
             card.innerHTML = `
                 <div class="relative shrink-0">
-                    <div class="w-11 h-11 rounded-full bg-emerald-600 text-white flex items-center justify-center text-lg shadow-sm">
-                        <i class="fa-solid fa-calendar-check"></i>
+                    <div class="w-12 h-12 rounded-full bg-gradient-to-br from-emerald-500 to-teal-700 text-white font-bold flex items-center justify-center text-base shadow-sm">
+                        ${initialChar}
                     </div>
-                    <span class="absolute -bottom-0.5 -right-0.5 w-4 h-4 rounded-full bg-blue-600 text-white text-[9px] flex items-center justify-center ring-2 ring-white">
-                        <i class="fa-solid fa-bell"></i>
+                    <span class="absolute -bottom-0.5 -right-0.5 w-5 h-5 rounded-full bg-blue-600 text-white text-[10px] flex items-center justify-center ring-2 ring-white shadow-xs">
+                        <i class="fa-solid fa-calendar-check"></i>
                     </span>
                 </div>
                 <div class="flex-grow min-w-0">
                     <div class="flex justify-between items-center gap-1">
-                        <span class="text-[11px] font-bold text-blue-600">รายการจองสนามใหม่!</span>
-                        <button type="button" onclick="event.stopPropagation(); this.closest('.pointer-events-auto').remove();" class="text-slate-400 hover:text-slate-600 p-0.5">
+                        <span class="text-[11px] font-bold text-blue-600">การจองสนามใหม่</span>
+                        <button type="button" onclick="event.stopPropagation(); this.closest('.pointer-events-auto').remove();" class="w-6 h-6 rounded-full hover:bg-slate-200 text-slate-400 hover:text-slate-600 flex items-center justify-center transition">
                             <i class="fa-solid fa-xmark text-xs"></i>
                         </button>
                     </div>
-                    <p class="text-xs font-bold text-slate-900 truncate">${booking.customerName || 'ลูกค้า'} (${booking.court || '-'}${coachText})</p>
-                    <p class="text-[11px] text-slate-600 truncate">${formatThaiShortDate(booking.date)} • ${slotText}</p>
-                    <p class="text-[11px] font-bold text-emerald-700 mt-0.5">+${Number(booking.totalPrice || 0).toLocaleString()} บาท (${booking.id})</p>
+                    <p class="text-xs text-slate-800 leading-snug line-clamp-2">
+                        <span class="font-bold text-slate-900">${booking.customerName || 'ลูกค้า'}</span> ได้จอง <span class="font-bold text-emerald-700">${booking.court || '-'}${coachText}</span> (${formatThaiShortDate(booking.date)} • ${slotText})
+                    </p>
+                    <div class="flex items-center justify-between mt-1">
+                        <span class="text-[11px] font-bold text-blue-600">เมื่อสักครู่</span>
+                        <span class="text-[11px] font-bold text-emerald-700">+${Number(booking.totalPrice || 0).toLocaleString()} ฿</span>
+                    </div>
                 </div>
             `;
             container.appendChild(card);
@@ -1657,7 +1718,7 @@
             setTimeout(() => {
                 card.classList.add('opacity-0', 'translate-y-2');
                 setTimeout(() => card.remove(), 300);
-            }, 8000);
+            }, 9000);
         }
 
         function getBookingSortTimestamp(b) {
@@ -1677,22 +1738,67 @@
             return 0;
         }
 
+        window.setNotifFilterTab = function(tab, e) {
+            if (e) e.stopPropagation();
+            notifState.filterTab = tab;
+            notifState.openMenuId = null;
+
+            const allBtn = document.getElementById('notif-tab-all');
+            const unreadBtn = document.getElementById('notif-tab-unread');
+            if (allBtn && unreadBtn) {
+                if (tab === 'all') {
+                    allBtn.className = 'px-3 py-1.5 rounded-full text-xs font-bold bg-blue-50 text-blue-600 transition';
+                    unreadBtn.className = 'px-3 py-1.5 rounded-full text-xs font-semibold text-slate-600 hover:bg-slate-100 transition';
+                } else {
+                    unreadBtn.className = 'px-3 py-1.5 rounded-full text-xs font-bold bg-blue-50 text-blue-600 transition';
+                    allBtn.className = 'px-3 py-1.5 rounded-full text-xs font-semibold text-slate-600 hover:bg-slate-100 transition';
+                }
+            }
+            renderAdminNotificationsList();
+        };
+
+        window.toggleNotifItemMenu = function(bookingId, e) {
+            if (e) e.stopPropagation();
+            notifState.openMenuId = (notifState.openMenuId === bookingId) ? null : bookingId;
+            renderAdminNotificationsList();
+        };
+
+        window.toggleSingleNotificationReadStatus = function(bookingId, e) {
+            if (e) e.stopPropagation();
+            const target = adminState.bookings.find(b => b.id === bookingId);
+            if (!target) return;
+
+            const currentlyUnread = isBookingUnreadInBell(target);
+            if (currentlyUnread) {
+                notifState.unreadBookingIds.delete(bookingId);
+                notifState.readBookingIds.add(bookingId);
+            } else {
+                notifState.readBookingIds.delete(bookingId);
+                notifState.unreadBookingIds.add(bookingId);
+            }
+            notifState.openMenuId = null;
+            saveOnlyReadIds();
+            renderAdminNotificationsList();
+        };
+
+        window.hideSingleNotification = function(bookingId, e) {
+            if (e) e.stopPropagation();
+            notifState.hiddenBookingIds.add(bookingId);
+            notifState.unreadBookingIds.delete(bookingId);
+            notifState.openMenuId = null;
+            saveOnlyReadIds();
+            renderAdminNotificationsList();
+            showToast('ซ่อนการแจ้งเตือนนี้แล้ว', 'info');
+        };
+
         function renderAdminNotificationsList() {
             const listEl = document.getElementById('admin-notif-list');
             const badgeEl = document.getElementById('admin-notif-badge');
             const unreadPill = document.getElementById('admin-notif-unread-pill');
             if (!listEl) return;
 
-            const recentBookings = [...adminState.bookings]
-                .sort((a, b) => {
-                    const aUnread = isBookingUnreadInBell(a) ? 1 : 0;
-                    const bUnread = isBookingUnreadInBell(b) ? 1 : 0;
-                    if (aUnread !== bUnread) return bUnread - aUnread;
-                    return getBookingSortTimestamp(b) - getBookingSortTimestamp(a);
-                })
-                .slice(0, 20);
-
-            const unreadCount = adminState.bookings.filter(b => isBookingUnreadInBell(b)).length;
+            const visibleBookings = adminState.bookings.filter(b => !notifState.hiddenBookingIds.has(b.id));
+            const unreadCount = visibleBookings.filter(b => isBookingUnreadInBell(b)).length;
 
             if (badgeEl) {
                 if (unreadCount > 0) {
@@ -1711,11 +1817,26 @@
                 }
             }
 
+            let recentBookings = [...visibleBookings]
+                .sort((a, b) => {
+                    const diff = getBookingSortTimestamp(b) - getBookingSortTimestamp(a);
+                    if (diff !== 0) return diff;
+                    return String(b.id || '').localeCompare(String(a.id || ''));
+                });
+
+            if (notifState.filterTab === 'unread') {
+                recentBookings = recentBookings.filter(b => isBookingUnreadInBell(b));
+            }
+            recentBookings = recentBookings.slice(0, 25);
+
             if (recentBookings.length === 0) {
+                const emptyText = notifState.filterTab === 'unread'
+                    ? 'ไม่มีการแจ้งเตือนที่ยังไม่ได้อ่าน'
+                    : 'ยังไม่มีการแจ้งเตือนการจองใหม่';
                 listEl.innerHTML = `
                     <div class="p-8 text-center text-slate-400 text-xs">
                         <i class="fa-regular fa-bell-slash text-2xl mb-2 block"></i>
-                        <span>ยังไม่มีการแจ้งเตือนการจองใหม่</span>
+                        <span>${emptyText}</span>
                     </div>
                 `;
                 return;
@@ -1723,18 +1844,52 @@
 
             listEl.innerHTML = recentBookings.map(b => {
                 const isUnread = isBookingUnreadInBell(b);
+                const isMenuOpen = notifState.openMenuId === b.id;
                 const slotText = (b.slotLabels && b.slotLabels.length > 0) ? b.slotLabels.join(', ') : (b.slots || []).join(', ');
+                const relTime = formatFacebookRelativeTime(getBookingSortTimestamp(b));
+                const initialChar = (b.customerName || 'ล').trim().charAt(0).toUpperCase();
+
                 return `
-                    <div onclick="openBookingFromNotification('${b.id}')" class="p-3.5 flex items-start gap-3 cursor-pointer transition ${isUnread ? 'bg-blue-50/70 hover:bg-blue-100/70' : 'bg-white hover:bg-slate-50'}">
-                        <div class="w-9 h-9 rounded-full ${isUnread ? 'bg-emerald-600 text-white' : 'bg-slate-100 text-slate-500'} flex items-center justify-center shrink-0 mt-0.5">
-                            <i class="fa-solid fa-table-tennis-paddle-ball text-xs"></i>
+                    <div onclick="openBookingFromNotification('${b.id}')" class="relative group p-2.5 rounded-xl flex items-start gap-3 cursor-pointer transition ${isUnread ? 'bg-blue-50/75 hover:bg-blue-100/75' : 'bg-white hover:bg-slate-100/80'}">
+                        <div class="relative shrink-0 mt-0.5">
+                            <div class="w-11 h-11 rounded-full ${isUnread ? 'bg-gradient-to-br from-emerald-500 to-teal-700 text-white' : 'bg-slate-200 text-slate-600'} font-bold flex items-center justify-center text-sm shadow-2xs">
+                                ${initialChar}
+                            </div>
+                            <span class="absolute -bottom-0.5 -right-0.5 w-5 h-5 rounded-full ${isUnread ? 'bg-blue-600 text-white' : 'bg-emerald-600 text-white'} text-[9px] flex items-center justify-center ring-2 ring-white">
+                                <i class="fa-solid fa-table-tennis-paddle-ball"></i>
+                            </span>
                         </div>
-                        <div class="flex-grow min-w-0">
-                            <p class="text-xs font-bold text-slate-900 truncate">${b.customerName || '-'} • <span class="text-emerald-700">${b.court || '-'}</span> ${b.includeCoach ? '<span class="text-amber-700">(พร้อมโค้ช)</span>' : ''}</p>
-                            <p class="text-[11px] text-slate-600 truncate">${formatThaiShortDate(b.date)} (${slotText})</p>
-                            <p class="text-[10px] font-mono text-slate-400 mt-0.5">${b.id} • ${Number(b.totalPrice || 0).toLocaleString()} บาท</p>
+
+                        <div class="flex-grow min-w-0 pr-1">
+                            <p class="text-xs text-slate-800 leading-snug">
+                                <span class="font-bold text-slate-900">${b.customerName || '-'}</span> จอง <span class="font-bold text-emerald-700">${b.court || '-'}</span> ${b.includeCoach ? '<span class="text-amber-700 font-semibold">(พร้อมโค้ช)</span>' : ''}
+                            </p>
+                            <p class="text-[11px] text-slate-600 truncate mt-0.5">${formatThaiShortDate(b.date)} • ${slotText}</p>
+                            <div class="flex items-center gap-2 mt-1">
+                                <span class="text-[11px] ${isUnread ? 'font-bold text-blue-600' : 'font-medium text-slate-400'}">${relTime}</span>
+                                <span class="text-[10px] font-mono text-slate-400">• ${Number(b.totalPrice || 0).toLocaleString()} ฿</span>
+                            </div>
                         </div>
-                        ${isUnread ? '<span class="w-2.5 h-2.5 rounded-full bg-blue-600 shrink-0 mt-2"></span>' : ''}
+
+                        <div class="flex items-center gap-1.5 shrink-0 self-center">
+                            <button type="button" onclick="toggleNotifItemMenu('${b.id}', event)" class="w-7 h-7 rounded-full bg-white/90 hover:bg-slate-200 border border-slate-200/80 text-slate-600 flex items-center justify-center transition shadow-2xs" title="ตัวเลือกเพิ่มเติม">
+                                <i class="fa-solid fa-ellipsis text-xs"></i>
+                            </button>
+                            <span class="w-2.5 h-2.5 rounded-full ${isUnread ? 'bg-blue-600' : 'bg-transparent'} shrink-0"></span>
+                        </div>
+
+                        ${isMenuOpen ? `
+                            <div onclick="event.stopPropagation()" class="absolute right-8 top-10 w-52 bg-white rounded-xl shadow-xl border border-slate-200 py-1.5 z-50 text-xs">
+                                <button type="button" onclick="toggleSingleNotificationReadStatus('${b.id}', event)" class="w-full px-3.5 py-2 text-left hover:bg-slate-100 flex items-center gap-2.5 font-medium text-slate-700 transition">
+                                    <i class="fa-solid ${isUnread ? 'fa-check text-emerald-600' : 'fa-circle-dot text-blue-600'} w-4 text-center"></i>
+                                    <span>${isUnread ? 'ทำเครื่องหมายว่าอ่านแล้ว' : 'ทำเครื่องหมายว่ายังไม่ได้อ่าน'}</span>
+                                </button>
+                                <button type="button" onclick="hideSingleNotification('${b.id}', event)" class="w-full px-3.5 py-2 text-left hover:bg-slate-100 flex items-center gap-2.5 font-medium text-rose-600 transition">
+                                    <i class="fa-regular fa-eye-slash w-4 text-center"></i>
+                                    <span>ซ่อนการแจ้งเตือนนี้</span>
+                                </button>
+                            </div>
+                        ` : ''}
                     </div>
                 `;
             }).join('');
@@ -1744,6 +1899,7 @@
             if (e) e.stopPropagation();
             const dropdown = document.getElementById('admin-notif-dropdown');
             if (!dropdown) return;
+            notifState.openMenuId = null;
             if (dropdown.classList.contains('hidden')) {
                 renderAdminNotificationsList();
                 dropdown.classList.remove('hidden');
@@ -1760,6 +1916,7 @@
                 if (bTs > maxTs) maxTs = bTs;
             });
             notifState.unreadBookingIds.clear();
+            notifState.openMenuId = null;
             updateLastReadTimestamp(maxTs);
             const popupBox = document.getElementById('fb-live-notif-container');
             if (popupBox) popupBox.innerHTML = '';
@@ -1768,11 +1925,11 @@
         };
 
         window.openBookingFromNotification = function(bookingId) {
-            const target = adminState.bookings.find(b => b.id === bookingId);
             notifState.unreadBookingIds.delete(bookingId);
             notifState.readBookingIds.add(bookingId);
-            const targetTs = target ? getBookingSortTimestamp(target) : notifState.lastReadAt;
-            updateLastReadTimestamp(Math.max(notifState.lastReadAt, targetTs));
+            notifState.openMenuId = null;
+            saveOnlyReadIds();
+            
             renderAdminNotificationsList();
             document.getElementById('admin-notif-dropdown')?.classList.add('hidden');
 
@@ -1868,6 +2025,7 @@
                     document.getElementById('chart-end-calendar-dropdown')?.classList.add('hidden');
                 }
                 if (notifWrapper && !notifWrapper.contains(e.target)) {
+                    notifState.openMenuId = null;
                     document.getElementById('admin-notif-dropdown')?.classList.add('hidden');
                 }
             });
