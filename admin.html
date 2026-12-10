@@ -1725,17 +1725,43 @@
             if (!b) return 0;
             if (b.createdAt) {
                 if (typeof b.createdAt === 'number') return b.createdAt;
-                if (typeof b.createdAt === 'object' && typeof b.createdAt.seconds === 'number') {
-                    return b.createdAt.seconds * 1000;
+                if (typeof b.createdAt === 'object') {
+                    if (typeof b.createdAt.seconds === 'number') {
+                        return (b.createdAt.seconds * 1000) + Math.floor((b.createdAt.nanoseconds || 0) / 1e6);
+                    }
+                    if (typeof b.createdAt.toMillis === 'function') {
+                        return b.createdAt.toMillis();
+                    }
                 }
                 const t = new Date(b.createdAt).getTime();
-                if (!isNaN(t)) return t;
+                if (!isNaN(t) && t > 0) return t;
+            }
+            if (b.updatedAt) {
+                const tu = new Date(b.updatedAt).getTime();
+                if (!isNaN(tu) && tu > 0) return tu;
             }
             if (b.date) {
                 const baseDate = new Date(b.date + 'T00:00:00').getTime();
                 if (!isNaN(baseDate)) return baseDate;
             }
             return 0;
+        }
+
+        function extractBookingIdNumericOrder(idStr) {
+            const digits = String(idStr || '').replace(/\D/g, '');
+            return digits ? Number(digits) : 0;
+        }
+
+        function compareNewestBookingsFirst(a, b) {
+            const tsA = getBookingSortTimestamp(a);
+            const tsB = getBookingSortTimestamp(b);
+            if (tsB !== tsA) return tsB - tsA;
+
+            const numA = extractBookingIdNumericOrder(a.id);
+            const numB = extractBookingIdNumericOrder(b.id);
+            if (numB !== numA) return numB - numA;
+
+            return String(b.id || '').localeCompare(String(a.id || ''));
         }
 
         window.setNotifFilterTab = function(tab, e) {
@@ -1818,11 +1844,7 @@
             }
 
             let recentBookings = [...visibleBookings]
-                .sort((a, b) => {
-                    const diff = getBookingSortTimestamp(b) - getBookingSortTimestamp(a);
-                    if (diff !== 0) return diff;
-                    return String(b.id || '').localeCompare(String(a.id || ''));
-                });
+                .sort(compareNewestBookingsFirst);
 
             if (notifState.filterTab === 'unread') {
                 recentBookings = recentBookings.filter(b => isBookingUnreadInBell(b));
@@ -3421,27 +3443,32 @@
                 annotated = annotated.filter(item => item.status !== 'completed');
             }
 
-            annotated.sort((a, b) => {
-                const aCompleted = a.status === 'completed';
-                const bCompleted = b.status === 'completed';
-                if (aCompleted !== bCompleted) {
-                    return aCompleted ? 1 : -1;
-                }
-                if (!aCompleted) {
-                    if (a.booking.date !== b.booking.date) {
-                        return a.booking.date.localeCompare(b.booking.date);
+            if (isViewingAllDates && !searchQuery) {
+                // เมื่อกด "ดูทั้งหมด" ให้เรียงคนที่กดจองล่าสุดอยู่บนสุดเสมอ
+                annotated.sort((a, b) => compareNewestBookingsFirst(a.booking, b.booking));
+            } else {
+                annotated.sort((a, b) => {
+                    const aCompleted = a.status === 'completed';
+                    const bCompleted = b.status === 'completed';
+                    if (aCompleted !== bCompleted) {
+                        return aCompleted ? 1 : -1;
                     }
-                    if (a.minStart !== b.minStart) {
-                        return a.minStart - b.minStart;
+                    if (!aCompleted) {
+                        if (a.booking.date !== b.booking.date) {
+                            return a.booking.date.localeCompare(b.booking.date);
+                        }
+                        if (a.minStart !== b.minStart) {
+                            return a.minStart - b.minStart;
+                        }
+                        return String(a.booking.court || '').localeCompare(String(b.booking.court || ''));
+                    } else {
+                        if (a.booking.date !== b.booking.date) {
+                            return b.booking.date.localeCompare(a.booking.date);
+                        }
+                        return b.minStart - a.minStart;
                     }
-                    return String(a.booking.court || '').localeCompare(String(b.booking.court || ''));
-                } else {
-                    if (a.booking.date !== b.booking.date) {
-                        return b.booking.date.localeCompare(a.booking.date);
-                    }
-                    return b.minStart - a.minStart;
-                }
-            });
+                });
+            }
 
             if (annotated.length === 0) {
                 container.innerHTML = `
