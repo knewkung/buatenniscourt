@@ -1236,7 +1236,7 @@
             }
         }
 
-        function applyBookingsSnapshotDocs(docsArray, isInitialLoad, knownBookingIds) {
+        function applyBookingsSnapshotDocs(docsArray, isInitialLoad, knownBookingIds, explicitAddedDocs = []) {
             const loaded = [];
             const newlyArrived = [];
             const readIds = getReadNotificationIds();
@@ -1251,6 +1251,15 @@
                 }
                 knownBookingIds.add(item.id);
             });
+
+            if (Array.isArray(explicitAddedDocs) && explicitAddedDocs.length > 0) {
+                explicitAddedDocs.forEach(item => {
+                    if (!newlyArrived.some(n => n.id === item.id)) {
+                        newlyArrived.push(item);
+                    }
+                    knownBookingIds.add(item.id);
+                });
+            }
 
             adminState.bookings = loaded;
             adminState.isInitialBookingsLoaded = true;
@@ -1484,8 +1493,15 @@
                         snapshot.forEach((docSnap) => {
                             docsArray.push({ id: docSnap.id, ...docSnap.data() });
                         });
-                        const treatAsInitial = isInitialBookingsSnapshot || (snapshot.metadata && snapshot.metadata.fromCache && knownBookingIds.size === 0);
-                        applyBookingsSnapshotDocs(docsArray, treatAsInitial, knownBookingIds);
+                        const addedDocs = [];
+                        if (!isInitialBookingsSnapshot) {
+                            snapshot.docChanges().forEach((change) => {
+                                if (change.type === 'added') {
+                                    addedDocs.push({ id: change.doc.id, ...change.doc.data() });
+                                }
+                            });
+                        }
+                        applyBookingsSnapshotDocs(docsArray, isInitialBookingsSnapshot, knownBookingIds, addedDocs);
                         if (!snapshot.metadata || !snapshot.metadata.fromCache || docsArray.length > 0) {
                             isInitialBookingsSnapshot = false;
                         }
@@ -1652,6 +1668,9 @@
 
         function getBookingSortTimestamp(b) {
             if (!b) return 0;
+            const idDigitsMatch = String(b.id || '').match(/(\d{6,})$/);
+            const idSeq = idDigitsMatch ? Number(idDigitsMatch[1]) : 0;
+
             if (b.createdAt) {
                 if (typeof b.createdAt === 'number') return b.createdAt;
                 if (typeof b.createdAt === 'object' && typeof b.createdAt.seconds === 'number') {
@@ -1662,11 +1681,10 @@
             }
             if (b.date) {
                 const baseDate = new Date(b.date + 'T00:00:00').getTime();
-                const idDigitsMatch = String(b.id || '').match(/(\d{6,})$/);
-                const tieBreaker = idDigitsMatch ? (Number(idDigitsMatch[1]) % 86400000) : 0;
+                const tieBreaker = idSeq ? (idSeq % 86400000) : 0;
                 if (!isNaN(baseDate)) return baseDate + tieBreaker;
             }
-            return 0;
+            return idSeq;
         }
 
         function renderAdminNotificationsList() {
@@ -3026,7 +3044,7 @@
             const today = getTodayStr();
 
             if (!startVal && !endVal) {
-                labelEl.textContent = 'กำลังแสดงรายการจองทั้งหมด (ทุกวัน)';
+                labelEl.textContent = 'กำลังแสดงรายการจองที่กำลังจะมาถึงทั้งหมด (ไม่รวมรายการที่เสร็จสิ้นแล้ว)';
             } else if (startVal === today && endVal === today) {
                 labelEl.textContent = `กำลังแสดงรายการจองวันนี้ (${formatThaiShortDate(today)})`;
             } else if (startVal === endVal) {
@@ -3250,8 +3268,9 @@
                 return { booking: b, ...info };
             });
 
-            const isViewingAllDates = !startVal && !endVal;
-            if (!searchQuery && !isViewingAllDates) {
+            // หากไม่ได้พิมพ์คำค้นหา ให้ซ่อนรายการที่เสร็จสิ้นไปแล้วเสมอ (รวมถึงตอนกดปุ่ม "ดูทั้งหมด")
+            // แต่หากพิมพ์คำค้นหาในช่องค้นหา จะค้นหาเจอและแสดงผลแม้เป็นรายการที่เสร็จสิ้นไปแล้ว
+            if (!searchQuery) {
                 annotated = annotated.filter(item => item.status !== 'completed');
             }
 
