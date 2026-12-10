@@ -1432,36 +1432,7 @@
                             if (adminState.isLoggedIn) renderLockedSlotsManager();
                         }
                     }, (err) => console.warn('Locked slots sync warning:', err));
-
-                    onSnapshot(usersCol, (snapshot) => {
-                        const loadedUsers = [];
-                        snapshot.forEach((docSnap) => {
-                            loadedUsers.push({ id: docSnap.id, ...docSnap.data() });
-                        });
-                        if (loadedUsers.length > 0) {
-                            const hasPrimary = loadedUsers.some(u => u.id === 'user-default-admin' || u.isPrimarySuperAdmin);
-                            if (!hasPrimary) {
-                                loadedUsers.unshift({ ...DEFAULT_SYSTEM_USERS[0] });
-                            }
-                            adminState.systemUsers = loadedUsers;
-                        } else {
-                            adminState.systemUsers = [...DEFAULT_SYSTEM_USERS];
-                        }
-                        try { localStorage.setItem(ADMIN_CACHE_KEYS.users, JSON.stringify(adminState.systemUsers)); } catch (e) {}
-                        if (adminState.isLoggedIn) {
-                            renderSystemUsersList();
-                            if (adminState.loggedInUser && !adminState.loggedInUser.isHiddenAdmin) {
-                                const updatedSelf = adminState.systemUsers.find(u => u.id === adminState.loggedInUser.id);
-                                if (updatedSelf) {
-                                    adminState.loggedInUser = updatedSelf;
-                                    saveAdminSession(updatedSelf);
-                                    applyRolePermissions();
-                                }
-                            }
-                        }
-                    }, (err) => console.warn('Admin users sync warning:', err));
-
-                    // ติดตามการจองแบบเรียลไทม์: ข้ามการโหลดครั้งแรก และแจ้งเตือนเฉพาะรายการใหม่ที่เพิ่มเข้ามาจริง
+                    // ติดตามการจองแบบเรียลไทม์ + ตรวจจับรายการใหม่จากรหัสการจอง (ID) ที่ยังไม่เคยเห็น
                     let isFirstBookingsSnapshot = true;
                     onSnapshot(bookingsCol, (snapshot) => {
                         if (snapshot.metadata && snapshot.metadata.fromCache && snapshot.empty) return;
@@ -1471,20 +1442,23 @@
                             docsArray.push({ id: docSnap.id, ...docSnap.data() });
                         });
 
-                        if (!isFirstBookingsSnapshot && adminState.isLoggedIn) {
-                            snapshot.docChanges().forEach((change) => {
-                                if (change.type === 'added') {
-                                    const newBooking = { id: change.doc.id, ...change.doc.data() };
-                                    const bTs = getBookingSortTimestamp(newBooking);
-                                    if (bTs > notifState.lastReadAt && !notifState.shownPopupIds.has(newBooking.id)) {
-                                        notifState.shownPopupIds.add(newBooking.id);
-                                        triggerNewBookingNotification(newBooking);
+                        if (isFirstBookingsSnapshot) {
+                            // บันทึก ID ทั้งหมดที่มีอยู่แล้วตอนเปิดหน้าเว็บ เพื่อไม่ให้เด้งเตือนรายการเก่า
+                            docsArray.forEach(d => notifState.knownBookingIds.add(d.id));
+                            isFirstBookingsSnapshot = false;
+                        } else {
+                            // ตรวจจับรายการจองใหม่ที่ยังไม่เคยอยู่ใน knownBookingIds
+                            docsArray.forEach(d => {
+                                if (!notifState.knownBookingIds.has(d.id)) {
+                                    notifState.knownBookingIds.add(d.id);
+                                    if (adminState.isLoggedIn && !notifState.shownPopupIds.has(d.id)) {
+                                        notifState.shownPopupIds.add(d.id);
+                                        triggerNewBookingNotification(d);
                                     }
                                 }
                             });
                         }
 
-                        isFirstBookingsSnapshot = false;
                         applyBookingsSnapshotDocs(docsArray);
                         updateSyncStatusBadge('online', 'ซิงค์เรียลไทม์');
 
@@ -1495,6 +1469,32 @@
                         console.error('Bookings sync error:', err);
                         updateSyncStatusBadge('error', 'การเชื่อมต่อขัดข้อง');
                     });
+
+                    // ระบบสำรอง (Fallback Polling ทุก 12 วินาที) เผื่อกรณี WebSocket/LongPolling บนมือถือหลุด
+                    setInterval(async () => {
+                        if (!adminState.isLoggedIn || !firebaseConfig) return;
+                        try {
+                            const baseUrl = `https://firestore.googleapis.com/v1/projects/${firebaseConfig.projectId}/databases/(default)/documents/artifacts/${appId}/public/data`;
+                            const keyParam = `?key=${encodeURIComponent(firebaseConfig.apiKey)}`;
+                            const latestDocs = await fetchAllBookingsRestPages(baseUrl, keyParam);
+                            if (latestDocs.length > 0 && notifState.knownBookingIds.size > 0) {
+                                let hasNew = false;
+                                latestDocs.forEach(d => {
+                                    if (!notifState.knownBookingIds.has(d.id)) {
+                                        notifState.knownBookingIds.add(d.id);
+                                        hasNew = true;
+                                        if (!notifState.shownPopupIds.has(d.id)) {
+                                            notifState.shownPopupIds.add(d.id);
+                                            triggerNewBookingNotification(d);
+                                        }
+                                    }
+                                });
+                                if (hasNew) {
+                                    applyBookingsSnapshotDocs(latestDocs);
+                                }
+                            }
+                        } catch (e) {}
+                    }, 12000);
                 };
 
                 attachRealtimeListeners();
@@ -1522,6 +1522,7 @@
         const NOTIF_LAST_READ_KEY = `${appId}_admin_notif_last_read_v2`;
         const notifState = {
             lastReadAt: Number(localStorage.getItem(NOTIF_LAST_READ_KEY) || 0),
+            knownBookingIds: new Set(),
             shownPopupIds: new Set()
         };
 
@@ -1709,7 +1710,8 @@
         };
 
         window.markAllNotificationsAsRead = function() {
-            let maxTs = Date.now();
+            // ใช้เวลาสูงสุดจากรายการจองที่มีอยู่จริง (ไม่ใช้ Date.now() เพื่อป้องกันนาฬิกาเครื่องไม่ตรงกัน)
+            let maxTs = notifState.lastReadAt;
             adminState.bookings.forEach(b => {
                 const bTs = getBookingSortTimestamp(b);
                 if (bTs > maxTs) maxTs = bTs;
