@@ -4,26 +4,6 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Admin Panel - BUA TENNIS COURT SANKAMPHEANG</title>
-    <!-- Early Inline Bootstrap: ยิงดึงข้อมูลจาก Firestore ทันทีตั้งแต่เสี้ยววินาทีแรกก่อนโหลด CSS/JS อื่น -->
-    <script>
-        window.__EARLY_ADMIN_PREFETCH__ = (function() {
-            const appId = typeof __app_id !== 'undefined' ? __app_id : 'bua-tennis-court';
-            const cfg = typeof __firebase_config !== 'undefined' ? JSON.parse(__firebase_config) : {
-                apiKey: "AIzaSyBDW89GBZa7VOIX_f7k7XARiuLQnNB4t7k",
-                projectId: "buatenniscourt-2290b"
-            };
-            const baseUrl = `https://firestore.googleapis.com/v1/projects/${cfg.projectId}/databases/(default)/documents/artifacts/${appId}/public/data`;
-            const keyParam = `?key=${encodeURIComponent(cfg.apiKey)}`;
-            const safeFetch = (url) => fetch(url, { cache: 'no-store' }).then(r => r.ok ? r.json() : null).catch(() => null);
-            return Promise.all([
-                safeFetch(`${baseUrl}/settings/payment${keyParam}`),
-                safeFetch(`${baseUrl}/settings/schedule${keyParam}`),
-                safeFetch(`${baseUrl}/settings/courts${keyParam}`),
-                safeFetch(`${baseUrl}/settings/locked_slots${keyParam}`),
-                safeFetch(`${baseUrl}/bookings${keyParam}&pageSize=1000`)
-            ]);
-        })();
-    </script>
     <!-- Preconnect เร่งความเร็วเชื่อมต่อฐานข้อมูลและ CDN สำหรับมือถือ/LINE -->
     <link rel="preconnect" href="https://firestore.googleapis.com" crossorigin>
     <link rel="preconnect" href="https://www.gstatic.com" crossorigin>
@@ -1228,56 +1208,15 @@
 
         function loadAdminCachedDataInstantly() {
             try {
-                const cPay = localStorage.getItem(ADMIN_CACHE_KEYS.payment);
-                if (cPay) {
-                    adminState.paymentSettings = { ...DEFAULT_SETTINGS, ...JSON.parse(cPay) };
-                }
-                const cSch = localStorage.getItem(ADMIN_CACHE_KEYS.schedule);
-                if (cSch) {
-                    const parsed = JSON.parse(cSch);
-                    if (Array.isArray(parsed) && parsed.length > 0) adminState.timeSlots = parsed;
-                }
-                const cCrt = localStorage.getItem(ADMIN_CACHE_KEYS.courts);
-                if (cCrt) {
-                    const parsed = JSON.parse(cCrt);
-                    if (Array.isArray(parsed) && parsed.length > 0) adminState.courts = normalizeAdminCourts(parsed);
-                }
-                const cLock = localStorage.getItem(ADMIN_CACHE_KEYS.lockedSlots);
-                if (cLock) {
-                    const parsed = JSON.parse(cLock);
-                    if (Array.isArray(parsed)) adminState.lockedSlots = parsed;
-                }
+                localStorage.removeItem(ADMIN_CACHE_KEYS.bookings);
                 const cUsers = localStorage.getItem(ADMIN_CACHE_KEYS.users);
                 if (cUsers) {
                     const parsed = JSON.parse(cUsers);
                     if (Array.isArray(parsed) && parsed.length > 0) adminState.systemUsers = parsed;
                 }
-                const cBk = localStorage.getItem(ADMIN_CACHE_KEYS.bookings);
-                if (cBk) {
-                    const parsed = JSON.parse(cBk);
-                    if (Array.isArray(parsed) && parsed.length > 0) {
-                        adminState.bookings = parsed;
-                        adminState.isInitialBookingsLoaded = true;
-                    }
-                }
             } catch (e) {
                 console.warn('Admin cache load skipped:', e);
             }
-        }
-
-        function saveBookingsCacheLightweight(docsArray) {
-            try {
-                // เก็บเฉพาะข้อมูลข้อความลงแคช (ตัดรูปสลิปขนาดใหญ่ออก) เพื่อให้บันทึกและอ่านได้ทันทีไม่เกินโควตา
-                const lightList = docsArray.slice(0, 300).map(b => {
-                    const copy = { ...b };
-                    if (copy.slipUrl && copy.slipUrl.length > 200) {
-                        copy.hasSlipCached = true;
-                        copy.slipUrl = '';
-                    }
-                    return copy;
-                });
-                localStorage.setItem(ADMIN_CACHE_KEYS.bookings, JSON.stringify(lightList));
-            } catch (e) {}
         }
 
         function updateSyncStatusBadge(status, labelText) {
@@ -1296,6 +1235,321 @@
             }
         }
 
+        function applyPaymentDocData(data) {
+            if (!data) return;
+            if (!data.qrCodeUrl || data.qrCodeUrl.startsWith('messageImage_')) {
+                data.qrCodeUrl = DEFAULT_QR;
+            }
+            adminState.paymentSettings = { ...DEFAULT_SETTINGS, ...data };
+            try { localStorage.setItem(ADMIN_CACHE_KEYS.payment, JSON.stringify(adminState.paymentSettings)); } catch (e) {}
+            if (adminState.isLoggedIn) {
+                populateSettingsForm();
+            }
+        }
+
+        function applyBookingsSnapshotDocs(docsArray) {
+            adminState.bookings = docsArray;
+            adminState.isInitialBookingsLoaded = true;
+
+            if (adminState.isLoggedIn) {
+                renderAdminBookingsList();
+                renderAdminNotificationsList();
+                renderAdminStatsAndCharts();
+                if (!document.getElementById('statement-modal').classList.contains('hidden')) {
+                    renderBankStatement();
+                }
+            }
+        }
+
+        function parseFirestoreRestValue(valObj) {
+            if (!valObj || typeof valObj !== 'object') return null;
+            if ('stringValue' in valObj) return valObj.stringValue;
+            if ('integerValue' in valObj) return Number(valObj.integerValue);
+            if ('doubleValue' in valObj) return Number(valObj.doubleValue);
+            if ('booleanValue' in valObj) return Boolean(valObj.booleanValue);
+            if ('nullValue' in valObj) return null;
+            if ('arrayValue' in valObj) {
+                return (valObj.arrayValue.values || []).map(parseFirestoreRestValue);
+            }
+            if ('mapValue' in valObj) {
+                const out = {};
+                const fields = valObj.mapValue.fields || {};
+                for (const k in fields) {
+                    out[k] = parseFirestoreRestValue(fields[k]);
+                }
+                return out;
+            }
+            return null;
+        }
+
+        function parseFirestoreRestDoc(restDoc) {
+            if (!restDoc || !restDoc.fields) return null;
+            const obj = {};
+            for (const k in restDoc.fields) {
+                obj[k] = parseFirestoreRestValue(restDoc.fields[k]);
+            }
+            if (restDoc.name) {
+                const parts = restDoc.name.split('/');
+                obj.id = parts[parts.length - 1];
+            }
+            return obj;
+        }
+
+        async function fetchAllBookingsRestPages(baseUrl, keyParam) {
+            let allDocs = [];
+            let pageToken = '';
+            do {
+                const tokenQuery = pageToken ? `&pageToken=${encodeURIComponent(pageToken)}` : '';
+                const res = await fetch(`${baseUrl}/bookings${keyParam}&pageSize=1000${tokenQuery}`, { cache: 'no-store' });
+                if (!res.ok) break;
+                const json = await res.json();
+                if (json && Array.isArray(json.documents)) {
+                    allDocs = allDocs.concat(json.documents.map(parseFirestoreRestDoc).filter(Boolean));
+                }
+                pageToken = (json && json.nextPageToken) ? json.nextPageToken : '';
+            } while (pageToken);
+            return allDocs;
+        }
+
+        async function fastRestBootstrapFetch() {
+            if (!firebaseConfig || !firebaseConfig.projectId || !firebaseConfig.apiKey) return;
+            const baseUrl = `https://firestore.googleapis.com/v1/projects/${firebaseConfig.projectId}/databases/(default)/documents/artifacts/${appId}/public/data`;
+            const keyParam = `?key=${encodeURIComponent(firebaseConfig.apiKey)}`;
+
+            await Promise.allSettled([
+                fetch(`${baseUrl}/settings/payment${keyParam}`, { cache: 'no-store' })
+                    .then(r => r.ok ? r.json() : null)
+                    .then(json => {
+                        const parsed = parseFirestoreRestDoc(json);
+                        if (parsed) applyPaymentDocData(parsed);
+                    }),
+                fetch(`${baseUrl}/settings/schedule${keyParam}`, { cache: 'no-store' })
+                    .then(r => r.ok ? r.json() : null)
+                    .then(json => {
+                        const parsed = parseFirestoreRestDoc(json);
+                        if (parsed && Array.isArray(parsed.slots) && parsed.slots.length > 0) {
+                            adminState.timeSlots = parsed.slots;
+                            try { localStorage.setItem(ADMIN_CACHE_KEYS.schedule, JSON.stringify(adminState.timeSlots)); } catch (e) {}
+                            if (adminState.isLoggedIn) renderSlotsEditor();
+                        }
+                    }),
+                fetch(`${baseUrl}/settings/courts${keyParam}`, { cache: 'no-store' })
+                    .then(r => r.ok ? r.json() : null)
+                    .then(json => {
+                        const parsed = parseFirestoreRestDoc(json);
+                        if (parsed && Array.isArray(parsed.courts) && parsed.courts.length > 0) {
+                            adminState.courts = normalizeAdminCourts(parsed.courts);
+                            try { localStorage.setItem(ADMIN_CACHE_KEYS.courts, JSON.stringify(adminState.courts)); } catch (e) {}
+                            if (adminState.isLoggedIn) renderCourtsEditor();
+                        }
+                    }),
+                fetch(`${baseUrl}/settings/locked_slots${keyParam}`, { cache: 'no-store' })
+                    .then(r => r.ok ? r.json() : null)
+                    .then(json => {
+                        const parsed = parseFirestoreRestDoc(json);
+                        if (parsed && Array.isArray(parsed.items)) {
+                            adminState.lockedSlots = parsed.items;
+                            try { localStorage.setItem(ADMIN_CACHE_KEYS.lockedSlots, JSON.stringify(adminState.lockedSlots)); } catch (e) {}
+                            if (adminState.isLoggedIn) renderLockedSlotsManager();
+                        }
+                    }),
+                fetchAllBookingsRestPages(baseUrl, keyParam)
+                    .then(docsArray => {
+                        applyBookingsSnapshotDocs(docsArray);
+                        updateSyncStatusBadge('online', 'ซิงค์เรียลไทม์');
+                    })
+                    .catch(() => {
+                        adminState.isInitialBookingsLoaded = true;
+                        if (adminState.isLoggedIn) renderAdminBookingsList();
+                    })
+            ]);
+        }
+
+        const startAdminCloudSync = function() {
+            if (!firebaseConfig) return;
+            try {
+                updateSyncStatusBadge('online', 'ซิงค์เรียลไทม์');
+
+                const app = initializeApp(firebaseConfig);
+                try {
+                    db = initializeFirestore(app, {
+                        localCache: memoryLocalCache(),
+                        experimentalForceLongPolling: true
+                    });
+                } catch (e) {
+                    db = getFirestore(app);
+                }
+                auth = getAuth(app);
+
+                fastRestBootstrapFetch();
+
+                const attachRealtimeListeners = () => {
+                    const settingsRef = doc(db, 'artifacts', appId, 'public', 'data', 'settings', 'payment');
+                    const scheduleRef = doc(db, 'artifacts', appId, 'public', 'data', 'settings', 'schedule');
+                    const courtsRef = doc(db, 'artifacts', appId, 'public', 'data', 'settings', 'courts');
+                    const lockedSlotsRef = doc(db, 'artifacts', appId, 'public', 'data', 'settings', 'locked_slots');
+                    const notifStateRef = doc(db, 'artifacts', appId, 'public', 'data', 'settings', 'admin_notifications');
+                    const usersCol = collection(db, 'artifacts', appId, 'public', 'data', 'admin_users');
+                    const bookingsCol = collection(db, 'artifacts', appId, 'public', 'data', 'bookings');
+
+                    onSnapshot(settingsRef, (snap) => {
+                        if (snap.exists()) {
+                            applyPaymentDocData(snap.data());
+                        }
+                    }, (err) => console.warn('Payment sync warning:', err));
+
+                    onSnapshot(scheduleRef, (snap) => {
+                        if (snap.exists() && Array.isArray(snap.data().slots) && snap.data().slots.length > 0) {
+                            adminState.timeSlots = snap.data().slots;
+                            try { localStorage.setItem(ADMIN_CACHE_KEYS.schedule, JSON.stringify(adminState.timeSlots)); } catch (e) {}
+                            if (adminState.isLoggedIn) {
+                                renderSlotsEditor();
+                                renderLockedSlotsManager();
+                            }
+                        }
+                    }, (err) => console.warn('Schedule sync warning:', err));
+
+                    onSnapshot(courtsRef, (snap) => {
+                        if (snap.exists() && Array.isArray(snap.data().courts) && snap.data().courts.length > 0) {
+                            adminState.courts = normalizeAdminCourts(snap.data().courts);
+                            try { localStorage.setItem(ADMIN_CACHE_KEYS.courts, JSON.stringify(adminState.courts)); } catch (e) {}
+                            if (adminState.isLoggedIn) {
+                                renderCourtsEditor();
+                                renderLockedSlotsManager();
+                            }
+                        }
+                    }, (err) => console.warn('Courts sync warning:', err));
+
+                    onSnapshot(notifStateRef, (snap) => {
+                        if (snap.exists()) {
+                            const data = snap.data();
+                            const cloudLastReadAt = Number(data.lastReadAt || 0);
+                            if (cloudLastReadAt > notifState.lastReadAt) {
+                                notifState.lastReadAt = cloudLastReadAt;
+                                try { localStorage.setItem(NOTIF_LAST_READ_KEY, String(cloudLastReadAt)); } catch (e) {}
+                            }
+                            if (Array.isArray(data.readIds)) {
+                                data.readIds.forEach(id => {
+                                    notifState.readBookingIds.add(id);
+                                    notifState.unreadBookingIds.delete(id);
+                                });
+                                saveReadIdsToLocal();
+                            }
+                            if (adminState.isLoggedIn) {
+                                renderAdminNotificationsList();
+                            }
+                        }
+                    }, (err) => console.warn('Notif state sync warning:', err));
+
+                    onSnapshot(lockedSlotsRef, (snap) => {
+                        if (snap.exists() && Array.isArray(snap.data().items)) {
+                            adminState.lockedSlots = snap.data().items;
+                            try { localStorage.setItem(ADMIN_CACHE_KEYS.lockedSlots, JSON.stringify(adminState.lockedSlots)); } catch (e) {}
+                            if (adminState.isLoggedIn) renderLockedSlotsManager();
+                        }
+                    }, (err) => console.warn('Locked slots sync warning:', err));
+
+                    onSnapshot(usersCol, (snapshot) => {
+                        const cloudUsers = [];
+                        snapshot.forEach(docSnap => {
+                            cloudUsers.push({ id: docSnap.id, ...docSnap.data() });
+                        });
+                        if (cloudUsers.length > 0) {
+                            const merged = [...DEFAULT_SYSTEM_USERS];
+                            cloudUsers.forEach(cu => {
+                                const idx = merged.findIndex(m => m.id === cu.id);
+                                if (idx !== -1) merged[idx] = { ...merged[idx], ...cu };
+                                else merged.push(cu);
+                            });
+                            adminState.systemUsers = merged;
+                            try { localStorage.setItem(ADMIN_CACHE_KEYS.users, JSON.stringify(adminState.systemUsers)); } catch (e) {}
+                            if (adminState.isLoggedIn) renderSystemUsersList();
+                        }
+                    }, (err) => console.warn('Users sync warning:', err));
+
+                    let isFirstBookingsSnapshot = true;
+                    onSnapshot(bookingsCol, (snapshot) => {
+                        if (snapshot.metadata && snapshot.metadata.fromCache && snapshot.empty) return;
+
+                        const docsArray = [];
+                        snapshot.forEach((docSnap) => {
+                            docsArray.push({ id: docSnap.id, ...docSnap.data() });
+                        });
+
+                        if (isFirstBookingsSnapshot) {
+                            docsArray.forEach(d => notifState.knownBookingIds.add(d.id));
+                            isFirstBookingsSnapshot = false;
+                        } else {
+                            docsArray.forEach(d => {
+                                if (!notifState.knownBookingIds.has(d.id)) {
+                                    notifState.knownBookingIds.add(d.id);
+                                    if (adminState.isLoggedIn && !notifState.shownPopupIds.has(d.id)) {
+                                        notifState.shownPopupIds.add(d.id);
+                                        triggerNewBookingNotification(d);
+                                    }
+                                }
+                            });
+                        }
+
+                        applyBookingsSnapshotDocs(docsArray);
+                        updateSyncStatusBadge('online', 'ซิงค์เรียลไทม์');
+
+                        if (adminState.isLoggedIn) {
+                            runAutoSlipCleanup();
+                        }
+                    }, (err) => {
+                        console.error('Bookings sync error:', err);
+                        updateSyncStatusBadge('error', 'การเชื่อมต่อขัดข้อง');
+                    });
+
+                    setInterval(async () => {
+                        if (!adminState.isLoggedIn || !firebaseConfig) return;
+                        try {
+                            const baseUrl = `https://firestore.googleapis.com/v1/projects/${firebaseConfig.projectId}/databases/(default)/documents/artifacts/${appId}/public/data`;
+                            const keyParam = `?key=${encodeURIComponent(firebaseConfig.apiKey)}`;
+                            const latestDocs = await fetchAllBookingsRestPages(baseUrl, keyParam);
+                            if (latestDocs.length > 0 && notifState.knownBookingIds.size > 0) {
+                                let hasNew = false;
+                                latestDocs.forEach(d => {
+                                    if (!notifState.knownBookingIds.has(d.id)) {
+                                        notifState.knownBookingIds.add(d.id);
+                                        hasNew = true;
+                                        if (!notifState.shownPopupIds.has(d.id)) {
+                                            notifState.shownPopupIds.add(d.id);
+                                            triggerNewBookingNotification(d);
+                                        }
+                                    }
+                                });
+                                if (hasNew) {
+                                    applyBookingsSnapshotDocs(latestDocs);
+                                }
+                            }
+                        } catch (e) {}
+                    }, 12000);
+                };
+
+                attachRealtimeListeners();
+
+                const authPromise = (typeof __initial_auth_token !== 'undefined' && __initial_auth_token)
+                    ? signInWithCustomToken(auth, __initial_auth_token)
+                    : signInAnonymously(auth);
+
+                authPromise
+                    .then(cred => {
+                        currentUser = cred.user;
+                        if (adminState.isLoggedIn) runAutoSlipCleanup();
+                    })
+                    .catch(err => {
+                        console.warn('Auth warning:', err);
+                    });
+
+            } catch (err) {
+                console.error('Firebase init error:', err);
+                updateSyncStatusBadge('error', 'เชื่อมต่อไม่สำเร็จ');
+            }
+        };
+
+        // --- NEW RELIABLE REALTIME NOTIFICATION SYSTEM (FACEBOOK STYLE) ---
         const NOTIF_LAST_READ_KEY = `${appId}_admin_notif_last_read_v2`;
         const NOTIF_READ_IDS_KEY = `${appId}_admin_notif_read_ids_v2`;
         const NOTIF_HIDDEN_IDS_KEY = `${appId}_admin_notif_hidden_ids_v2`;
@@ -1973,335 +2227,6 @@
                 }
             }
         }
-
-        function applyPaymentDocData(data) {
-            if (!data) return;
-            if (!data.qrCodeUrl || data.qrCodeUrl.startsWith('messageImage_')) {
-                data.qrCodeUrl = DEFAULT_QR;
-            }
-            adminState.paymentSettings = { ...DEFAULT_SETTINGS, ...data };
-            try { localStorage.setItem(ADMIN_CACHE_KEYS.payment, JSON.stringify(adminState.paymentSettings)); } catch (e) {}
-            if (adminState.isLoggedIn) {
-                populateSettingsForm();
-            }
-        }
-
-        function applyBookingsSnapshotDocs(docsArray) {
-            adminState.bookings = docsArray;
-            adminState.isInitialBookingsLoaded = true;
-            saveBookingsCacheLightweight(docsArray);
-
-            if (adminState.isLoggedIn) {
-                renderAdminBookingsList();
-                renderAdminNotificationsList();
-                renderAdminStatsAndCharts();
-                if (!document.getElementById('statement-modal').classList.contains('hidden')) {
-                    renderBankStatement();
-                }
-            }
-        }
-
-        function parseFirestoreRestValue(valObj) {
-            if (!valObj || typeof valObj !== 'object') return null;
-            if ('stringValue' in valObj) return valObj.stringValue;
-            if ('integerValue' in valObj) return Number(valObj.integerValue);
-            if ('doubleValue' in valObj) return Number(valObj.doubleValue);
-            if ('booleanValue' in valObj) return Boolean(valObj.booleanValue);
-            if ('nullValue' in valObj) return null;
-            if ('arrayValue' in valObj) {
-                return (valObj.arrayValue.values || []).map(parseFirestoreRestValue);
-            }
-            if ('mapValue' in valObj) {
-                const out = {};
-                const fields = valObj.mapValue.fields || {};
-                for (const k in fields) {
-                    out[k] = parseFirestoreRestValue(fields[k]);
-                }
-                return out;
-            }
-            return null;
-        }
-
-        function parseFirestoreRestDoc(restDoc) {
-            if (!restDoc || !restDoc.fields) return null;
-            const obj = {};
-            for (const k in restDoc.fields) {
-                obj[k] = parseFirestoreRestValue(restDoc.fields[k]);
-            }
-            if (restDoc.name) {
-                const parts = restDoc.name.split('/');
-                obj.id = parts[parts.length - 1];
-            }
-            return obj;
-        }
-
-        async function fetchAllBookingsRestPages(baseUrl, keyParam) {
-            let allDocs = [];
-            let pageToken = '';
-            do {
-                const tokenQuery = pageToken ? `&pageToken=${encodeURIComponent(pageToken)}` : '';
-                const res = await fetch(`${baseUrl}/bookings${keyParam}&pageSize=1000${tokenQuery}`, { cache: 'no-store' });
-                if (!res.ok) break;
-                const json = await res.json();
-                if (json && Array.isArray(json.documents)) {
-                    allDocs = allDocs.concat(json.documents.map(parseFirestoreRestDoc).filter(Boolean));
-                }
-                pageToken = (json && json.nextPageToken) ? json.nextPageToken : '';
-            } while (pageToken);
-            return allDocs;
-        }
-
-        async function fastRestBootstrapFetch() {
-            if (!firebaseConfig || !firebaseConfig.projectId || !firebaseConfig.apiKey) return;
-            const baseUrl = `https://firestore.googleapis.com/v1/projects/${firebaseConfig.projectId}/databases/(default)/documents/artifacts/${appId}/public/data`;
-            const keyParam = `?key=${encodeURIComponent(firebaseConfig.apiKey)}`;
-
-            if (window.__EARLY_ADMIN_PREFETCH__) {
-                try {
-                    const [payJson, schJson, crtJson, lockJson, bkJson] = await window.__EARLY_ADMIN_PREFETCH__;
-                    window.__EARLY_ADMIN_PREFETCH__ = null;
-
-                    const payDoc = parseFirestoreRestDoc(payJson);
-                    if (payDoc) applyPaymentDocData(payDoc);
-
-                    const schDoc = parseFirestoreRestDoc(schJson);
-                    if (schDoc && Array.isArray(schDoc.slots) && schDoc.slots.length > 0) {
-                        adminState.timeSlots = schDoc.slots;
-                        try { localStorage.setItem(ADMIN_CACHE_KEYS.schedule, JSON.stringify(adminState.timeSlots)); } catch (e) {}
-                        if (adminState.isLoggedIn) renderSlotsEditor();
-                    }
-
-                    const crtDoc = parseFirestoreRestDoc(crtJson);
-                    if (crtDoc && Array.isArray(crtDoc.courts) && crtDoc.courts.length > 0) {
-                        adminState.courts = normalizeAdminCourts(crtDoc.courts);
-                        try { localStorage.setItem(ADMIN_CACHE_KEYS.courts, JSON.stringify(adminState.courts)); } catch (e) {}
-                        if (adminState.isLoggedIn) renderCourtsEditor();
-                    }
-
-                    const lockDoc = parseFirestoreRestDoc(lockJson);
-                    if (lockDoc && Array.isArray(lockDoc.items)) {
-                        adminState.lockedSlots = lockDoc.items;
-                        try { localStorage.setItem(ADMIN_CACHE_KEYS.lockedSlots, JSON.stringify(adminState.lockedSlots)); } catch (e) {}
-                        if (adminState.isLoggedIn) renderLockedSlotsManager();
-                    }
-
-                    if (bkJson && Array.isArray(bkJson.documents)) {
-                        let initialDocs = bkJson.documents.map(parseFirestoreRestDoc).filter(Boolean);
-                        applyBookingsSnapshotDocs(initialDocs);
-                        updateSyncStatusBadge('online', 'ซิงค์เรียลไทม์');
-                        if (bkJson.nextPageToken) {
-                            fetchAllBookingsRestPages(baseUrl, keyParam).then(allDocs => {
-                                if (allDocs.length > 0) applyBookingsSnapshotDocs(allDocs);
-                            }).catch(() => {});
-                        }
-                        return;
-                    }
-                } catch (e) {}
-            }
-
-            await Promise.allSettled([
-                fetch(`${baseUrl}/settings/payment${keyParam}`, { cache: 'no-store' })
-                    .then(r => r.ok ? r.json() : null)
-                    .then(json => {
-                        const parsed = parseFirestoreRestDoc(json);
-                        if (parsed) applyPaymentDocData(parsed);
-                    }),
-                fetch(`${baseUrl}/settings/schedule${keyParam}`, { cache: 'no-store' })
-                    .then(r => r.ok ? r.json() : null)
-                    .then(json => {
-                        const parsed = parseFirestoreRestDoc(json);
-                        if (parsed && Array.isArray(parsed.slots) && parsed.slots.length > 0) {
-                            adminState.timeSlots = parsed.slots;
-                            try { localStorage.setItem(ADMIN_CACHE_KEYS.schedule, JSON.stringify(adminState.timeSlots)); } catch (e) {}
-                            if (adminState.isLoggedIn) renderSlotsEditor();
-                        }
-                    }),
-                fetch(`${baseUrl}/settings/courts${keyParam}`, { cache: 'no-store' })
-                    .then(r => r.ok ? r.json() : null)
-                    .then(json => {
-                        const parsed = parseFirestoreRestDoc(json);
-                        if (parsed && Array.isArray(parsed.courts) && parsed.courts.length > 0) {
-                            adminState.courts = normalizeAdminCourts(parsed.courts);
-                            try { localStorage.setItem(ADMIN_CACHE_KEYS.courts, JSON.stringify(adminState.courts)); } catch (e) {}
-                            if (adminState.isLoggedIn) renderCourtsEditor();
-                        }
-                    }),
-                fetch(`${baseUrl}/settings/locked_slots${keyParam}`, { cache: 'no-store' })
-                    .then(r => r.ok ? r.json() : null)
-                    .then(json => {
-                        const parsed = parseFirestoreRestDoc(json);
-                        if (parsed && Array.isArray(parsed.items)) {
-                            adminState.lockedSlots = parsed.items;
-                            try { localStorage.setItem(ADMIN_CACHE_KEYS.lockedSlots, JSON.stringify(adminState.lockedSlots)); } catch (e) {}
-                            if (adminState.isLoggedIn) renderLockedSlotsManager();
-                        }
-                    }),
-                fetchAllBookingsRestPages(baseUrl, keyParam)
-                    .then(docsArray => {
-                        applyBookingsSnapshotDocs(docsArray);
-                        updateSyncStatusBadge('online', 'ซิงค์เรียลไทม์');
-                    })
-                    .catch(() => {
-                        adminState.isInitialBookingsLoaded = true;
-                        if (adminState.isLoggedIn) renderAdminBookingsList();
-                    })
-            ]);
-        }
-
-        const startAdminCloudSync = function() {
-            if (!firebaseConfig) return;
-            try {
-                updateSyncStatusBadge('online', 'ซิงค์เรียลไทม์');
-
-                const app = initializeApp(firebaseConfig);
-                try {
-                    db = initializeFirestore(app, {
-                        localCache: memoryLocalCache(),
-                        experimentalForceLongPolling: true
-                    });
-                } catch (e) {
-                    db = getFirestore(app);
-                }
-                auth = getAuth(app);
-
-                fastRestBootstrapFetch();
-
-                const attachRealtimeListeners = () => {
-                    const settingsRef = doc(db, 'artifacts', appId, 'public', 'data', 'settings', 'payment');
-                    const scheduleRef = doc(db, 'artifacts', appId, 'public', 'data', 'settings', 'schedule');
-                    const courtsRef = doc(db, 'artifacts', appId, 'public', 'data', 'settings', 'courts');
-                    const lockedSlotsRef = doc(db, 'artifacts', appId, 'public', 'data', 'settings', 'locked_slots');
-                    const notifStateRef = doc(db, 'artifacts', appId, 'public', 'data', 'settings', 'admin_notifications');
-                    const usersCol = collection(db, 'artifacts', appId, 'public', 'data', 'admin_users');
-                    const bookingsCol = collection(db, 'artifacts', appId, 'public', 'data', 'bookings');
-
-                    onSnapshot(settingsRef, (snap) => {
-                        if (snap.exists()) {
-                            applyPaymentDocData(snap.data());
-                        }
-                    }, (err) => console.warn('Payment sync warning:', err));
-
-                    onSnapshot(scheduleRef, (snap) => {
-                        if (snap.exists() && Array.isArray(snap.data().slots) && snap.data().slots.length > 0) {
-                            adminState.timeSlots = snap.data().slots;
-                            try { localStorage.setItem(ADMIN_CACHE_KEYS.schedule, JSON.stringify(adminState.timeSlots)); } catch (e) {}
-                            if (adminState.isLoggedIn) {
-                                renderSlotsEditor();
-                                renderLockedSlotsManager();
-                            }
-                        }
-                    }, (err) => console.warn('Schedule sync warning:', err));
-
-                    onSnapshot(courtsRef, (snap) => {
-                        if (snap.exists() && Array.isArray(snap.data().courts) && snap.data().courts.length > 0) {
-                            adminState.courts = normalizeAdminCourts(snap.data().courts);
-                            try { localStorage.setItem(ADMIN_CACHE_KEYS.courts, JSON.stringify(adminState.courts)); } catch (e) {}
-                            if (adminState.isLoggedIn) {
-                                renderCourtsEditor();
-                                renderLockedSlotsManager();
-                            }
-                        }
-                    }, (err) => console.warn('Courts sync warning:', err));
-
-                    onSnapshot(notifStateRef, (snap) => {
-                        if (snap.exists()) {
-                            const data = snap.data();
-                            const cloudLastReadAt = Number(data.lastReadAt || 0);
-                            if (cloudLastReadAt > notifState.lastReadAt) {
-                                notifState.lastReadAt = cloudLastReadAt;
-                                try { localStorage.setItem(NOTIF_LAST_READ_KEY, String(cloudLastReadAt)); } catch (e) {}
-                            }
-                            if (Array.isArray(data.readIds)) {
-                                data.readIds.forEach(id => {
-                                    notifState.readBookingIds.add(id);
-                                    notifState.unreadBookingIds.delete(id);
-                                });
-                                saveReadIdsToLocal();
-                            }
-                            if (adminState.isLoggedIn) {
-                                renderAdminNotificationsList();
-                            }
-                        }
-                    }, (err) => console.warn('Notif state sync warning:', err));
-
-                    onSnapshot(lockedSlotsRef, (snap) => {
-                        if (snap.exists() && Array.isArray(snap.data().items)) {
-                            adminState.lockedSlots = snap.data().items;
-                            try { localStorage.setItem(ADMIN_CACHE_KEYS.lockedSlots, JSON.stringify(adminState.lockedSlots)); } catch (e) {}
-                            if (adminState.isLoggedIn) renderLockedSlotsManager();
-                        }
-                    }, (err) => console.warn('Locked slots sync warning:', err));
-
-                    onSnapshot(usersCol, (snapshot) => {
-                        if (snapshot.empty) return;
-                        const loadedUsers = [];
-                        snapshot.forEach(docSnap => {
-                            loadedUsers.push({ id: docSnap.id, ...docSnap.data() });
-                        });
-                        if (!loadedUsers.some(u => u.id === 'user-default-admin')) {
-                            loadedUsers.unshift(DEFAULT_SYSTEM_USERS[0]);
-                        }
-                        adminState.systemUsers = loadedUsers;
-                        try { localStorage.setItem(ADMIN_CACHE_KEYS.users, JSON.stringify(loadedUsers)); } catch (e) {}
-                        if (adminState.isLoggedIn) renderSystemUsersList();
-                    }, (err) => console.warn('Users sync warning:', err));
-
-                    let isFirstBookingsSnapshot = true;
-                    onSnapshot(bookingsCol, (snapshot) => {
-                        if (snapshot.metadata && snapshot.metadata.fromCache && snapshot.empty) return;
-
-                        const docsArray = [];
-                        snapshot.forEach((docSnap) => {
-                            docsArray.push({ id: docSnap.id, ...docSnap.data() });
-                        });
-
-                        if (isFirstBookingsSnapshot) {
-                            docsArray.forEach(d => notifState.knownBookingIds.add(d.id));
-                            isFirstBookingsSnapshot = false;
-                        } else {
-                            docsArray.forEach(d => {
-                                if (!notifState.knownBookingIds.has(d.id)) {
-                                    notifState.knownBookingIds.add(d.id);
-                                    if (adminState.isLoggedIn && !notifState.shownPopupIds.has(d.id)) {
-                                        notifState.shownPopupIds.add(d.id);
-                                        triggerNewBookingNotification(d);
-                                    }
-                                }
-                            });
-                        }
-
-                        applyBookingsSnapshotDocs(docsArray);
-                        updateSyncStatusBadge('online', 'ซิงค์เรียลไทม์');
-
-                        if (adminState.isLoggedIn) {
-                            runAutoSlipCleanup();
-                        }
-                    }, (err) => {
-                        console.error('Bookings sync error:', err);
-                        updateSyncStatusBadge('error', 'การเชื่อมต่อขัดข้อง');
-                    });
-                };
-
-                attachRealtimeListeners();
-
-                const authPromise = (typeof __initial_auth_token !== 'undefined' && __initial_auth_token)
-                    ? signInWithCustomToken(auth, __initial_auth_token)
-                    : signInAnonymously(auth);
-
-                authPromise
-                    .then(cred => {
-                        currentUser = cred.user;
-                        if (adminState.isLoggedIn) runAutoSlipCleanup();
-                    })
-                    .catch(err => {
-                        console.warn('Auth warning:', err);
-                    });
-
-            } catch (err) {
-                console.error('Firebase init error:', err);
-                updateSyncStatusBadge('error', 'เชื่อมต่อไม่สำเร็จ');
-            }
-        };
 
         // --- LOGO, BANNER & PAYMENT SETTINGS HANDLERS ---
         window.handleAdminLogoUpload = function(event) {
@@ -3558,7 +3483,7 @@
             container.innerHTML = annotated.map(({ booking: b, status }) => {
                 const slotText = (b.slotLabels && b.slotLabels.length > 0) ? b.slotLabels.join(', ') : (b.slots || []).join(', ');
                 const slipSrc = b.slipUrl || b.slipImage || b.slip || b.paymentSlip || '';
-                const hasSlip = Boolean((slipSrc && String(slipSrc).trim().length > 10) || b.hasSlipCached);
+                const hasSlip = Boolean(slipSrc && String(slipSrc).trim().length > 10);
                 const cleanNote = (b.note !== undefined && b.note !== null) ? String(b.note).trim() : '';
                 const hasValidNote = cleanNote !== '' && cleanNote !== '-';
                 const hoursLen = (b.slots && b.slots.length) || 0;
