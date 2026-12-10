@@ -490,7 +490,7 @@
                     <div id="admin-notif-wrapper" class="hidden relative">
                         <button type="button" onclick="toggleAdminNotifDropdown(event)" class="relative w-10 h-10 rounded-full bg-slate-800 hover:bg-slate-700 text-slate-200 hover:text-white flex items-center justify-center transition border border-slate-700 cursor-pointer" title="การแจ้งเตือนการจองใหม่">
                             <i class="fa-solid fa-bell text-base"></i>
-                            <span id="admin-notif-badge" class="hidden absolute -top-1 -right-1 min-w-[20px] h-5 px-1.5 rounded-full bg-rose-600 text-white text-[11px] font-bold flex items-center justify-center shadow-md ring-2 ring-slate-900">0</span>
+                            <span id="admin-notif-badge" class="hidden absolute -top-1.5 -right-1.5 min-w-[20px] h-5 px-1.5 rounded-full bg-rose-600 text-white text-[11px] font-bold items-center justify-center shadow-md ring-2 ring-slate-900 z-10">0</span>
                         </button>
 
                         <!-- Dropdown Panel -->
@@ -1242,19 +1242,25 @@
             const readIds = getReadNotificationIds();
             const readBeforeTs = getNotificationsReadBeforeTimestamp();
 
+            const checkAlreadyRead = (item) => {
+                if (!item || !item.id) return true;
+                if (readIds.has(item.id)) return true;
+                const itemTs = getBookingSortTimestamp(item);
+                if (readBeforeTs > 0 && itemTs > 0 && itemTs <= readBeforeTs) return true;
+                return false;
+            };
+
             docsArray.forEach((item) => {
                 loaded.push(item);
-                const itemTs = getBookingSortTimestamp(item);
-                const isAlreadyRead = readIds.has(item.id) || (readBeforeTs > 0 && itemTs > 0 && itemTs <= readBeforeTs);
-                if (!isInitialLoad && !knownBookingIds.has(item.id) && !isAlreadyRead) {
+                if (!isInitialLoad && !knownBookingIds.has(item.id) && !checkAlreadyRead(item)) {
                     newlyArrived.push(item);
                 }
                 knownBookingIds.add(item.id);
             });
 
-            if (Array.isArray(explicitAddedDocs) && explicitAddedDocs.length > 0) {
+            if (!isInitialLoad && Array.isArray(explicitAddedDocs) && explicitAddedDocs.length > 0) {
                 explicitAddedDocs.forEach(item => {
-                    if (!newlyArrived.some(n => n.id === item.id)) {
+                    if (!checkAlreadyRead(item) && !newlyArrived.some(n => n.id === item.id)) {
                         newlyArrived.push(item);
                     }
                     knownBookingIds.add(item.id);
@@ -1493,15 +1499,17 @@
                         snapshot.forEach((docSnap) => {
                             docsArray.push({ id: docSnap.id, ...docSnap.data() });
                         });
+                        // หากเป็นการซิงค์รอบแรก (เช่น เพิ่งเปิดหน้าเว็บหรือเพิ่ง Login) ให้ถือเป็น initial load เพื่อไม่ให้เด้งป๊อปอัปย้อนหลัง
+                        const isFirstSyncBatch = isInitialBookingsSnapshot || knownBookingIds.size === 0;
                         const addedDocs = [];
-                        if (!isInitialBookingsSnapshot) {
+                        if (!isFirstSyncBatch) {
                             snapshot.docChanges().forEach((change) => {
                                 if (change.type === 'added') {
                                     addedDocs.push({ id: change.doc.id, ...change.doc.data() });
                                 }
                             });
                         }
-                        applyBookingsSnapshotDocs(docsArray, isInitialBookingsSnapshot, knownBookingIds, addedDocs);
+                        applyBookingsSnapshotDocs(docsArray, isFirstSyncBatch, knownBookingIds, addedDocs);
                         if (!snapshot.metadata || !snapshot.metadata.fromCache || docsArray.length > 0) {
                             isInitialBookingsSnapshot = false;
                         }
@@ -1709,8 +1717,10 @@
                 if (unreadCount > 0) {
                     badgeEl.textContent = unreadCount > 99 ? '99+' : String(unreadCount);
                     badgeEl.classList.remove('hidden');
+                    badgeEl.classList.add('inline-flex');
                 } else {
                     badgeEl.classList.add('hidden');
+                    badgeEl.classList.remove('inline-flex');
                 }
             }
             if (unreadPill) {
