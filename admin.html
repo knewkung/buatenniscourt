@@ -1418,9 +1418,16 @@
                             if (cloudLastReadAt > notifState.lastReadAt) {
                                 notifState.lastReadAt = cloudLastReadAt;
                                 try { localStorage.setItem(NOTIF_LAST_READ_KEY, String(cloudLastReadAt)); } catch (e) {}
-                                if (adminState.isLoggedIn) {
-                                    renderAdminNotificationsList();
-                                }
+                            }
+                            if (Array.isArray(data.readIds)) {
+                                data.readIds.forEach(id => {
+                                    notifState.readBookingIds.add(id);
+                                    notifState.unreadBookingIds.delete(id);
+                                });
+                                saveReadIdsToLocal();
+                            }
+                            if (adminState.isLoggedIn) {
+                                renderAdminNotificationsList();
                             }
                         }
                     }, (err) => console.warn('Notif state sync warning:', err));
@@ -1520,10 +1527,30 @@
 
         // --- NEW RELIABLE REALTIME NOTIFICATION SYSTEM ---
         const NOTIF_LAST_READ_KEY = `${appId}_admin_notif_last_read_v2`;
+        const NOTIF_READ_IDS_KEY = `${appId}_admin_notif_read_ids_v2`;
+
+        function loadInitialReadIds() {
+            try {
+                const raw = localStorage.getItem(NOTIF_READ_IDS_KEY);
+                const arr = raw ? JSON.parse(raw) : [];
+                return new Set(Array.isArray(arr) ? arr : []);
+            } catch (e) {
+                return new Set();
+            }
+        }
+
+        function saveReadIdsToLocal() {
+            try {
+                localStorage.setItem(NOTIF_READ_IDS_KEY, JSON.stringify(Array.from(notifState.readBookingIds).slice(-300)));
+            } catch (e) {}
+        }
+
         const notifState = {
             lastReadAt: Number(localStorage.getItem(NOTIF_LAST_READ_KEY) || 0),
             knownBookingIds: new Set(),
-            shownPopupIds: new Set()
+            shownPopupIds: new Set(),
+            unreadBookingIds: new Set(),
+            readBookingIds: loadInitialReadIds()
         };
 
         // ปลดล็อกเสียงแจ้งเตือนเมื่อแอดมินคลิกบนหน้าเว็บครั้งแรก
@@ -1566,16 +1593,27 @@
             try {
                 localStorage.setItem(NOTIF_LAST_READ_KEY, String(ts));
             } catch (e) {}
+            saveReadIdsToLocal();
             if (db) {
                 setDoc(doc(db, 'artifacts', appId, 'public', 'data', 'settings', 'admin_notifications'), {
                     lastReadAt: ts,
+                    readIds: Array.from(notifState.readBookingIds).slice(-300),
                     updatedAt: new Date().toISOString()
                 }, { merge: true }).catch(() => {});
             }
         }
 
+        function isBookingUnreadInBell(booking) {
+            if (!booking || !booking.id) return false;
+            if (notifState.readBookingIds.has(booking.id)) return false;
+            if (notifState.unreadBookingIds.has(booking.id)) return true;
+            return getBookingSortTimestamp(booking) > notifState.lastReadAt;
+        }
+
         function triggerNewBookingNotification(booking) {
             if (!booking || !booking.id) return;
+            notifState.readBookingIds.delete(booking.id);
+            notifState.unreadBookingIds.add(booking.id);
             playNotificationSound();
             renderAdminNotificationsList();
 
@@ -1646,10 +1684,15 @@
             if (!listEl) return;
 
             const recentBookings = [...adminState.bookings]
-                .sort((a, b) => getBookingSortTimestamp(b) - getBookingSortTimestamp(a))
+                .sort((a, b) => {
+                    const aUnread = isBookingUnreadInBell(a) ? 1 : 0;
+                    const bUnread = isBookingUnreadInBell(b) ? 1 : 0;
+                    if (aUnread !== bUnread) return bUnread - aUnread;
+                    return getBookingSortTimestamp(b) - getBookingSortTimestamp(a);
+                })
                 .slice(0, 20);
 
-            const unreadCount = recentBookings.filter(b => getBookingSortTimestamp(b) > notifState.lastReadAt).length;
+            const unreadCount = adminState.bookings.filter(b => isBookingUnreadInBell(b)).length;
 
             if (badgeEl) {
                 if (unreadCount > 0) {
@@ -1679,7 +1722,7 @@
             }
 
             listEl.innerHTML = recentBookings.map(b => {
-                const isUnread = getBookingSortTimestamp(b) > notifState.lastReadAt;
+                const isUnread = isBookingUnreadInBell(b);
                 const slotText = (b.slotLabels && b.slotLabels.length > 0) ? b.slotLabels.join(', ') : (b.slots || []).join(', ');
                 return `
                     <div onclick="openBookingFromNotification('${b.id}')" class="p-3.5 flex items-start gap-3 cursor-pointer transition ${isUnread ? 'bg-blue-50/70 hover:bg-blue-100/70' : 'bg-white hover:bg-slate-50'}">
@@ -1710,12 +1753,13 @@
         };
 
         window.markAllNotificationsAsRead = function() {
-            // ใช้เวลาสูงสุดจากรายการจองที่มีอยู่จริง (ไม่ใช้ Date.now() เพื่อป้องกันนาฬิกาเครื่องไม่ตรงกัน)
             let maxTs = notifState.lastReadAt;
             adminState.bookings.forEach(b => {
+                notifState.readBookingIds.add(b.id);
                 const bTs = getBookingSortTimestamp(b);
                 if (bTs > maxTs) maxTs = bTs;
             });
+            notifState.unreadBookingIds.clear();
             updateLastReadTimestamp(maxTs);
             const popupBox = document.getElementById('fb-live-notif-container');
             if (popupBox) popupBox.innerHTML = '';
@@ -1725,10 +1769,10 @@
 
         window.openBookingFromNotification = function(bookingId) {
             const target = adminState.bookings.find(b => b.id === bookingId);
-            const targetTs = target ? getBookingSortTimestamp(target) : Date.now();
-            if (targetTs > notifState.lastReadAt) {
-                updateLastReadTimestamp(targetTs);
-            }
+            notifState.unreadBookingIds.delete(bookingId);
+            notifState.readBookingIds.add(bookingId);
+            const targetTs = target ? getBookingSortTimestamp(target) : notifState.lastReadAt;
+            updateLastReadTimestamp(Math.max(notifState.lastReadAt, targetTs));
             renderAdminNotificationsList();
             document.getElementById('admin-notif-dropdown')?.classList.add('hidden');
 
