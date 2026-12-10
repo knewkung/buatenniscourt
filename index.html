@@ -1598,7 +1598,7 @@
                 } else {
                     appState.slipVerified = true;
                     statusBox.className = 'mt-3 p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs flex items-start gap-2';
-                    statusBox.innerHTML = `<i class="fa-solid fa-circle-check text-emerald-600 mt-0.5"></i><span>${appState.lang === 'en' ? `Verified e-Slip (${parsedSlip.bankName})` : `ตรวจสอบสลิปสำเร็จ (${parsedSlip.bankName})`}</span>`;
+                    statusBox.innerHTML = `<i class="fa-solid fa-circle-check text-emerald-600 mt-0.5"></i><span>${appState.lang === 'en' ? 'Verified e-Slip' : 'ตรวจสอบสลิปสำเร็จ'}</span>`;
                 }
 
                 validateFormCompleteness();
@@ -1621,7 +1621,7 @@
             appState.slipVerified = true;
             if (statusBox) {
                 statusBox.className = 'mt-3 p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs flex items-start gap-2';
-                statusBox.innerHTML = `<i class="fa-solid fa-circle-check text-emerald-600 mt-0.5"></i><span>${appState.lang === 'en' ? `Verified e-Slip (${appState.slipBankName || 'Bank'}) • Please ensure transfer amount is ${expectedAmount.toLocaleString()} THB` : `แนบสลิปแล้ว (${appState.slipBankName || 'ธนาคาร'}) • กรุณาตรวจสอบยอดโอน ${expectedAmount.toLocaleString()} บาท`}</span>`;
+                statusBox.innerHTML = `<i class="fa-solid fa-circle-check text-emerald-600 mt-0.5"></i><span>${appState.lang === 'en' ? `Verified e-Slip • Please ensure transfer amount is ${expectedAmount.toLocaleString()} THB` : `ตรวจสอบสลิปสำเร็จ • กรุณาตรวจสอบยอดโอน ${expectedAmount.toLocaleString()} บาท`}</span>`;
             }
             validateFormCompleteness();
         }
@@ -1754,20 +1754,11 @@
                     createdAt: new Date().toISOString()
                 };
 
-                if (db) {
-                    try {
-                        await setDoc(doc(db, 'artifacts', appId, 'public', 'data', 'bookings', bookingId), bookingRecord);
-                    } catch (err) {
-                        console.error('Save booking error:', err);
-                        showToast(appState.lang === 'en' ? 'Failed to save booking. Please try again.' : 'เกิดข้อผิดพลาดในการบันทึกการจอง กรุณาลองใหม่อีกครั้ง', 'error');
-                        return;
-                    }
-                }
-
+                // อัปเดตหน้าจอและเปิดใบเสร็จทันที (Optimistic UI) เพื่อไม่ให้เกิดอาการดีเลย์
                 if (!appState.bookings.some(b => b.id === bookingId)) {
                     appState.bookings.push(bookingRecord);
                 }
-                showToast(appState.lang === 'en' ? 'Booking Confirmed! Generating your receipt...' : 'จองสนามสำเร็จเรียบร้อยแล้ว!', 'success');
+                showToast(appState.lang === 'en' ? 'Booking Confirmed!' : 'จองสนามสำเร็จเรียบร้อยแล้ว!', 'success');
 
                 appState.selectedSlots = [];
                 appState.includeCoach = false;
@@ -1784,6 +1775,15 @@
                 updateSummaryBox();
 
                 openReceiptModalForBooking(bookingRecord);
+
+                // บันทึกลงฐานข้อมูล Cloud แบบเบื้องหลังทันที
+                if (db) {
+                    setDoc(doc(db, 'artifacts', appId, 'public', 'data', 'bookings', bookingId), bookingRecord)
+                        .catch((err) => {
+                            console.error('Save booking error:', err);
+                            showToast(appState.lang === 'en' ? 'Connection issue while syncing booking.' : 'การเชื่อมต่อขัดข้องระหว่างบันทึกข้อมูล กรุณาลองใหม่อีกครั้ง', 'error');
+                        });
+                }
             } finally {
                 appState.isSubmittingBooking = false;
             }
