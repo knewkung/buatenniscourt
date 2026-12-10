@@ -490,7 +490,7 @@
                     <div id="admin-notif-wrapper" class="hidden relative">
                         <button type="button" onclick="toggleAdminNotifDropdown(event)" class="relative w-10 h-10 rounded-full bg-slate-800 hover:bg-slate-700 text-slate-200 hover:text-white flex items-center justify-center transition border border-slate-700 cursor-pointer" title="การแจ้งเตือนการจองใหม่">
                             <i class="fa-solid fa-bell text-base"></i>
-                            <span id="admin-notif-badge" class="hidden absolute -top-1.5 -right-1.5 min-w-[20px] h-5 px-1.5 rounded-full bg-rose-600 text-white text-[11px] font-bold items-center justify-center shadow-md ring-2 ring-slate-900 z-10">0</span>
+                            <span id="admin-notif-badge" class="hidden absolute -top-1 -right-1 min-w-[20px] h-5 px-1.5 rounded-full bg-rose-600 text-white text-[11px] font-bold flex items-center justify-center shadow-md ring-2 ring-slate-900">0</span>
                         </button>
 
                         <!-- Dropdown Panel -->
@@ -1236,36 +1236,21 @@
             }
         }
 
-        function applyBookingsSnapshotDocs(docsArray, isInitialLoad, knownBookingIds, explicitAddedDocs = []) {
+        function applyBookingsSnapshotDocs(docsArray, isInitialLoad, knownBookingIds) {
             const loaded = [];
             const newlyArrived = [];
             const readIds = getReadNotificationIds();
             const readBeforeTs = getNotificationsReadBeforeTimestamp();
 
-            const checkAlreadyRead = (item) => {
-                if (!item || !item.id) return true;
-                if (readIds.has(item.id)) return true;
-                const itemTs = getBookingSortTimestamp(item);
-                if (readBeforeTs > 0 && itemTs > 0 && itemTs <= readBeforeTs) return true;
-                return false;
-            };
-
             docsArray.forEach((item) => {
                 loaded.push(item);
-                if (!isInitialLoad && !knownBookingIds.has(item.id) && !checkAlreadyRead(item)) {
+                const itemTs = getBookingSortTimestamp(item);
+                const isAlreadyRead = readIds.has(item.id) || (readBeforeTs > 0 && itemTs > 0 && itemTs <= readBeforeTs);
+                if (!isInitialLoad && !knownBookingIds.has(item.id) && !isAlreadyRead) {
                     newlyArrived.push(item);
                 }
                 knownBookingIds.add(item.id);
             });
-
-            if (!isInitialLoad && Array.isArray(explicitAddedDocs) && explicitAddedDocs.length > 0) {
-                explicitAddedDocs.forEach(item => {
-                    if (!checkAlreadyRead(item) && !newlyArrived.some(n => n.id === item.id)) {
-                        newlyArrived.push(item);
-                    }
-                    knownBookingIds.add(item.id);
-                });
-            }
 
             adminState.bookings = loaded;
             adminState.isInitialBookingsLoaded = true;
@@ -1499,17 +1484,8 @@
                         snapshot.forEach((docSnap) => {
                             docsArray.push({ id: docSnap.id, ...docSnap.data() });
                         });
-                        // หากเป็นการซิงค์รอบแรก (เช่น เพิ่งเปิดหน้าเว็บหรือเพิ่ง Login) ให้ถือเป็น initial load เพื่อไม่ให้เด้งป๊อปอัปย้อนหลัง
-                        const isFirstSyncBatch = isInitialBookingsSnapshot || knownBookingIds.size === 0;
-                        const addedDocs = [];
-                        if (!isFirstSyncBatch) {
-                            snapshot.docChanges().forEach((change) => {
-                                if (change.type === 'added') {
-                                    addedDocs.push({ id: change.doc.id, ...change.doc.data() });
-                                }
-                            });
-                        }
-                        applyBookingsSnapshotDocs(docsArray, isFirstSyncBatch, knownBookingIds, addedDocs);
+                        const treatAsInitial = isInitialBookingsSnapshot || (snapshot.metadata && snapshot.metadata.fromCache && knownBookingIds.size === 0);
+                        applyBookingsSnapshotDocs(docsArray, treatAsInitial, knownBookingIds);
                         if (!snapshot.metadata || !snapshot.metadata.fromCache || docsArray.length > 0) {
                             isInitialBookingsSnapshot = false;
                         }
@@ -1676,9 +1652,6 @@
 
         function getBookingSortTimestamp(b) {
             if (!b) return 0;
-            const idDigitsMatch = String(b.id || '').match(/(\d{6,})$/);
-            const idSeq = idDigitsMatch ? Number(idDigitsMatch[1]) : 0;
-
             if (b.createdAt) {
                 if (typeof b.createdAt === 'number') return b.createdAt;
                 if (typeof b.createdAt === 'object' && typeof b.createdAt.seconds === 'number') {
@@ -1689,10 +1662,11 @@
             }
             if (b.date) {
                 const baseDate = new Date(b.date + 'T00:00:00').getTime();
-                const tieBreaker = idSeq ? (idSeq % 86400000) : 0;
+                const idDigitsMatch = String(b.id || '').match(/(\d{6,})$/);
+                const tieBreaker = idDigitsMatch ? (Number(idDigitsMatch[1]) % 86400000) : 0;
                 if (!isNaN(baseDate)) return baseDate + tieBreaker;
             }
-            return idSeq;
+            return 0;
         }
 
         function renderAdminNotificationsList() {
@@ -1717,10 +1691,8 @@
                 if (unreadCount > 0) {
                     badgeEl.textContent = unreadCount > 99 ? '99+' : String(unreadCount);
                     badgeEl.classList.remove('hidden');
-                    badgeEl.classList.add('inline-flex');
                 } else {
                     badgeEl.classList.add('hidden');
-                    badgeEl.classList.remove('inline-flex');
                 }
             }
             if (unreadPill) {
@@ -3054,7 +3026,7 @@
             const today = getTodayStr();
 
             if (!startVal && !endVal) {
-                labelEl.textContent = 'กำลังแสดงรายการจองที่กำลังจะมาถึงทั้งหมด (ไม่รวมรายการที่เสร็จสิ้นแล้ว)';
+                labelEl.textContent = 'กำลังแสดงรายการจองทั้งหมด (ทุกวัน)';
             } else if (startVal === today && endVal === today) {
                 labelEl.textContent = `กำลังแสดงรายการจองวันนี้ (${formatThaiShortDate(today)})`;
             } else if (startVal === endVal) {
@@ -3278,9 +3250,8 @@
                 return { booking: b, ...info };
             });
 
-            // หากไม่ได้พิมพ์คำค้นหา ให้ซ่อนรายการที่เสร็จสิ้นไปแล้วเสมอ (รวมถึงตอนกดปุ่ม "ดูทั้งหมด")
-            // แต่หากพิมพ์คำค้นหาในช่องค้นหา จะค้นหาเจอและแสดงผลแม้เป็นรายการที่เสร็จสิ้นไปแล้ว
-            if (!searchQuery) {
+            const isViewingAllDates = !startVal && !endVal;
+            if (!searchQuery && !isViewingAllDates) {
                 annotated = annotated.filter(item => item.status !== 'completed');
             }
 
