@@ -783,6 +783,7 @@
             lang: 'th',
             isInitialDataLoaded: false,
             isSubmittingBooking: false,
+            lastConfirmedBookingId: '',
             selectedDate: '',
             selectedCourt: 'Court A',
             selectedSlots: [],
@@ -1774,6 +1775,11 @@
                 renderCoachOptionCard();
                 updateSummaryBox();
 
+                // บันทึกรหัสการจองล่าสุดและเตรียมข้อมูลในหน้าตรวจสอบการจอง
+                appState.lastConfirmedBookingId = bookingId;
+                const searchInput = document.getElementById('search-phone-input');
+                if (searchInput) searchInput.value = phoneVal;
+
                 openReceiptModalForBooking(bookingRecord);
 
                 // บันทึกลงฐานข้อมูล Cloud แบบเบื้องหลังทันที
@@ -1789,22 +1795,11 @@
             }
         };
 
-        window.searchBookingsByPhone = function(e) {
-            e.preventDefault();
-            const phoneDigits = (document.getElementById('search-phone-input')?.value || '').replace(/\D/g, '');
+        function renderCustomerBookingResults(bookingsList, highlightBookingId = '') {
             const container = document.getElementById('search-results-container');
             if (!container) return;
 
-            if (phoneDigits.length < 9) {
-                showToast(appState.lang === 'en' ? 'Please enter a valid 10-digit phone number' : 'กรุณากรอกเบอร์โทรศัพท์ให้ครบ 10 หลัก', 'warning');
-                return;
-            }
-
-            const matched = appState.bookings
-                .filter(b => String(b.customerPhone || '').replace(/\D/g, '') === phoneDigits)
-                .sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')));
-
-            if (matched.length === 0) {
+            if (!bookingsList || bookingsList.length === 0) {
                 container.innerHTML = `
                     <div class="text-center py-10 text-slate-400 text-sm bg-slate-50 rounded-xl border border-dashed border-slate-200">
                         <i class="fa-regular fa-circle-xmark text-2xl mb-2 block text-rose-400"></i>
@@ -1814,16 +1809,18 @@
                 return;
             }
 
-            container.innerHTML = matched.map(b => {
+            container.innerHTML = bookingsList.map(b => {
+                const isHighlighted = highlightBookingId && b.id === highlightBookingId;
                 const slotText = (b.slotLabels && b.slotLabels.length > 0)
                     ? b.slotLabels.map(lbl => formatSlotLabelForLang(lbl)).join(', ')
                     : (b.slots || []).join(', ');
                 return `
-                    <div class="p-4 sm:p-5 rounded-2xl border border-emerald-200 bg-emerald-50/40 flex flex-col sm:flex-row justify-between gap-4">
+                    <div class="p-4 sm:p-5 rounded-2xl border ${isHighlighted ? 'border-emerald-500 ring-2 ring-emerald-200 bg-emerald-50/80 shadow-sm' : 'border-emerald-200 bg-emerald-50/40'} flex flex-col sm:flex-row justify-between gap-4 transition-all">
                         <div class="space-y-1.5">
                             <div class="flex flex-wrap items-center gap-2">
                                 <span class="font-mono font-bold text-xs px-2.5 py-0.5 rounded-md bg-slate-900 text-amber-400">${b.id}</span>
                                 <span class="font-bold text-xs px-2.5 py-0.5 rounded-md bg-emerald-600 text-white">${getCourtDisplayName(b.court)}</span>
+                                ${isHighlighted ? `<span class="px-2.5 py-0.5 rounded-md bg-emerald-600 text-white font-bold text-[11px]"><i class="fa-solid fa-circle-check mr-1"></i>${appState.lang === 'en' ? 'Latest Booking' : 'รายการจองล่าสุด'}</span>` : ''}
                                 ${b.includeCoach ? `<span class="px-2.5 py-0.5 rounded-md bg-amber-100 text-amber-800 border border-amber-300 font-bold text-xs"><i class="fa-solid fa-user-tie mr-1"></i>${appState.lang === 'en' ? 'With Coach' : 'จองพร้อมโค้ช'}</span>` : ''}
                             </div>
                             <p class="text-sm font-bold text-slate-900">${b.customerName} <span class="font-mono font-normal text-xs text-slate-500">(${b.customerPhone})</span></p>
@@ -1843,6 +1840,30 @@
                     </div>
                 `;
             }).join('');
+        }
+
+        window.searchBookingsByPhone = function(e) {
+            if (e) e.preventDefault();
+            const phoneDigits = (document.getElementById('search-phone-input')?.value || '').replace(/\D/g, '');
+            const container = document.getElementById('search-results-container');
+            if (!container) return;
+
+            if (phoneDigits.length < 9) {
+                showToast(appState.lang === 'en' ? 'Please enter a valid 10-digit phone number' : 'กรุณากรอกเบอร์โทรศัพท์ให้ครบ 10 หลัก', 'warning');
+                return;
+            }
+
+            const matched = appState.bookings
+                .filter(b => String(b.customerPhone || '').replace(/\D/g, '') === phoneDigits)
+                .sort((a, b) => {
+                    if (appState.lastConfirmedBookingId) {
+                        if (a.id === appState.lastConfirmedBookingId) return -1;
+                        if (b.id === appState.lastConfirmedBookingId) return 1;
+                    }
+                    return String(b.date || '').localeCompare(String(a.date || ''));
+                });
+
+            renderCustomerBookingResults(matched, appState.lastConfirmedBookingId);
         };
 
         // --- E-RECEIPT GENERATOR & MODALS ---
@@ -2077,6 +2098,32 @@
         window.closeReceiptModal = function() {
             document.getElementById('receipt-modal')?.classList.add('hidden');
             document.getElementById('receipt-modal')?.classList.remove('flex');
+
+            // หากเพิ่งยืนยันการจองเสร็จสิ้น เมื่อกดปิดหน้าต่างใบเสร็จให้สลับไปหน้าตรวจสอบการจองและแสดงรายการทันที
+            if (appState.lastConfirmedBookingId) {
+                const targetId = appState.lastConfirmedBookingId;
+                const foundBooking = appState.bookings.find(b => b.id === targetId);
+                switchCustomerTab('check');
+
+                if (foundBooking) {
+                    const searchInput = document.getElementById('search-phone-input');
+                    const phoneDigits = String(foundBooking.customerPhone || '').replace(/\D/g, '');
+                    if (searchInput && phoneDigits) {
+                        searchInput.value = phoneDigits;
+                    }
+                    const matched = appState.bookings
+                        .filter(b => String(b.customerPhone || '').replace(/\D/g, '') === phoneDigits)
+                        .sort((a, b) => {
+                            if (a.id === targetId) return -1;
+                            if (b.id === targetId) return 1;
+                            return String(b.date || '').localeCompare(String(a.date || ''));
+                        });
+                    renderCustomerBookingResults(matched.length > 0 ? matched : [foundBooking], targetId);
+                }
+
+                appState.lastConfirmedBookingId = '';
+                document.getElementById('customer-check-tab')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            }
         };
 
         window.downloadCurrentReceiptModalImage = function() {
