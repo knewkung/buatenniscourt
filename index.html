@@ -14,13 +14,16 @@
             };
             const baseUrl = `https://firestore.googleapis.com/v1/projects/${cfg.projectId}/databases/(default)/documents/artifacts/${appId}/public/data`;
             const keyParam = `?key=${encodeURIComponent(cfg.apiKey)}`;
+            // ใช้ Field Masking สำหรับ bookings เพื่อไม่ให้โหลดรูปภาพสลิปขนาดใหญ่ ทำให้ตารางเวลาเปิดขึ้นในเสี้ยววินาที
+            const bookingFields = ['id', 'date', 'court', 'slots', 'slotLabels', 'includeCoach', 'coachFee', 'customerName', 'customerPhone', 'note', 'totalPrice', 'slipQrRef', 'createdAt']
+                .map(f => `mask.fieldPaths=${f}`).join('&');
             const safeFetch = (url) => fetch(url, { cache: 'no-store' }).then(r => r.ok ? r.json() : null).catch(() => null);
             return Promise.all([
                 safeFetch(`${baseUrl}/settings/payment${keyParam}`),
                 safeFetch(`${baseUrl}/settings/schedule${keyParam}`),
                 safeFetch(`${baseUrl}/settings/courts${keyParam}`),
                 safeFetch(`${baseUrl}/settings/locked_slots${keyParam}`),
-                safeFetch(`${baseUrl}/bookings${keyParam}&pageSize=300`)
+                safeFetch(`${baseUrl}/bookings${keyParam}&pageSize=500&${bookingFields}`)
             ]);
         })();
     </script>
@@ -808,6 +811,54 @@
             calendarMonth: new Date().getMonth()
         };
 
+        const INDEX_CACHE_KEYS = {
+            payment: `${appId}_idx_cache_payment_v1`,
+            schedule: `${appId}_idx_cache_schedule_v1`,
+            courts: `${appId}_idx_cache_courts_v1`,
+            lockedSlots: `${appId}_idx_cache_locked_v1`,
+            bookings: `${appId}_idx_cache_bookings_v1`
+        };
+
+        function loadIndexCacheInstantly() {
+            try {
+                const cPay = localStorage.getItem(INDEX_CACHE_KEYS.payment);
+                if (cPay) appState.paymentSettings = { ...DEFAULT_SETTINGS, ...JSON.parse(cPay) };
+
+                const cSch = localStorage.getItem(INDEX_CACHE_KEYS.schedule);
+                if (cSch) {
+                    const parsed = JSON.parse(cSch);
+                    if (Array.isArray(parsed) && parsed.length > 0) window.TIME_SLOTS = parsed;
+                }
+
+                const cCrt = localStorage.getItem(INDEX_CACHE_KEYS.courts);
+                if (cCrt) {
+                    const parsed = JSON.parse(cCrt);
+                    if (Array.isArray(parsed) && parsed.length > 0) window.COURTS_LIST = normalizeCustomerCourts(parsed);
+                }
+
+                const cLock = localStorage.getItem(INDEX_CACHE_KEYS.lockedSlots);
+                if (cLock) {
+                    const parsed = JSON.parse(cLock);
+                    if (Array.isArray(parsed)) appState.lockedSlots = parsed;
+                }
+
+                const cBk = localStorage.getItem(INDEX_CACHE_KEYS.bookings);
+                if (cBk) {
+                    const parsed = JSON.parse(cBk);
+                    if (Array.isArray(parsed) && parsed.length > 0) {
+                        appState.bookings = parsed;
+                        appState.isInitialDataLoaded = true;
+                    }
+                }
+            } catch (e) {}
+        }
+
+        function saveIndexCache(key, data) {
+            try {
+                localStorage.setItem(key, JSON.stringify(data));
+            } catch (e) {}
+        }
+
         window.appState = appState;
 
         window.addEventListener('error', function(ev) {
@@ -1063,7 +1114,7 @@
             daysGrid.innerHTML = cellsHtml;
         }
 
-        // --- COURTS SELECTION (CONNECTED GREEN SURFACE + VERTICAL COURT SVG) ---
+        // --- COURTS SELECTION ---
         function buildVerticalTennisCourtSvg(isSelected, isOpen) {
             const surfaceFill = !isOpen ? '#475569' : (isSelected ? '#047857' : '#059669');
             const outerFill = !isOpen ? '#334155' : (isSelected ? '#065f46' : '#047857');
@@ -1411,7 +1462,6 @@
             '034': 'ธนาคารเพื่อการเกษตรและสหกรณ์การเกษตร (BAAC)'
         };
 
-        // ฟังก์ชันสร้าง Hash สำหรับข้อความ QR ทั้งเส้น ป้องกันการตัดสตริงสั้นเกินไปบนมือถือ
         function hashQrString(str) {
             let h1 = 0xdeadbeef, h2 = 0x41c6ce57;
             for (let i = 0; i < str.length; i++) {
@@ -1428,7 +1478,6 @@
             if (!qrRaw || typeof qrRaw !== 'string') return null;
             const cleanQr = qrRaw.trim();
 
-            // 1. จับรูปแบบ Mini-Slip มาตรฐาน (รองรับ Tag ย่อยนำหน้า 0006 และรหัสอ้างอิงทุกตัวอักษร)
             const miniSlipMatch = cleanQr.match(/0006(\d{3})01(\d{2})([A-Za-z0-9\-_]+)/);
             if (miniSlipMatch) {
                 const bankCode = miniSlipMatch[1];
@@ -1442,7 +1491,6 @@
                 };
             }
 
-            // 2. กรณี QR สลิปรูปแบบอื่น ใช้ Hash ของข้อความ QR ทั้งเส้น (ไม่ซ้ำกับสลิปใบอื่นแน่นอน)
             const bankCodeRegex = /0006(\d{3})/;
             if (cleanQr.startsWith('00') && cleanQr.length >= 25 && (cleanQr.includes('5102TH') || bankCodeRegex.test(cleanQr))) {
                 const bMatch = cleanQr.match(bankCodeRegex);
@@ -1456,7 +1504,6 @@
             return null;
         }
 
-        // สแกน QR Code จากรูปภาพรองรับ 2 ระดับความละเอียดสำหรับรูปถ่าย/สลิปขนาดใหญ่บนมือถือ
         function scanQrFromDataUrl(dataUrl) {
             return new Promise((resolve) => {
                 if (typeof jsQR === 'undefined') {
@@ -1762,10 +1809,10 @@
                     createdAt: new Date().toISOString()
                 };
 
-                // อัปเดตหน้าจอและเปิดใบเสร็จทันที (Optimistic UI) เพื่อไม่ให้เกิดอาการดีเลย์
                 if (!appState.bookings.some(b => b.id === bookingId)) {
                     appState.bookings.push(bookingRecord);
                 }
+                saveIndexCache(INDEX_CACHE_KEYS.bookings, appState.bookings.map(b => ({ ...b, slipUrl: '' })));
                 showToast(appState.lang === 'en' ? 'Booking Confirmed!' : 'จองสนามสำเร็จเรียบร้อยแล้ว!', 'success');
 
                 appState.selectedSlots = [];
@@ -1781,7 +1828,7 @@
                 renderTimeSlots();
                 renderCoachOptionCard();
                 updateSummaryBox();
-                // บันทึกรหัสและข้อมูลการจองล่าสุดไว้แสดงผลทันทีหลังปิดหน้าต่างใบเสร็จ
+
                 appState.lastConfirmedBookingId = bookingId;
                 appState.lastConfirmedBookingRecord = bookingRecord;
                 const searchInput = document.getElementById('search-phone-input');
@@ -1789,7 +1836,6 @@
 
                 openReceiptModalForBooking(bookingRecord);
 
-                // บันทึกลงฐานข้อมูล Cloud แบบเบื้องหลังทันที
                 if (db) {
                     setDoc(doc(db, 'artifacts', appId, 'public', 'data', 'bookings', bookingId), bookingRecord)
                         .catch((err) => {
@@ -2106,7 +2152,6 @@
             document.getElementById('receipt-modal')?.classList.add('hidden');
             document.getElementById('receipt-modal')?.classList.remove('flex');
 
-            // หากเพิ่งยืนยันการจองเสร็จสิ้น เมื่อกดปิดหน้าต่างใบเสร็จให้สลับไปหน้าตรวจสอบการจองและแสดงรายการทันที
             if (appState.lastConfirmedBookingId) {
                 const targetId = appState.lastConfirmedBookingId;
                 const foundBooking = appState.bookings.find(b => b.id === targetId);
@@ -2316,26 +2361,31 @@
                 if (payDoc) {
                     if (!payDoc.qrCodeUrl || payDoc.qrCodeUrl.startsWith('messageImage_')) payDoc.qrCodeUrl = DEFAULT_QR;
                     appState.paymentSettings = { ...DEFAULT_SETTINGS, ...payDoc };
+                    saveIndexCache(INDEX_CACHE_KEYS.payment, appState.paymentSettings);
                     renderPaymentSettings();
                 }
 
                 const schDoc = parseFirestoreRestDoc(schJson);
                 if (schDoc && Array.isArray(schDoc.slots) && schDoc.slots.length > 0) {
                     window.TIME_SLOTS = schDoc.slots;
+                    saveIndexCache(INDEX_CACHE_KEYS.schedule, window.TIME_SLOTS);
                 }
 
                 const crtDoc = parseFirestoreRestDoc(crtJson);
                 if (crtDoc && Array.isArray(crtDoc.courts) && crtDoc.courts.length > 0) {
                     window.COURTS_LIST = normalizeCustomerCourts(crtDoc.courts);
+                    saveIndexCache(INDEX_CACHE_KEYS.courts, window.COURTS_LIST);
                 }
 
                 const lockDoc = parseFirestoreRestDoc(lockJson);
                 if (lockDoc && Array.isArray(lockDoc.items)) {
                     appState.lockedSlots = lockDoc.items;
+                    saveIndexCache(INDEX_CACHE_KEYS.lockedSlots, appState.lockedSlots);
                 }
 
                 if (bkJson && Array.isArray(bkJson.documents)) {
                     appState.bookings = bkJson.documents.map(parseFirestoreRestDoc).filter(Boolean);
+                    saveIndexCache(INDEX_CACHE_KEYS.bookings, appState.bookings.map(b => ({ ...b, slipUrl: '' })));
                 }
 
                 appState.isInitialDataLoaded = true;
@@ -2370,6 +2420,7 @@
                             const data = snap.data();
                             if (!data.qrCodeUrl || data.qrCodeUrl.startsWith('messageImage_')) data.qrCodeUrl = DEFAULT_QR;
                             appState.paymentSettings = { ...DEFAULT_SETTINGS, ...data };
+                            saveIndexCache(INDEX_CACHE_KEYS.payment, appState.paymentSettings);
                             renderPaymentSettings();
                         }
                     }, (err) => console.warn('Payment sync warning:', err));
@@ -2377,6 +2428,7 @@
                     onSnapshot(scheduleRef, (snap) => {
                         if (snap.exists() && Array.isArray(snap.data().slots) && snap.data().slots.length > 0) {
                             window.TIME_SLOTS = snap.data().slots;
+                            saveIndexCache(INDEX_CACHE_KEYS.schedule, window.TIME_SLOTS);
                             renderTimeSlots();
                             updateSummaryBox();
                         }
@@ -2385,6 +2437,7 @@
                     onSnapshot(courtsRef, (snap) => {
                         if (snap.exists() && Array.isArray(snap.data().courts) && snap.data().courts.length > 0) {
                             window.COURTS_LIST = normalizeCustomerCourts(snap.data().courts);
+                            saveIndexCache(INDEX_CACHE_KEYS.courts, window.COURTS_LIST);
                             appState.isInitialDataLoaded = true;
                             renderCourtsGrid();
                             renderTimeSlots();
@@ -2395,6 +2448,7 @@
                     onSnapshot(lockedSlotsRef, (snap) => {
                         if (snap.exists() && Array.isArray(snap.data().items)) {
                             appState.lockedSlots = snap.data().items;
+                            saveIndexCache(INDEX_CACHE_KEYS.lockedSlots, appState.lockedSlots);
                             renderTimeSlots();
                         }
                     }, (err) => console.warn('Locked slots sync warning:', err));
@@ -2405,11 +2459,11 @@
                         snapshot.forEach((docSnap) => {
                             loaded.push({ id: docSnap.id, ...docSnap.data() });
                         });
-                        // รักษาข้อมูลการจองล่าสุดที่เพิ่งยืนยันไว้ในรายการเสมอ ป้องกันจังหวะซิงค์ทับใน LINE Browser
                         if (appState.lastConfirmedBookingRecord && !loaded.some(b => b.id === appState.lastConfirmedBookingRecord.id)) {
                             loaded.push(appState.lastConfirmedBookingRecord);
                         }
                         appState.bookings = loaded;
+                        saveIndexCache(INDEX_CACHE_KEYS.bookings, loaded.map(b => ({ ...b, slipUrl: '' })));
                         appState.isInitialDataLoaded = true;
                         renderCourtsGrid();
                         renderTimeSlots();
@@ -2442,6 +2496,7 @@
 
         // --- INITIALIZATION ---
         function initIndexPageImmediate() {
+            loadIndexCacheInstantly();
             const todayStr = getTodayStr();
             appState.selectedDate = todayStr;
             const dateInp = document.getElementById('booking-date');
@@ -2462,7 +2517,7 @@
                     renderCourtsGrid();
                     renderTimeSlots();
                 }
-            }, 2500);
+            }, 1500);
 
             document.getElementById('customer-name')?.addEventListener('input', validateFormCompleteness);
             document.getElementById('customer-phone')?.addEventListener('input', function() {
