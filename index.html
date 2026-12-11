@@ -46,11 +46,15 @@
             border-radius: 22px;
             box-shadow: 0 10px 25px -5px rgba(15, 23, 42, 0.08);
             overflow: hidden;
+            display: grid;
+            grid-template-columns: repeat(var(--court-cols, 3), minmax(0, 1fr));
+            align-items: stretch;
         }
         .court-col-card {
             position: relative;
             background: #ffffff;
             transition: background-color 0.2s ease;
+            min-width: 0;
         }
         .court-col-card.is-selected-col {
             background: #f0fdf4;
@@ -633,12 +637,18 @@
 
         function normalizeCourtsList(rawCourts) {
             const legacyMap = {
-                'Court 1': { id: 'Court A', name: 'Court A', labelTh: 'สนาม A' },
-                'Court 2': { id: 'Court B', name: 'Court B', labelTh: 'สนาม B' },
-                'Court 3': { id: 'Court C', name: 'Court C', labelTh: 'สนาม C' }
+                'Court 1': { id: 'Court A', name: 'Court A', labelTh: 'สนาม A', order: 1 },
+                'Court 2': { id: 'Court B', name: 'Court B', labelTh: 'สนาม B', order: 2 },
+                'Court 3': { id: 'Court C', name: 'Court C', labelTh: 'สนาม C', order: 3 }
             };
-            return rawCourts.map(c => {
-                const key = c.id || c.name;
+            const baseOrder = {
+                'Court A': 1,
+                'Court B': 2,
+                'Court C': 3
+            };
+
+            const normalized = rawCourts.map((c, idx) => {
+                const key = String(c.id || c.name || '').trim();
                 if (legacyMap[key]) {
                     return {
                         ...c,
@@ -646,11 +656,25 @@
                         name: legacyMap[key].name,
                         labelTh: (c.labelTh === 'สนาม 1' || c.labelTh === 'สนาม 2' || c.labelTh === 'สนาม 3' || !c.labelTh)
                             ? legacyMap[key].labelTh
-                            : c.labelTh
+                            : c.labelTh,
+                        _sortOrder: legacyMap[key].order
                     };
                 }
-                return c;
+                const orderRank = baseOrder[key] !== undefined ? baseOrder[key] : (100 + idx);
+                return {
+                    ...c,
+                    id: key || `Court ${idx + 1}`,
+                    name: String(c.name || key || `Court ${idx + 1}`).trim(),
+                    _sortOrder: orderRank
+                };
             });
+
+            normalized.sort((a, b) => {
+                if (a._sortOrder !== b._sortOrder) return a._sortOrder - b._sortOrder;
+                return String(a.name || '').localeCompare(String(b.name || ''), 'en');
+            });
+
+            return normalized.map(({ _sortOrder, ...rest }) => rest);
         }
 
         function generateBuaMerchantQrSvgUrl() {
@@ -1636,21 +1660,20 @@
                 state.courts = JSON.parse(JSON.stringify(DEFAULT_COURTS));
             }
 
+            const orderedCourts = normalizeCourtsList(state.courts);
             const morningSlots = state.timeSlots.filter(s => s.session === 'morning');
             const afternoonSlots = state.timeSlots.filter(s => s.session === 'afternoon');
+            const colCount = Math.min(Math.max(orderedCourts.length, 1), 4);
 
-            const courtsRowsHtml = state.courts.map((c, idx) => {
+            const headersHtml = orderedCourts.map((c, idx) => {
                 const cId = c.id || c.name;
                 const isOpen = c.isOpen !== false;
                 const hasNotice = !isOpen && Boolean(c.hasNotice);
                 const noticeLabel = getCourtNoticeByLang(c);
                 const selectedCountForCourt = state.selectedItems.filter(i => i.courtId === cId).length;
                 const isSelectedCol = isOpen && selectedCountForCourt > 0;
-                const isLast = idx === state.courts.length - 1;
-
-                const dividerClass = !isLast
-                    ? 'border-r border-slate-200 sm:border-r-2 sm:border-slate-200'
-                    : '';
+                const isLast = idx === orderedCourts.length - 1;
+                const dividerClass = !isLast ? 'border-r border-slate-200 sm:border-r-2 sm:border-slate-200' : '';
 
                 const statusPillHtml = !isOpen
                     ? `<span class="inline-flex items-center justify-center px-2 sm:px-3.5 py-0.5 sm:py-1 rounded-full text-[10px] sm:text-xs font-bold ${hasNotice ? 'bg-amber-300 text-amber-950' : 'bg-rose-500/90 text-white'} shadow-xs leading-tight text-center">${hasNotice ? noticeLabel : t('courtClosedStatus')}</span>`
@@ -1658,144 +1681,155 @@
                         ? `<span class="inline-flex items-center justify-center px-2.5 sm:px-4 py-0.5 sm:py-1 rounded-full text-[10px] sm:text-xs font-bold bg-[#f59e0b] text-slate-950 shadow-sm">${state.lang === 'en' ? `Selecting (${selectedCountForCourt})` : 'กำลังเลือก'}</span>`
                         : `<span class="inline-flex items-center justify-center px-2.5 sm:px-4 py-0.5 sm:py-1 rounded-full text-[10px] sm:text-xs font-semibold bg-white/15 text-emerald-50 border border-white/10">${state.lang === 'en' ? 'Open' : 'เปิดจอง'}</span>`);
 
-                const renderAlignedSlotRow = (slot) => {
-                    const isBooked = isCourtSlotBooked(state.selectedDate, cId, slot.id);
-                    const lockInfo = getLockedSlotInfo(state.selectedDate, cId, slot.id);
-                    const isLocked = Boolean(lockInfo);
-                    const isPassed = isSlotAlreadyPassed(slot);
-                    const isSelected = state.selectedItems.some(i => i.courtId === cId && i.slotId === slot.id);
-                    const displayLabel = formatSlotLabelByLang(slot.label);
-                    const courtPrefix = state.lang === 'en' ? c.name : (c.labelTh || c.name);
-                    const combinedLabel = `${courtPrefix} • ${displayLabel}`;
+                return `
+                    <div class="court-green-banner ${isSelectedCol ? 'ring-2 ring-inset ring-amber-400' : ''} ${dividerClass} relative text-center text-white px-2 sm:px-4 pt-3 sm:pt-4 pb-3 sm:pb-4 flex flex-col justify-between min-w-0">
+                        ${isSelectedCol ? `
+                            <span class="relative z-10 ml-auto mb-1 w-5 h-5 sm:w-7 sm:h-7 rounded-full bg-[#f59e0b] text-slate-950 flex items-center justify-center text-[10px] sm:text-xs font-extrabold shadow-md">
+                                <i class="fa-solid fa-check"></i>
+                            </span>
+                        ` : ''}
 
-                    if (!isOpen) {
-                        return `
-                            <button type="button" disabled
-                                class="w-full px-1.5 sm:px-2.5 py-1.5 sm:py-2 rounded-lg border border-slate-200 bg-slate-100 text-slate-400 text-left cursor-not-allowed flex flex-col sm:flex-row justify-between sm:items-center gap-0.5 sm:gap-1">
-                                <div class="min-w-0">
-                                    <div class="font-semibold text-[10px] sm:text-[11px] truncate">${displayLabel}</div>
-                                    <div class="text-[9px] font-medium truncate">${t('courtClosedStatus')}</div>
-                                </div>
-                                <i class="fa-solid fa-ban text-[10px] text-slate-400 shrink-0 hidden sm:inline"></i>
-                            </button>
-                        `;
-                    }
+                        <div class="ref-court-graphic">
+                            <div class="ref-court-outer"></div>
+                            <div class="ref-court-singles"></div>
+                            <div class="ref-court-service-top"></div>
+                            <div class="ref-court-service-bottom"></div>
+                            <div class="ref-court-center"></div>
+                            <div class="ref-court-net-line"></div>
+                        </div>
 
-                    if (isBooked) {
-                        return `
-                            <button type="button" disabled
-                                class="w-full px-1.5 sm:px-2.5 py-1.5 sm:py-2 rounded-lg border border-rose-200 bg-rose-50 text-rose-400 text-left cursor-not-allowed flex flex-col sm:flex-row justify-between sm:items-center gap-0.5 sm:gap-1">
-                                <div class="min-w-0">
-                                    <div class="font-semibold text-[10px] sm:text-[11px] line-through truncate">${displayLabel}</div>
-                                    <div class="text-[9px] font-medium text-rose-500 truncate">${t('bookedText')}</div>
-                                </div>
-                                <span class="text-[9px] font-bold px-1.5 py-0.5 rounded bg-rose-100 text-rose-700 shrink-0 w-fit">${t('bookedText')}</span>
-                            </button>
-                        `;
-                    }
+                        <div class="mt-2 sm:mt-3 space-y-0.5">
+                            <div class="text-xs sm:text-lg font-bold text-white tracking-tight leading-snug truncate">
+                                ${c.labelTh || c.name}
+                            </div>
+                            <div class="text-[10px] sm:text-xs font-semibold ${isSelectedCol ? 'text-amber-300' : 'text-emerald-100/85'} truncate">
+                                ${c.name}
+                            </div>
+                        </div>
 
-                    if (isLocked) {
-                        const lockLabel = formatLockReasonByLang(lockInfo.reason);
-                        return `
-                            <button type="button" disabled
-                                class="w-full px-1.5 sm:px-2.5 py-1.5 sm:py-2 rounded-lg border border-rose-200 bg-rose-50 text-rose-400 text-left cursor-not-allowed flex flex-col sm:flex-row justify-between sm:items-center gap-0.5 sm:gap-1">
-                                <div class="min-w-0">
-                                    <div class="font-semibold text-[10px] sm:text-[11px] line-through truncate">${displayLabel}</div>
-                                    <div class="text-[9px] font-bold text-rose-600 truncate">${lockLabel}</div>
-                                </div>
-                                <span class="text-[9px] font-bold px-1.5 py-0.5 rounded bg-rose-100 text-rose-700 shrink-0 max-w-full sm:max-w-[64px] truncate w-fit">${lockLabel}</span>
-                            </button>
-                        `;
-                    }
+                        <div class="mt-1.5 sm:mt-2">
+                            ${statusPillHtml}
+                        </div>
+                    </div>
+                `;
+            }).join('');
 
-                    if (isPassed) {
-                        return `
-                            <button type="button" disabled
-                                class="w-full px-1.5 sm:px-2.5 py-1.5 sm:py-2 rounded-lg border border-slate-200 bg-slate-100 text-slate-400 text-left cursor-not-allowed flex flex-col sm:flex-row justify-between sm:items-center gap-0.5 sm:gap-1">
-                                <div class="min-w-0">
-                                    <div class="font-semibold text-[10px] sm:text-[11px] line-through truncate">${displayLabel}</div>
-                                    <div class="text-[9px] font-medium truncate">${t('passedText')}</div>
-                                </div>
-                                <span class="text-[9px] font-semibold px-1.5 py-0.5 rounded bg-slate-200 text-slate-500 shrink-0 w-fit">${t('passedText')}</span>
-                            </button>
-                        `;
-                    }
+            const renderAlignedSlotCell = (c, idx, slot) => {
+                const cId = c.id || c.name;
+                const isOpen = c.isOpen !== false;
+                const isBooked = isCourtSlotBooked(state.selectedDate, cId, slot.id);
+                const lockInfo = getLockedSlotInfo(state.selectedDate, cId, slot.id);
+                const isLocked = Boolean(lockInfo);
+                const isPassed = isSlotAlreadyPassed(slot);
+                const isSelected = state.selectedItems.some(i => i.courtId === cId && i.slotId === slot.id);
+                const selectedCountForCourt = state.selectedItems.filter(i => i.courtId === cId).length;
+                const isSelectedCol = isOpen && selectedCountForCourt > 0;
+                const isLast = idx === orderedCourts.length - 1;
+                const dividerClass = !isLast ? 'border-r border-slate-200 sm:border-r-2 sm:border-slate-200' : '';
+                const colBgClass = isSelectedCol ? 'bg-emerald-50/40' : (!isOpen ? 'bg-slate-50/80' : 'bg-white');
+                const displayLabel = formatSlotLabelByLang(slot.label);
+                const courtPrefix = state.lang === 'en' ? c.name : (c.labelTh || c.name);
+                const combinedLabel = `${courtPrefix} • ${displayLabel}`;
 
-                    return `
-                        <button type="button" onclick="toggleCourtTimeSlot('${cId}', '${slot.id}')" title="${combinedLabel}"
-                            class="w-full px-1.5 sm:px-2.5 py-1.5 sm:py-2 rounded-lg border text-left transition flex justify-between items-center gap-1 ${isSelected ? 'border-emerald-600 bg-emerald-600 text-white font-bold shadow-sm' : 'border-slate-200 bg-white hover:border-emerald-400 hover:bg-emerald-50/40 text-slate-800 shadow-2xs'}">
+                let cellContent = '';
+                if (!isOpen) {
+                    cellContent = `
+                        <button type="button" disabled
+                            class="w-full h-full min-h-[44px] sm:min-h-[46px] px-1.5 sm:px-2.5 py-1.5 rounded-lg border border-slate-200 bg-slate-100 text-slate-400 text-left cursor-not-allowed flex flex-col sm:flex-row justify-between sm:items-center gap-0.5 sm:gap-1">
                             <div class="min-w-0">
-                                <div class="font-semibold text-[10px] sm:text-[11px] truncate">${displayLabel}</div>
-                                <div class="text-[9px] ${isSelected ? 'text-emerald-100 font-semibold' : 'text-emerald-700 font-medium'} truncate">${slot.price} ${t('bahtPerHr')}</div>
+                                <div class="font-semibold text-[10px] sm:text-[11px] truncate leading-tight">${displayLabel}</div>
+                                <div class="text-[9px] font-medium truncate leading-tight">${t('courtClosedStatus')}</div>
+                            </div>
+                            <i class="fa-solid fa-ban text-[10px] text-slate-400 shrink-0 hidden sm:inline"></i>
+                        </button>
+                    `;
+                } else if (isBooked) {
+                    cellContent = `
+                        <button type="button" disabled
+                            class="w-full h-full min-h-[44px] sm:min-h-[46px] px-1.5 sm:px-2.5 py-1.5 rounded-lg border border-rose-200 bg-rose-50 text-rose-400 text-left cursor-not-allowed flex flex-col sm:flex-row justify-between sm:items-center gap-0.5 sm:gap-1">
+                            <div class="min-w-0">
+                                <div class="font-semibold text-[10px] sm:text-[11px] line-through truncate leading-tight">${displayLabel}</div>
+                                <div class="text-[9px] font-medium text-rose-500 truncate leading-tight">${t('bookedText')}</div>
+                            </div>
+                            <span class="text-[9px] font-bold px-1.5 py-0.5 rounded bg-rose-100 text-rose-700 shrink-0 w-fit">${t('bookedText')}</span>
+                        </button>
+                    `;
+                } else if (isLocked) {
+                    const lockLabel = formatLockReasonByLang(lockInfo.reason);
+                    cellContent = `
+                        <button type="button" disabled
+                            class="w-full h-full min-h-[44px] sm:min-h-[46px] px-1.5 sm:px-2.5 py-1.5 rounded-lg border border-rose-200 bg-rose-50 text-rose-400 text-left cursor-not-allowed flex flex-col sm:flex-row justify-between sm:items-center gap-0.5 sm:gap-1">
+                            <div class="min-w-0">
+                                <div class="font-semibold text-[10px] sm:text-[11px] line-through truncate leading-tight">${displayLabel}</div>
+                                <div class="text-[9px] font-bold text-rose-600 truncate leading-tight">${lockLabel}</div>
+                            </div>
+                            <span class="text-[9px] font-bold px-1.5 py-0.5 rounded bg-rose-100 text-rose-700 shrink-0 max-w-full sm:max-w-[64px] truncate w-fit">${lockLabel}</span>
+                        </button>
+                    `;
+                } else if (isPassed) {
+                    cellContent = `
+                        <button type="button" disabled
+                            class="w-full h-full min-h-[44px] sm:min-h-[46px] px-1.5 sm:px-2.5 py-1.5 rounded-lg border border-slate-200 bg-slate-100 text-slate-400 text-left cursor-not-allowed flex flex-col sm:flex-row justify-between sm:items-center gap-0.5 sm:gap-1">
+                            <div class="min-w-0">
+                                <div class="font-semibold text-[10px] sm:text-[11px] line-through truncate leading-tight">${displayLabel}</div>
+                                <div class="text-[9px] font-medium truncate leading-tight">${t('passedText')}</div>
+                            </div>
+                            <span class="text-[9px] font-semibold px-1.5 py-0.5 rounded bg-slate-200 text-slate-500 shrink-0 w-fit">${t('passedText')}</span>
+                        </button>
+                    `;
+                } else {
+                    cellContent = `
+                        <button type="button" onclick="toggleCourtTimeSlot('${cId}', '${slot.id}')" title="${combinedLabel}"
+                            class="w-full h-full min-h-[44px] sm:min-h-[46px] px-1.5 sm:px-2.5 py-1.5 rounded-lg border text-left transition flex justify-between items-center gap-1 ${isSelected ? 'border-emerald-600 bg-emerald-600 text-white font-bold shadow-sm' : 'border-slate-200 bg-white hover:border-emerald-400 hover:bg-emerald-50/40 text-slate-800 shadow-2xs'}">
+                            <div class="min-w-0">
+                                <div class="font-semibold text-[10px] sm:text-[11px] truncate leading-tight">${displayLabel}</div>
+                                <div class="text-[9px] ${isSelected ? 'text-emerald-100 font-semibold' : 'text-emerald-700 font-medium'} truncate leading-tight">${slot.price} ${t('bahtPerHr')}</div>
                             </div>
                             <div class="w-3.5 h-3.5 sm:w-4 sm:h-4 rounded-full flex items-center justify-center shrink-0 ${isSelected ? 'bg-white text-emerald-700' : 'border border-slate-300 text-transparent'}">
                                 <i class="fa-solid fa-check text-[8px] sm:text-[9px]"></i>
                             </div>
                         </button>
                     `;
-                };
+                }
 
                 return `
-                    <div class="court-col-card ${isSelectedCol ? 'is-selected-col' : ''} ${!isOpen ? 'is-closed-col' : ''} ${dividerClass} flex flex-col min-w-0">
-                        <!-- Top Green Court Graphic Section Only -->
-                        <div class="court-green-banner relative text-center text-white px-2 sm:px-4 pt-3 sm:pt-4 pb-3 sm:pb-4">
-                            ${isSelectedCol ? `
-                                <span class="relative z-10 ml-auto mb-1 w-5 h-5 sm:w-7 sm:h-7 rounded-full bg-[#f59e0b] text-slate-950 flex items-center justify-center text-[10px] sm:text-xs font-extrabold shadow-md">
-                                    <i class="fa-solid fa-check"></i>
-                                </span>
-                            ` : ''}
-
-                            <div class="ref-court-graphic">
-                                <div class="ref-court-outer"></div>
-                                <div class="ref-court-singles"></div>
-                                <div class="ref-court-service-top"></div>
-                                <div class="ref-court-service-bottom"></div>
-                                <div class="ref-court-center"></div>
-                                <div class="ref-court-net-line"></div>
-                            </div>
-
-                            <div class="mt-2 sm:mt-3 space-y-0.5">
-                                <div class="text-xs sm:text-lg font-bold text-white tracking-tight leading-snug truncate">
-                                    ${c.labelTh || c.name}
-                                </div>
-                                <div class="text-[10px] sm:text-xs font-semibold ${isSelectedCol ? 'text-amber-300' : 'text-emerald-100/85'} truncate">
-                                    ${c.name}
-                                </div>
-                            </div>
-
-                            <div class="mt-1.5 sm:mt-2">
-                                ${statusPillHtml}
-                            </div>
-                        </div>
-
-                        <!-- White Time Slots Section Below Each Court -->
-                        <div class="p-1.5 sm:p-4 flex-grow flex flex-col justify-between bg-white space-y-2.5 sm:space-y-3">
-                            <div class="space-y-1 sm:space-y-1.5">
-                                <p class="text-[9px] sm:text-[10px] font-bold text-slate-500 uppercase tracking-wider text-center flex items-center justify-center gap-1 truncate">
-                                    <i class="fa-regular fa-sun text-amber-500 shrink-0"></i> <span class="truncate">${t('morningHeader')}</span>
-                                </p>
-                                <div class="space-y-1 sm:space-y-1.5">
-                                    ${morningSlots.map(slot => renderAlignedSlotRow(slot)).join('')}
-                                </div>
-                            </div>
-
-                            <div class="space-y-1 sm:space-y-1.5">
-                                <p class="text-[9px] sm:text-[10px] font-bold text-slate-500 uppercase tracking-wider text-center flex items-center justify-center gap-1 truncate">
-                                    <i class="fa-solid fa-cloud-sun text-amber-500 shrink-0"></i> <span class="truncate">${t('afternoonHeader')}</span>
-                                </p>
-                                <div class="space-y-1 sm:space-y-1.5">
-                                    ${afternoonSlots.map(slot => renderAlignedSlotRow(slot)).join('')}
-                                </div>
-                            </div>
-                        </div>
+                    <div class="${colBgClass} ${dividerClass} px-1.5 sm:px-3 py-1 flex items-stretch min-w-0">
+                        ${cellContent}
                     </div>
                 `;
-            }).join('');
+            };
 
-            const colCount = Math.min(Math.max(state.courts.length, 1), 4);
+            const buildSessionSectionHtml = (iconClass, titleText, slotsList, isFirstSection) => {
+                if (!slotsList || slotsList.length === 0) return '';
+                const headerRow = `
+                    <div class="col-span-full bg-white ${!isFirstSection ? 'pt-3 border-t border-slate-100' : 'pt-3'} pb-1.5 px-2 sm:px-4">
+                        <p class="text-[9px] sm:text-[10px] font-bold text-slate-500 uppercase tracking-wider text-center flex items-center justify-center gap-1 truncate">
+                            <i class="${iconClass} text-amber-500 shrink-0"></i> <span>${titleText}</span>
+                        </p>
+                    </div>
+                `;
+                const rowsHtml = slotsList.map((slot, sIdx) => {
+                    const isLastSlot = sIdx === slotsList.length - 1;
+                    return orderedCourts.map((c, cIdx) => {
+                        const cellHtml = renderAlignedSlotCell(c, cIdx, slot);
+                        if (isLastSlot) {
+                            return cellHtml.replace('py-1 ', 'pt-1 pb-3 ');
+                        }
+                        return cellHtml;
+                    }).join('');
+                }).join('');
+
+                return headerRow + rowsHtml;
+            };
+
+            const morningHtml = buildSessionSectionHtml('fa-regular fa-sun', t('morningHeader'), morningSlots, true);
+            const afternoonHtml = buildSessionSectionHtml('fa-solid fa-cloud-sun', t('afternoonHeader'), afternoonSlots, !morningSlots.length);
+
             container.innerHTML = `
-                <div class="court-selector-board grid grid-cols-${colCount}">
-                    ${courtsRowsHtml}
+                <div class="court-selector-board" style="--court-cols: ${colCount};">
+                    ${headersHtml}
+                    ${morningHtml}
+                    ${afternoonHtml}
                 </div>
             `;
         }
