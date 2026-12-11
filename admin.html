@@ -391,6 +391,66 @@
         </div>
     </div>
 
+    <!-- Edit Locked Slot Modal (ADMIN ONLY) -->
+    <div id="edit-lock-slot-modal" class="fixed inset-0 bg-slate-900/80 backdrop-blur-sm z-50 hidden items-center justify-center p-4" onclick="closeEditLockedSlotModal()">
+        <div class="bg-white rounded-2xl max-w-lg w-full max-h-[90vh] flex flex-col shadow-2xl overflow-hidden" onclick="event.stopPropagation()">
+            <div class="bg-slate-900 text-white px-5 py-4 flex justify-between items-center shrink-0">
+                <div class="flex items-center gap-2.5">
+                    <i class="fa-solid fa-pen-to-square text-amber-400 text-lg"></i>
+                    <div>
+                        <h3 class="font-bold text-base">แก้ไขรายการล็อควัน / ช่วงเวลา</h3>
+                        <p class="text-[11px] text-slate-300">ปรับเปลี่ยนวันที่ สนาม รอบเวลา หรือเหตุผลการล็อค</p>
+                    </div>
+                </div>
+                <button type="button" onclick="closeEditLockedSlotModal()" class="w-8 h-8 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 flex items-center justify-center transition">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+
+            <form onsubmit="confirmAndSaveEditedLockedSlot(event)" class="p-5 sm:p-6 overflow-y-auto space-y-4">
+                <input type="hidden" id="edit-lock-id">
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">วันที่ต้องการล็อค <span class="text-rose-500">*</span></label>
+                        <input type="date" id="edit-lock-date" required onclick="this.showPicker && this.showPicker()" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 bg-white text-xs font-semibold text-slate-800 outline-none focus:border-amber-500 cursor-pointer">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">สนามที่ต้องการล็อค <span class="text-rose-500">*</span></label>
+                        <select id="edit-lock-court" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 bg-white text-xs font-semibold text-slate-800 outline-none focus:border-amber-500">
+                            <option value="ALL">ทุกสนาม (All Courts)</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div>
+                    <div class="flex flex-wrap justify-between items-center gap-2 mb-1.5">
+                        <label class="block text-xs font-semibold text-slate-700">เลือกรอบเวลาที่ต้องการล็อค <span class="text-rose-500">*</span></label>
+                        <div class="flex items-center gap-1.5">
+                            <button type="button" onclick="selectAllEditLockTimeSlots(true)" class="px-2.5 py-1 rounded-lg bg-slate-200 hover:bg-slate-300 text-slate-700 text-[11px] font-semibold transition">เลือกทั้งวัน</button>
+                            <button type="button" onclick="selectAllEditLockTimeSlots(false)" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-600 text-[11px] font-semibold transition">ล้างที่เลือก</button>
+                        </div>
+                    </div>
+                    <div id="edit-lock-slots-checkboxes" class="grid grid-cols-2 gap-2 max-h-48 overflow-y-auto p-2.5 bg-slate-50 rounded-xl border border-slate-200"></div>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 mb-1">เหตุผลการล็อคเวลา (ไม่บังคับ)</label>
+                    <input type="text" id="edit-lock-reason" placeholder="เช่น ปิดซ่อมบำรุงสนาม, ติดแข่งขัน (หากเว้นว่างจะแสดงว่า 'จองแล้ว')" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 bg-white text-xs outline-none focus:border-amber-500">
+                </div>
+
+                <div class="flex justify-end gap-2.5 pt-3 border-t border-slate-100">
+                    <button type="button" onclick="closeEditLockedSlotModal()" class="px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold text-xs transition">
+                        ยกเลิก
+                    </button>
+                    <button type="submit" class="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs transition shadow-sm flex items-center gap-1.5">
+                        <i class="fa-solid fa-floppy-disk"></i> บันทึกการแก้ไข
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
     <!-- User Editor Modal (ADMIN ONLY) -->
     <div id="user-editor-modal" class="fixed inset-0 bg-slate-900/80 backdrop-blur-sm z-50 hidden items-center justify-center p-4" onclick="closeUserEditorModal()">
         <div class="bg-white rounded-2xl max-w-lg w-full shadow-2xl overflow-hidden" onclick="event.stopPropagation()">
@@ -2850,13 +2910,144 @@
                                 เหตุผล: ${reasonText || 'ไม่ระบุ (หน้าลูกค้าแสดงว่า "จองแล้ว")'}
                             </p>
                         </div>
-                        <button type="button" onclick="removeLockedSlotItem('${item.id}')" class="px-3 py-1.5 rounded-lg bg-white hover:bg-rose-100 text-rose-600 border border-rose-200 text-xs font-semibold transition flex items-center gap-1 shrink-0">
-                            <i class="fa-solid fa-lock-open"></i> ปลดล็อค
-                        </button>
+                        <div class="flex items-center gap-1.5 shrink-0">
+                            <button type="button" onclick="openEditLockedSlotModal('${item.id}')" class="px-3 py-1.5 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-700 border border-amber-200 text-xs font-semibold transition flex items-center gap-1">
+                                <i class="fa-solid fa-pen-to-square"></i> แก้ไข
+                            </button>
+                            <button type="button" onclick="removeLockedSlotItem('${item.id}')" class="px-3 py-1.5 rounded-lg bg-white hover:bg-rose-100 text-rose-600 border border-rose-200 text-xs font-semibold transition flex items-center gap-1">
+                                <i class="fa-solid fa-lock-open"></i> ปลดล็อค
+                            </button>
+                        </div>
                     </div>
                 `;
             }).join('');
         }
+
+        let editLockSelectedSlotIds = [];
+
+        function renderEditLockSlotCheckboxes() {
+            const cbGrid = document.getElementById('edit-lock-slots-checkboxes');
+            if (!cbGrid) return;
+            cbGrid.innerHTML = adminState.timeSlots.map(slot => {
+                const isChecked = editLockSelectedSlotIds.includes(slot.id);
+                return `
+                    <label class="flex items-center gap-2 p-2 rounded-lg border ${isChecked ? 'border-amber-400 bg-amber-50 text-amber-900 font-bold' : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-100'} text-xs cursor-pointer select-none transition">
+                        <input type="checkbox" ${isChecked ? 'checked' : ''} onchange="toggleEditLockTimeSlotCheckbox('${slot.id}')" class="w-3.5 h-3.5 rounded text-amber-600 focus:ring-amber-500 border-slate-300">
+                        <span class="truncate">${slot.label}</span>
+                    </label>
+                `;
+            }).join('');
+        }
+
+        window.openEditLockedSlotModal = function(lockId) {
+            if (!isCurrentUserAdmin()) return;
+            const target = adminState.lockedSlots.find(i => i.id === lockId);
+            if (!target) return;
+
+            document.getElementById('edit-lock-id').value = target.id;
+            document.getElementById('edit-lock-date').value = target.date || getTodayStr();
+            document.getElementById('edit-lock-reason').value = target.reason || '';
+
+            const courtSelect = document.getElementById('edit-lock-court');
+            if (courtSelect) {
+                courtSelect.innerHTML = `<option value="ALL">ทุกสนาม (All Courts)</option>` +
+                    adminState.courts.map(c => {
+                        const cId = c.id || c.name;
+                        return `<option value="${cId}">${c.name}${c.labelTh ? ` (${c.labelTh})` : ''}</option>`;
+                    }).join('');
+                if (!Array.from(courtSelect.options).some(opt => opt.value === target.court)) {
+                    courtSelect.innerHTML += `<option value="${target.court}">${target.court}</option>`;
+                }
+                courtSelect.value = target.court || 'ALL';
+            }
+
+            editLockSelectedSlotIds = Array.isArray(target.slots) ? [...target.slots] : [];
+            renderEditLockSlotCheckboxes();
+
+            document.getElementById('edit-lock-slot-modal').classList.remove('hidden');
+            document.getElementById('edit-lock-slot-modal').classList.add('flex');
+        };
+
+        window.closeEditLockedSlotModal = function() {
+            document.getElementById('edit-lock-slot-modal').classList.add('hidden');
+            document.getElementById('edit-lock-slot-modal').classList.remove('flex');
+        };
+
+        window.toggleEditLockTimeSlotCheckbox = function(slotId) {
+            const idx = editLockSelectedSlotIds.indexOf(slotId);
+            if (idx === -1) editLockSelectedSlotIds.push(slotId);
+            else editLockSelectedSlotIds.splice(idx, 1);
+            renderEditLockSlotCheckboxes();
+        };
+
+        window.selectAllEditLockTimeSlots = function(selectAll) {
+            editLockSelectedSlotIds = selectAll ? adminState.timeSlots.map(s => s.id) : [];
+            renderEditLockSlotCheckboxes();
+        };
+
+        window.confirmAndSaveEditedLockedSlot = function(e) {
+            e.preventDefault();
+            if (!isCurrentUserAdmin()) return;
+
+            const lockId = document.getElementById('edit-lock-id').value;
+            const dateVal = document.getElementById('edit-lock-date').value;
+            const courtVal = document.getElementById('edit-lock-court').value;
+            const reasonVal = (document.getElementById('edit-lock-reason').value || '').trim();
+
+            if (!dateVal) {
+                showToast('กรุณาเลือกวันที่ต้องการล็อค', 'warning');
+                return;
+            }
+            if (editLockSelectedSlotIds.length === 0) {
+                showToast('กรุณาเลือกรอบเวลาที่ต้องการล็อคอย่างน้อย 1 รอบ', 'warning');
+                return;
+            }
+
+            const orderedSelected = adminState.timeSlots.filter(s => editLockSelectedSlotIds.includes(s.id));
+            const slotIds = orderedSelected.map(s => s.id);
+            const slotLabels = orderedSelected.map(s => s.label);
+            const courtLabel = courtVal === 'ALL' ? 'ทุกสนาม' : courtVal;
+
+            showConfirmModal(
+                'ยืนยันการแก้ไขรายการล็อคเวลา',
+                `ต้องการบันทึกการแก้ไขล็อค ${courtLabel} วันที่ ${formatThaiShortDate(dateVal)} (${slotLabels.length} รอบเวลา) ใช่หรือไม่?`,
+                async () => {
+                    const updatedList = adminState.lockedSlots.map(item => {
+                        if (item.id === lockId) {
+                            return {
+                                ...item,
+                                date: dateVal,
+                                court: courtVal,
+                                slots: slotIds,
+                                slotLabels: slotLabels,
+                                reason: reasonVal,
+                                updatedAt: new Date().toISOString()
+                            };
+                        }
+                        return item;
+                    });
+
+                    adminState.lockedSlots = updatedList;
+                    renderLockedSlotsManager();
+                    closeEditLockedSlotModal();
+
+                    if (db && currentUser) {
+                        try {
+                            await setDoc(doc(db, 'artifacts', appId, 'public', 'data', 'settings', 'locked_slots'), {
+                                items: updatedList,
+                                updatedAt: new Date().toISOString()
+                            }, { merge: true });
+                            showToast('บันทึกการแก้ไขรายการล็อคเวลาเรียบร้อยแล้ว', 'success');
+                        } catch (err) {
+                            console.error('Update locked slot error:', err);
+                            showToast('เกิดข้อผิดพลาดในการบันทึกการแก้ไข', 'error');
+                        }
+                    } else {
+                        showToast('บันทึกการแก้ไขรายการล็อคเวลา (จำลอง) เรียบร้อยแล้ว', 'success');
+                    }
+                }
+            );
+        };
 
         window.toggleLockTimeSlotCheckbox = function(slotId) {
             const idx = selectedLockSlotIds.indexOf(slotId);
