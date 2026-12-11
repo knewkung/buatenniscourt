@@ -693,13 +693,13 @@
                                 <div id="bookings-end-calendar-dropdown" class="hidden absolute left-0 sm:left-auto sm:right-0 mt-1.5 w-72 bg-white rounded-2xl shadow-2xl border border-slate-200 p-3.5 z-40"></div>
                             </div>
 
-                            <button type="button" onclick="setAdminFilterToday()" class="px-3 py-1.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 font-semibold transition">
+                            <button type="button" id="btn-filter-today" onclick="setAdminFilterToday()" class="px-3 py-1.5 rounded-lg bg-emerald-600 text-white font-bold shadow-sm transition">
                                 วันนี้
                             </button>
-                            <button type="button" onclick="setAdminFilterTomorrow()" class="px-3 py-1.5 rounded-lg bg-sky-50 hover:bg-sky-100 text-sky-700 font-semibold transition">
+                            <button type="button" id="btn-filter-tomorrow" onclick="setAdminFilterTomorrow()" class="px-3 py-1.5 rounded-lg bg-sky-50 hover:bg-sky-100 text-sky-700 font-semibold transition">
                                 วันพรุ่งนี้
                             </button>
-                            <button type="button" onclick="clearAdminFilterDate()" class="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold transition">
+                            <button type="button" id="btn-filter-all" onclick="clearAdminFilterDate()" class="px-3 py-1.5 rounded-lg bg-purple-50 hover:bg-purple-100 text-purple-700 font-semibold transition">
                                 ดูทั้งหมด
                             </button>
                         </div>
@@ -3402,12 +3402,32 @@
             return `${parseInt(d, 10)} ${months[parseInt(m, 10) - 1]} ${parseInt(y, 10) + 543}`;
         }
 
+        function updateBookingsQuickFilterButtons(activeKey) {
+            const btnToday = document.getElementById('btn-filter-today');
+            const btnTomorrow = document.getElementById('btn-filter-tomorrow');
+            const btnAll = document.getElementById('btn-filter-all');
+            if (!btnToday || !btnTomorrow || !btnAll) return;
+
+            btnToday.className = activeKey === 'today'
+                ? 'px-3 py-1.5 rounded-lg bg-emerald-600 text-white font-bold shadow-sm ring-2 ring-emerald-200 transition'
+                : 'px-3 py-1.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 font-semibold transition';
+
+            btnTomorrow.className = activeKey === 'tomorrow'
+                ? 'px-3 py-1.5 rounded-lg bg-sky-600 text-white font-bold shadow-sm ring-2 ring-sky-200 transition'
+                : 'px-3 py-1.5 rounded-lg bg-sky-50 hover:bg-sky-100 text-sky-700 font-semibold transition';
+
+            btnAll.className = activeKey === 'all'
+                ? 'px-3 py-1.5 rounded-lg bg-purple-600 text-white font-bold shadow-sm ring-2 ring-purple-200 transition'
+                : 'px-3 py-1.5 rounded-lg bg-purple-50 hover:bg-purple-100 text-purple-700 font-semibold transition';
+        }
+
         function updateAdminFilterDateLabel() {
             const labelEl = document.getElementById('admin-filter-date-label');
             const searchQuery = (document.getElementById('bookings-search-input')?.value || '').trim();
             if (!labelEl) return;
 
             if (searchQuery) {
+                updateBookingsQuickFilterButtons('none');
                 labelEl.textContent = `กำลังค้นหาจากรายการจองทั้งหมดทุกวัน (รวมรายการที่เสร็จสิ้นแล้ว): "${searchQuery}"`;
                 return;
             }
@@ -3418,14 +3438,19 @@
             const tomorrow = getTomorrowStr();
 
             if (!startVal && !endVal) {
+                updateBookingsQuickFilterButtons('all');
                 labelEl.textContent = 'กำลังแสดงรายการจองทั้งหมดที่ยังไม่เสร็จสิ้น (เรียงวันที่ใกล้สุดบนสุด)';
             } else if (startVal === today && endVal === today) {
+                updateBookingsQuickFilterButtons('today');
                 labelEl.textContent = `กำลังแสดงรายการจองวันนี้ (${formatThaiShortDate(today)})`;
             } else if (startVal === tomorrow && endVal === tomorrow) {
+                updateBookingsQuickFilterButtons('tomorrow');
                 labelEl.textContent = `กำลังแสดงรายการจองวันพรุ่งนี้ (${formatThaiShortDate(tomorrow)})`;
             } else if (startVal === endVal) {
+                updateBookingsQuickFilterButtons('none');
                 labelEl.textContent = `กำลังแสดงรายการวันที่: ${formatThaiShortDate(startVal)}`;
             } else {
+                updateBookingsQuickFilterButtons('none');
                 labelEl.textContent = `กำลังแสดงรายการช่วงวันที่: ${startVal ? formatThaiShortDate(startVal) : 'เริ่มต้น'} ถึง ${endVal ? formatThaiShortDate(endVal) : 'ล่าสุด'}`;
             }
         }
