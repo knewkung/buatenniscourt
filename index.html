@@ -2164,7 +2164,8 @@
             ctx.font = 'bold 19px "Courier New", Courier, monospace';
             if (slotsArr.length > 0) {
                 slotsArr.forEach(slotLabel => {
-                    ctx.fillText(`• ${slotLabel}`, leftX + 16, y);
+                    const formattedSlot = formatSlotLabelForLang(slotLabel, appState.lang);
+                    ctx.fillText(`• ${formattedSlot}`, leftX + 16, y);
                     y += 34;
                 });
             } else {
