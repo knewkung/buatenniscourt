@@ -577,7 +577,14 @@
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
                         <label class="block text-xs font-semibold text-slate-700 mb-1">วันที่ต้องการล็อค <span class="text-rose-500">*</span></label>
-                        <input type="date" id="edit-lock-date" required onclick="safeShowPicker(this)" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 bg-white text-xs font-semibold text-slate-800 outline-none focus:border-amber-500 cursor-pointer">
+                        <div class="relative" id="edit-lock-date-picker-wrapper">
+                            <button type="button" onclick="toggleLockCustomCalendar('edit', event)" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 hover:border-amber-500 bg-white text-xs font-semibold text-slate-800 flex items-center justify-between cursor-pointer transition select-none">
+                                <span id="edit-lock-date-display">-</span>
+                                <i class="fa-regular fa-calendar text-amber-600"></i>
+                            </button>
+                            <input type="hidden" id="edit-lock-date" required>
+                            <div id="edit-lock-calendar-dropdown" class="hidden absolute left-0 mt-1.5 w-72 bg-white rounded-2xl shadow-2xl border border-slate-200 p-3.5 z-50"></div>
+                        </div>
                     </div>
                     <div>
                         <label class="block text-xs font-semibold text-slate-700 mb-1">สนามที่ต้องการล็อค <span class="text-rose-500">*</span></label>
@@ -1180,7 +1187,14 @@
                             <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                                 <div>
                                     <label class="block text-xs font-semibold text-slate-700 mb-1">เลือกวันที่ต้องการล็อค <span class="text-rose-500">*</span></label>
-                                    <input type="date" id="lock-slot-date" onclick="safeShowPicker(this)" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 bg-white text-xs font-semibold text-slate-800 outline-none focus:border-rose-500 cursor-pointer">
+                                    <div class="relative" id="lock-date-picker-wrapper">
+                                        <button type="button" onclick="toggleLockCustomCalendar('add', event)" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 hover:border-rose-500 bg-white text-xs font-semibold text-slate-800 flex items-center justify-between cursor-pointer transition select-none">
+                                            <span id="lock-slot-date-display">-</span>
+                                            <i class="fa-regular fa-calendar text-rose-600"></i>
+                                        </button>
+                                        <input type="hidden" id="lock-slot-date">
+                                        <div id="lock-calendar-dropdown" class="hidden absolute left-0 mt-1.5 w-72 bg-white rounded-2xl shadow-2xl border border-slate-200 p-3.5 z-50"></div>
+                                    </div>
                                 </div>
                                 <div>
                                     <label class="block text-xs font-semibold text-slate-700 mb-1">เลือกสนามที่ต้องการล็อค <span class="text-rose-500">*</span></label>
@@ -2346,6 +2360,8 @@
                 const cStartWrapper = document.getElementById('chart-start-picker-wrapper');
                 const cEndWrapper = document.getElementById('chart-end-picker-wrapper');
                 const addBkDateWrapper = document.getElementById('add-bk-date-picker-wrapper');
+                const lockDateWrapper = document.getElementById('lock-date-picker-wrapper');
+                const editLockDateWrapper = document.getElementById('edit-lock-date-picker-wrapper');
                 const notifWrapper = document.getElementById('admin-notif-wrapper');
 
                 if (bStartWrapper && !bStartWrapper.contains(e.target)) {
@@ -2362,6 +2378,12 @@
                 }
                 if (addBkDateWrapper && !addBkDateWrapper.contains(e.target)) {
                     document.getElementById('add-bk-calendar-dropdown')?.classList.add('hidden');
+                }
+                if (lockDateWrapper && !lockDateWrapper.contains(e.target)) {
+                    document.getElementById('lock-calendar-dropdown')?.classList.add('hidden');
+                }
+                if (editLockDateWrapper && !editLockDateWrapper.contains(e.target)) {
+                    document.getElementById('edit-lock-calendar-dropdown')?.classList.add('hidden');
                 }
                 if (notifWrapper && !notifWrapper.contains(e.target)) {
                     notifState.openMenuId = null;
@@ -3091,6 +3113,97 @@
 
         // --- LOCK DATE & TIME SLOTS MANAGEMENT ---
         let selectedLockSlotIds = [];
+        const lockCalendarState = {
+            add: { year: new Date().getFullYear(), month: new Date().getMonth() },
+            edit: { year: new Date().getFullYear(), month: new Date().getMonth() }
+        };
+
+        window.toggleLockCustomCalendar = function(mode, e) {
+            if (e) e.stopPropagation();
+            const dropdownId = mode === 'edit' ? 'edit-lock-calendar-dropdown' : 'lock-calendar-dropdown';
+            const otherDropdownId = mode === 'edit' ? 'lock-calendar-dropdown' : 'edit-lock-calendar-dropdown';
+            document.getElementById(otherDropdownId)?.classList.add('hidden');
+
+            const dropdown = document.getElementById(dropdownId);
+            if (!dropdown) return;
+            if (dropdown.classList.contains('hidden')) {
+                renderLockCustomCalendar(mode);
+                dropdown.classList.remove('hidden');
+            } else {
+                dropdown.classList.add('hidden');
+            }
+        };
+
+        window.changeLockCalendarMonth = function(mode, delta, e) {
+            if (e) e.stopPropagation();
+            const state = lockCalendarState[mode];
+            state.month += delta;
+            if (state.month > 11) { state.month = 0; state.year++; }
+            if (state.month < 0) { state.month = 11; state.year--; }
+            renderLockCustomCalendar(mode);
+        };
+
+        window.selectLockCalendarDate = function(mode, dateStr, e) {
+            if (e) e.stopPropagation();
+            const inputId = mode === 'edit' ? 'edit-lock-date' : 'lock-slot-date';
+            const displayId = mode === 'edit' ? 'edit-lock-date-display' : 'lock-slot-date-display';
+            const dropdownId = mode === 'edit' ? 'edit-lock-calendar-dropdown' : 'lock-calendar-dropdown';
+
+            const inputEl = document.getElementById(inputId);
+            const displayEl = document.getElementById(displayId);
+            if (inputEl) inputEl.value = dateStr;
+            if (displayEl) displayEl.textContent = formatThaiShortDate(dateStr);
+            document.getElementById(dropdownId)?.classList.add('hidden');
+        };
+
+        function renderLockCustomCalendar(mode) {
+            const dropdownId = mode === 'edit' ? 'edit-lock-calendar-dropdown' : 'lock-calendar-dropdown';
+            const inputId = mode === 'edit' ? 'edit-lock-date' : 'lock-slot-date';
+            const dropdown = document.getElementById(dropdownId);
+            if (!dropdown) return;
+
+            const { year, month } = lockCalendarState[mode];
+            const selectedVal = document.getElementById(inputId)?.value || '';
+            const todayStr = getTodayStr();
+            const thMonths = ['มกราคม', 'กุมภาพันธ์', 'มีนาคม', 'เมษายน', 'พฤษภาคม', 'มิถุนายน', 'กรกฎาคม', 'สิงหาคม', 'กันยายน', 'ตุลาคม', 'พฤศจิกายน', 'ธันวาคม'];
+            const activeBg = mode === 'edit' ? 'bg-amber-600' : 'bg-rose-600';
+            const todayStyle = mode === 'edit'
+                ? 'bg-amber-50 text-amber-700 font-bold border border-amber-300'
+                : 'bg-rose-50 text-rose-700 font-bold border border-rose-300';
+
+            const firstDay = new Date(year, month, 1).getDay();
+            const daysInMonth = new Date(year, month + 1, 0).getDate();
+
+            let cells = '';
+            for (let i = 0; i < firstDay; i++) cells += '<div></div>';
+            for (let d = 1; d <= daysInMonth; d++) {
+                const dateStr = `${year}-${String(month + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+                const isSelected = dateStr === selectedVal;
+                const isToday = dateStr === todayStr;
+                let cls = 'h-8 w-8 mx-auto rounded-lg text-xs font-medium flex items-center justify-center transition cursor-pointer ';
+                if (isSelected) cls += `${activeBg} text-white font-bold shadow-sm`;
+                else if (isToday) cls += todayStyle;
+                else cls += 'text-slate-700 hover:bg-slate-100';
+
+                cells += `<button type="button" onclick="selectLockCalendarDate('${mode}', '${dateStr}', event)" class="${cls}">${d}</button>`;
+            }
+
+            dropdown.innerHTML = `
+                <div class="flex justify-between items-center mb-2 pb-2 border-b border-slate-100">
+                    <button type="button" onclick="changeLockCalendarMonth('${mode}', -1, event)" class="w-7 h-7 rounded-lg hover:bg-slate-100 text-slate-600 flex items-center justify-center cursor-pointer">
+                        <i class="fa-solid fa-chevron-left text-xs"></i>
+                    </button>
+                    <span class="font-bold text-xs text-slate-800">${thMonths[month]} ${year + 543}</span>
+                    <button type="button" onclick="changeLockCalendarMonth('${mode}', 1, event)" class="w-7 h-7 rounded-lg hover:bg-slate-100 text-slate-600 flex items-center justify-center cursor-pointer">
+                        <i class="fa-solid fa-chevron-right text-xs"></i>
+                    </button>
+                </div>
+                <div class="grid grid-cols-7 text-center text-[10px] font-bold text-slate-400 mb-1">
+                    <span>อา</span><span>จ</span><span>อ</span><span>พ</span><span>พฤ</span><span>ศ</span><span>ส</span>
+                </div>
+                <div class="grid grid-cols-7 gap-1 text-center">${cells}</div>
+            `;
+        }
 
         window.handleLockReasonOptionChange = function(mode, option) {
             const prefix = mode === 'edit' ? 'edit-lock' : 'lock';
@@ -3153,8 +3266,15 @@
 
         function renderLockedSlotsManager() {
             const dateInput = document.getElementById('lock-slot-date');
+            const dateDisplay = document.getElementById('lock-slot-date-display');
             if (dateInput && !dateInput.value) {
-                dateInput.value = getTodayStr();
+                const today = getTodayStr();
+                const [ty, tm] = today.split('-').map(Number);
+                lockCalendarState.add = { year: ty, month: tm - 1 };
+                dateInput.value = today;
+                if (dateDisplay) dateDisplay.textContent = formatThaiShortDate(today);
+            } else if (dateInput && dateDisplay && dateInput.value) {
+                dateDisplay.textContent = formatThaiShortDate(dateInput.value);
             }
 
             const courtSelect = document.getElementById('lock-slot-court');
@@ -3254,7 +3374,13 @@
             if (!target) return;
 
             document.getElementById('edit-lock-id').value = target.id;
-            document.getElementById('edit-lock-date').value = target.date || getTodayStr();
+            const targetDate = target.date || getTodayStr();
+            const [ey, em] = targetDate.split('-').map(Number);
+            lockCalendarState.edit = { year: ey, month: em - 1 };
+            document.getElementById('edit-lock-date').value = targetDate;
+            const editDateDisplay = document.getElementById('edit-lock-date-display');
+            if (editDateDisplay) editDateDisplay.textContent = formatThaiShortDate(targetDate);
+            document.getElementById('edit-lock-calendar-dropdown')?.classList.add('hidden');
 
             resetLockReasonOptions('edit');
             const existingReason = String(target.reason || '').trim();
