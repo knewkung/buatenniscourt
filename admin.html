@@ -3306,7 +3306,38 @@
             const listEl = document.getElementById('admin-locked-slots-list');
             if (!listEl) return;
 
-            const sortedLocks = [...adminState.lockedSlots].sort((a, b) => {
+            // กรองซ่อนรายการล็อควันและช่วงเวลาที่ผ่านวันหรือเลยเวลาสิ้นสุดไปแล้ว
+            const todayStr = getTodayStr();
+            const now = new Date();
+            const nowMinutes = now.getHours() * 60 + now.getMinutes();
+
+            const activeLocks = adminState.lockedSlots.filter(item => {
+                const itemDate = normalizeBookingDateStr(item.date);
+                if (!itemDate) return false;
+                if (itemDate < todayStr) return false;
+                if (itemDate > todayStr) return true;
+
+                // กรณีเป็นวันนี้: ตรวจสอบรอบเวลาที่สิ้นสุดช้าที่สุดของรายการนี้
+                const slotIds = Array.isArray(item.slots) ? item.slots : [];
+                const resolvedLabels = (Array.isArray(item.slotLabels) && item.slotLabels.length > 0)
+                    ? item.slotLabels
+                    : slotIds.map(sid => {
+                        const found = adminState.timeSlots.find(s => s.id === sid);
+                        return found ? found.label : sid;
+                    });
+
+                if (resolvedLabels.length === 0) return true;
+
+                let maxEndMinutes = 0;
+                resolvedLabels.forEach(lbl => {
+                    const { end } = parseSlotRangeMinutes(lbl);
+                    if (end > maxEndMinutes) maxEndMinutes = end;
+                });
+
+                return nowMinutes < maxEndMinutes;
+            });
+
+            const sortedLocks = [...activeLocks].sort((a, b) => {
                 if (a.date !== b.date) return String(a.date || '').localeCompare(String(b.date || ''));
                 return String(b.createdAt || '').localeCompare(String(a.createdAt || ''));
             });
@@ -3314,7 +3345,7 @@
             if (sortedLocks.length === 0) {
                 listEl.innerHTML = `
                     <div class="text-center py-6 bg-slate-50 rounded-xl border border-dashed border-slate-200 text-slate-400 text-xs">
-                        ยังไม่มีรายการล็อควันหรือช่วงเวลา
+                        ยังไม่มีรายการล็อควันหรือช่วงเวลาที่กำลังมีผลอยู่
                     </div>
                 `;
                 return;
