@@ -5213,7 +5213,7 @@
         async function runAutoSlipCleanup() {
             if (isRunningSlipCleanup || !db || !currentUser || !adminState.bookings.length) return;
             isRunningSlipCleanup = true;
-            const THREE_DAYS_MS = 3 * 24 * 60 * 60 * 1000;
+            const SIX_MONTHS_MS = 180 * 24 * 60 * 60 * 1000;
             const nowMs = Date.now();
 
             try {
@@ -5231,7 +5231,7 @@
                         if (!isNaN(parsedDate)) refTimeMs = parsedDate;
                     }
 
-                    if (refTimeMs > 0 && (nowMs - refTimeMs) >= THREE_DAYS_MS) {
+                    if (refTimeMs > 0 && (nowMs - refTimeMs) >= SIX_MONTHS_MS) {
                         await setDoc(doc(db, 'artifacts', appId, 'public', 'data', 'bookings', b.id), {
                             slipUrl: '',
                             slipAutoDeletedAt: new Date().toISOString()
