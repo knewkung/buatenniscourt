@@ -5115,6 +5115,10 @@ window.openAdminReceiptById = function(bookingId) {
 
 window.openAdminReceiptModal = async function(booking) {
     if (!booking) return;
+    currentAdminReceiptLanguage = /[\u0E00-\u0E7F]/.test(String    (booking.customerName || ''))
+    ? 'th'
+    : (/[A-Za-z]/.test(String(booking.customerName || '')) ? 'en' : 'th');
+
 
     currentAdminReceiptBooking = booking;
     currentAdminReceiptBookingId = booking.id || 'BUA-RECEIPT';
