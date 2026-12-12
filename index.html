@@ -1966,11 +1966,15 @@
         let currentReceiptDataUrl = '';
         let currentReceiptBookingId = '';
 
-        function formatThaiReceiptDate(dateStr) {
+        function formatReceiptDateByLang(dateStr, lang = appState.lang) {
             if (!dateStr) return '-';
-            const [y, m, d] = dateStr.split('-');
-            const months = ['มกราคม', 'กุมภาพันธ์', 'มีนาคม', 'เมษายน', 'พฤษภาคม', 'มิถุนายน', 'กรกฎาคม', 'สิงหาคม', 'กันยายน', 'ตุลาคม', 'พฤศจิกายน', 'ธันวาคม'];
-            return `${parseInt(d, 10)} ${months[parseInt(m, 10) - 1]} ${parseInt(y, 10) + 543}`;
+            const [y, m, d] = dateStr.split('-').map(Number);
+            if (lang === 'en') {
+                const monthsEn = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+                return `${d} ${monthsEn[m - 1]} ${y}`;
+            }
+            const monthsTh = ['มกราคม', 'กุมภาพันธ์', 'มีนาคม', 'เมษายน', 'พฤษภาคม', 'มิถุนายน', 'กรกฎาคม', 'สิงหาคม', 'กันยายน', 'ตุลาคม', 'พฤศจิกายน', 'ธันวาคม'];
+            return `${d} ${monthsTh[m - 1]} ${y + 543}`;
         }
 
         function loadReceiptImageSafe(src) {
@@ -2139,7 +2143,7 @@
             drawKeyValueRow('ชื่อผู้จอง (Customer):', booking.customerName || '-');
             drawKeyValueRow('เบอร์โทร (Phone):', booking.customerPhone || '-');
             drawKeyValueRow('สนาม (Court):', booking.court || '-', '#065f46');
-            drawKeyValueRow('วันที่จอง (Date):', formatThaiReceiptDate(booking.date));
+            drawKeyValueRow('วันที่จอง (Date):', formatReceiptDateByLang(booking.date, appState.lang));
 
             if (booking.includeCoach) {
                 drawKeyValueRow('บริการโค้ช (Coach):', 'จองพร้อมโค้ช (600 บาท/ชม.)', '#b45309');
