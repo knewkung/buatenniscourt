@@ -4928,27 +4928,27 @@ async function generateAdminBookingReceiptImage(booking, language = 'th') {
     };
 
     drawKeyValueRow(
-        isEnglish ? 'Customer:' : 'ชื่อผู้จอง:',
-        booking.customerName || '-'
-    );
+    'ชื่อผู้จอง (Customer):',
+    booking.customerName || '-'
+);
 
-    drawKeyValueRow(
-        isEnglish ? 'Phone:' : 'เบอร์โทร:',
-        booking.customerPhone || '-'
-    );
+drawKeyValueRow(
+    'เบอร์โทร (Phone):',
+    booking.customerPhone || '-'
+);
 
-    drawKeyValueRow(
-        isEnglish ? 'Court:' : 'สนาม:',
-        booking.court || '-',
-        '#065f46'
-    );
+drawKeyValueRow(
+    'สนาม (Court):',
+    booking.court || '-',
+    '#065f46'
+);
 
-    drawKeyValueRow(
-        isEnglish ? 'Date:' : 'วันที่จอง:',
-        isEnglish
-            ? formatEnglishReceiptDate(booking.date)
-            : formatThaiReceiptDate(booking.date)
-    );
+drawKeyValueRow(
+    'วันที่จอง (Date):',
+    isEnglish
+        ? formatEnglishReceiptDate(booking.date)
+        : formatThaiReceiptDate(booking.date)
+);
 
     if (booking.includeCoach) {
         drawKeyValueRow(
@@ -4974,7 +4974,7 @@ async function generateAdminBookingReceiptImage(booking, language = 'th') {
     ctx.fillStyle = '#475569';
     ctx.font = '19px Prompt, sans-serif';
     ctx.fillText(
-        isEnglish ? 'Time Slots:' : 'รอบเวลา:',
+        'รอบเวลา (Time Slots):',
         leftX,
         y
     );
@@ -5012,7 +5012,7 @@ async function generateAdminBookingReceiptImage(booking, language = 'th') {
     ctx.fillStyle = '#0f172a';
     ctx.font = 'bold 23px Prompt, sans-serif';
     ctx.fillText(
-        isEnglish ? 'TOTAL PAID:' : 'ยอดชำระสุทธิ:',
+        'ยอดชำระสุทธิ (TOTAL PAID):',
         leftX,
         y
     );
