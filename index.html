@@ -14,7 +14,7 @@
             };
             const baseUrl = `https://firestore.googleapis.com/v1/projects/${cfg.projectId}/databases/(default)/documents/artifacts/${appId}/public/data`;
             const keyParam = `?key=${encodeURIComponent(cfg.apiKey)}`;
-            const bookingFields = ['id', 'date', 'court', 'slots', 'slotLabels', 'includeCoach', 'coachFee', 'customerName', 'customerPhone', 'note', 'totalPrice', 'slipQrRef', 'createdAt']
+            const bookingFields = ['id', 'bookingType', 'date', 'court', 'slots', 'slotLabels', 'includeCoach', 'coachFee', 'customerName', 'customerPhone', 'note', 'totalPrice', 'slipQrRef', 'createdAt']
                 .map(f => `mask.fieldPaths=${f}`).join('&');
             const safeFetch = (url) => fetch(url, { cache: 'no-store' }).then(r => r.ok ? r.json() : null).catch(() => null);
             return Promise.all([
@@ -210,6 +210,7 @@
                         <span class="flex items-center gap-2"><i class="fa-regular fa-clock text-amber-400 w-4 text-center"></i> <span data-i18n="openHours">เวลาเปิด-ปิด: 06.00 - 22.00 น.</span></span>
                         <span class="flex items-center gap-2"><i class="fa-solid fa-sun text-amber-300 w-4 text-center"></i> <span data-i18n="dayRate">06.00 - 18.00 น. : 150 บาท/ชม.</span></span>
                         <span class="flex items-center gap-2"><i class="fa-solid fa-moon text-sky-300 w-4 text-center"></i> <span data-i18n="nightRate">18.00 - 22.00 น. : 250 บาท/ชม.</span></span>
+                        <span class="flex items-center gap-2"><i class="fa-solid fa-users text-amber-300 w-4 text-center"></i> <span data-i18n="buffetRate">จอง Buffet (18.00 - 22.00 น.) : 120 บาท/ท่าน</span></span>
                     </div>
                 </div>
                 <a href="https://maps.app.goo.gl/Xm9rMS7wvuGSzJzd7?g_st=il" target="_blank" rel="noopener noreferrer" 
@@ -222,30 +223,39 @@
 
         <!-- Sub Navigation Tabs -->
         <div class="relative z-20 max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 -mt-5">
-            <div class="bg-white p-1.5 rounded-2xl shadow-md border border-slate-200/80 inline-flex gap-1.5">
-                <button type="button" id="tab-book-btn" onclick="switchCustomerTab('book')" class="px-5 py-2.5 rounded-xl font-semibold text-sm transition flex items-center gap-2 bg-emerald-600 text-white shadow-sm">
+            <div class="bg-white p-1.5 rounded-2xl shadow-md border border-slate-200/80 inline-flex flex-wrap gap-1.5">
+                <button type="button" id="tab-book-btn" onclick="switchCustomerTab('book')" class="px-4 sm:px-5 py-2.5 rounded-xl font-semibold text-xs sm:text-sm transition flex items-center gap-2 bg-emerald-600 text-white shadow-sm">
                     <i class="fa-regular fa-calendar-check"></i>
                     <span data-i18n="tabBook">จองสนาม</span>
                 </button>
-                <button type="button" id="tab-check-btn" onclick="switchCustomerTab('check')" class="px-5 py-2.5 rounded-xl font-semibold text-sm transition flex items-center gap-2 text-slate-600 hover:bg-slate-100">
+                <button type="button" id="tab-buffet-btn" onclick="switchCustomerTab('buffet')" class="px-4 sm:px-5 py-2.5 rounded-xl font-semibold text-xs sm:text-sm transition flex items-center gap-2 text-slate-600 hover:bg-slate-100">
+                    <i class="fa-solid fa-users"></i>
+                    <span data-i18n="tabBuffet">จอง Buffet</span>
+                </button>
+                <button type="button" id="tab-check-btn" onclick="switchCustomerTab('check')" class="px-4 sm:px-5 py-2.5 rounded-xl font-semibold text-xs sm:text-sm transition flex items-center gap-2 text-slate-600 hover:bg-slate-100">
                     <i class="fa-solid fa-magnifying-glass"></i>
                     <span data-i18n="tabCheck">ตรวจสอบการจอง</span>
                 </button>
             </div>
         </div>
 
-        <!-- TAB 1: BOOKING FORM -->
+        <!-- TAB 1 & TAB BUFFET: BOOKING FORM -->
         <div id="customer-booking-tab" class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
             <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
                 
-                <!-- Left Column: Steps 1 - 4 -->
+                <!-- Left Column -->
                 <div class="lg:col-span-7 space-y-6">
                     
                     <!-- Step 1: เลือกวันที่ -->
                     <div class="bg-white p-5 sm:p-6 rounded-2xl shadow-sm border border-slate-200/80">
                         <div class="flex items-center gap-3 mb-4">
                             <span class="w-8 h-8 rounded-full bg-emerald-100 text-emerald-700 font-bold flex items-center justify-center text-sm">1</span>
-                            <h3 data-i18n="step1Title" class="font-bold text-lg text-slate-900">เลือกวันที่ต้องการจอง</h3>
+                            <div>
+                                <h3 id="step1-heading-text" data-i18n="step1Title" class="font-bold text-lg text-slate-900">เลือกวันที่ต้องการจอง</h3>
+                                <p id="buffet-date-restriction-badge" class="hidden text-xs font-semibold text-amber-700 mt-0.5">
+                                    <i class="fa-solid fa-lock mr-1"></i><span data-i18n="buffetOnlyLockedDatesHint">แสดงเฉพาะวันที่แอดมินเปิดรอบ Buffet เท่านั้น</span>
+                                </p>
+                            </div>
                         </div>
                         <div class="relative" id="date-picker-wrapper">
                             <button type="button" onclick="toggleCustomCalendar(event)" class="w-full px-4 py-3 rounded-xl border border-slate-300 hover:border-emerald-500 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-200 text-slate-800 font-medium cursor-pointer bg-slate-50/50 flex items-center justify-between transition select-none">
@@ -269,80 +279,152 @@
                                     <span>อา</span><span>จ</span><span>อ</span><span>พ</span><span>พฤ</span><span>ศ</span><span>ส</span>
                                 </div>
                                 <div id="calendar-days-grid" class="grid grid-cols-7 gap-1 text-center"></div>
-                            </div>
-
-                            <p data-i18n="step1Hint" class="text-xs text-slate-500 mt-2"><i class="fa-regular fa-calendar mr-1"></i> คลิกที่ช่องด้านบนเพื่อเปิดปฏิทินเลือกวันที่</p>
-                        </div>
-                    </div>
-
-                    <!-- Step 2: เลือกสนาม -->
-                    <div class="bg-white p-5 sm:p-6 rounded-2xl shadow-sm border border-slate-200/80">
-                        <div class="flex items-center gap-3 mb-4">
-                            <span class="w-8 h-8 rounded-full bg-emerald-100 text-emerald-700 font-bold flex items-center justify-center text-sm">2</span>
-                            <h3 data-i18n="step2Title" class="font-bold text-lg text-slate-900">เลือกสนาม (Court)</h3>
-                        </div>
-                        <div class="bg-emerald-700 p-2 sm:p-3 rounded-2xl border-2 border-emerald-800 shadow-inner">
-                            <div id="courts-selection-grid" class="grid grid-cols-3 divide-x-2 divide-dashed divide-white/50 bg-emerald-600 rounded-xl overflow-hidden border border-emerald-500/60"></div>
-                        </div>
-                    </div>
-
-                    <!-- Step 3: เลือกรอบเวลา -->
-                    <div class="bg-white p-5 sm:p-6 rounded-2xl shadow-sm border border-slate-200/80">
-                        <div class="flex flex-wrap justify-between items-center gap-2 mb-4">
-                            <div class="flex items-center gap-3">
-                                <span class="w-8 h-8 rounded-full bg-emerald-100 text-emerald-700 font-bold flex items-center justify-center text-sm">3</span>
-                                <h3 data-i18n="step3Title" class="font-bold text-lg text-slate-900">เลือกรอบเวลา</h3>
-                            </div>
-                            <div class="flex items-center gap-3 text-xs">
-                                <span class="flex items-center gap-1"><span class="w-3 h-3 rounded-sm bg-white border border-slate-300 inline-block"></span> <span data-i18n="legendAvailable">ว่าง</span></span>
-                                <span class="flex items-center gap-1"><span class="w-3 h-3 rounded-sm bg-emerald-600 inline-block"></span> <span data-i18n="legendSelected">เลือกแล้ว</span></span>
-                                <span class="flex items-center gap-1"><span class="w-3 h-3 rounded-sm bg-rose-200 border border-rose-400 inline-block"></span> <span data-i18n="legendBooked" class="text-rose-600 font-medium">จองแล้ว</span></span>
-                            </div>
-                        </div>
-
-                        <div class="mb-5">
-                            <h4 class="text-xs font-bold uppercase tracking-wider text-amber-700 bg-amber-50 px-3 py-1.5 rounded-lg inline-flex items-center gap-1.5 mb-3">
-                                <i class="fa-solid fa-sun"></i> <span data-i18n="morningTitle">รอบช่วงเช้า (06.00 - 11.00 น.)</span>
-                            </h4>
-                            <div id="morning-slots-grid" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5"></div>
-                        </div>
-
-                        <div>
-                            <h4 class="text-xs font-bold uppercase tracking-wider text-indigo-700 bg-indigo-50 px-3 py-1.5 rounded-lg inline-flex items-center gap-1.5 mb-3">
-                                <i class="fa-solid fa-cloud-sun"></i> <span data-i18n="afternoonTitle">รอบช่วงบ่าย - ค่ำ (15.00 - 22.00 น.)</span>
-                            </h4>
-                            <div id="afternoon-slots-grid" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5"></div>
-                        </div>
-                    </div>
-
-                    <!-- Step 4: จองพร้อมโค้ช (Optional) -->
-                    <div class="bg-white p-5 sm:p-6 rounded-2xl shadow-sm border border-slate-200/80">
-                        <div class="flex items-center justify-between gap-2 mb-4">
-                            <div class="flex items-center gap-3">
-                                <span class="w-8 h-8 rounded-full bg-emerald-100 text-emerald-700 font-bold flex items-center justify-center text-sm">4</span>
-                                <div>
-                                    <h3 data-i18n="step4Title" class="font-bold text-lg text-slate-900 leading-tight">จองพร้อมโค้ช (600 บาท/ชั่วโมง)</h3>
-                                    <p data-i18n="step4Sub" class="text-xs text-slate-500 mt-0.5">ตัวเลือกเสริม: สามารถเลือกหรือไม่เลือกก็ได้</p>
+                                <div id="calendar-buffet-legend" class="hidden mt-3 pt-2.5 border-t border-slate-100 flex items-center justify-between text-[11px] text-slate-500">
+                                    <span class="flex items-center gap-1.5">
+                                        <span class="w-2.5 h-2.5 rounded-full bg-amber-400 inline-block"></span>
+                                        <span data-i18n="calendarBuffetAvailableLegend">วันที่เปิดจอง Buffet</span>
+                                    </span>
+                                    <span class="text-slate-400" data-i18n="calendarBuffetUnavailableLegend">วันอื่นปิดเลือก</span>
                                 </div>
                             </div>
+
+                            <p id="step1-hint-text" data-i18n="step1Hint" class="text-xs text-slate-500 mt-2"><i class="fa-regular fa-calendar mr-1"></i> คลิกที่ช่องด้านบนเพื่อเปิดปฏิทินเลือกวันที่</p>
                         </div>
-                        <button type="button" id="coach-option-card" onclick="toggleCoachOption()" class="w-full p-4 rounded-2xl border-2 border-slate-200 bg-slate-50/60 hover:border-emerald-400 transition flex items-center justify-between gap-4 text-left">
-                            <div class="flex items-center gap-3.5">
-                                <div id="coach-option-icon-box" class="w-12 h-12 rounded-2xl bg-white border border-slate-200 text-slate-500 flex items-center justify-center text-xl shrink-0 transition">
-                                    <i class="fa-solid fa-user-tie"></i>
+
+                        <!-- รายการวันที่เปิดรอบ Buffet (กดเลือกวันได้ทันที) -->
+                        <div id="buffet-quick-dates-box" class="hidden mt-4 pt-3.5 border-t border-slate-100">
+                            <p class="text-xs font-bold text-slate-700 mb-2 flex items-center gap-1.5">
+                                <i class="fa-solid fa-calendar-check text-amber-500"></i>
+                                <span data-i18n="buffetAvailableDatesLabel">วันที่เปิดให้ลงทะเบียน Buffet:</span>
+                            </p>
+                            <div id="buffet-quick-dates-list" class="flex flex-wrap gap-2"></div>
+                        </div>
+                    </div>
+
+                    <!-- REGULAR COURT BOOKING SECTIONS (Steps 2 - 4) -->
+                    <div id="regular-booking-steps" class="space-y-6">
+                        <!-- Step 2: เลือกสนาม -->
+                        <div class="bg-white p-5 sm:p-6 rounded-2xl shadow-sm border border-slate-200/80">
+                            <div class="flex items-center gap-3 mb-4">
+                                <span class="w-8 h-8 rounded-full bg-emerald-100 text-emerald-700 font-bold flex items-center justify-center text-sm">2</span>
+                                <h3 data-i18n="step2Title" class="font-bold text-lg text-slate-900">เลือกสนาม (Court)</h3>
+                            </div>
+                            <div class="bg-emerald-700 p-2 sm:p-3 rounded-2xl border-2 border-emerald-800 shadow-inner">
+                                <div id="courts-selection-grid" class="grid grid-cols-3 divide-x-2 divide-dashed divide-white/50 bg-emerald-600 rounded-xl overflow-hidden border border-emerald-500/60"></div>
+                            </div>
+                        </div>
+
+                        <!-- Step 3: เลือกรอบเวลา -->
+                        <div class="bg-white p-5 sm:p-6 rounded-2xl shadow-sm border border-slate-200/80">
+                            <div class="flex flex-wrap justify-between items-center gap-2 mb-4">
+                                <div class="flex items-center gap-3">
+                                    <span class="w-8 h-8 rounded-full bg-emerald-100 text-emerald-700 font-bold flex items-center justify-center text-sm">3</span>
+                                    <h3 data-i18n="step3Title" class="font-bold text-lg text-slate-900">เลือกรอบเวลา</h3>
                                 </div>
-                                <div>
-                                    <div class="flex flex-wrap items-center gap-2">
-                                        <span data-i18n="coachCardTitle" class="font-bold text-sm sm:text-base text-slate-900">รับบริการโค้ชฝึกสอนเทนนิส</span>
-                                        <span data-i18n="coachRateBadge" class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-100 text-amber-800 border border-amber-200">+600 บาท/ชม.</span>
+                                <div class="flex items-center gap-3 text-xs">
+                                    <span class="flex items-center gap-1"><span class="w-3 h-3 rounded-sm bg-white border border-slate-300 inline-block"></span> <span data-i18n="legendAvailable">ว่าง</span></span>
+                                    <span class="flex items-center gap-1"><span class="w-3 h-3 rounded-sm bg-emerald-600 inline-block"></span> <span data-i18n="legendSelected">เลือกแล้ว</span></span>
+                                    <span class="flex items-center gap-1"><span class="w-3 h-3 rounded-sm bg-rose-200 border border-rose-400 inline-block"></span> <span data-i18n="legendBooked" class="text-rose-600 font-medium">จองแล้ว</span></span>
+                                </div>
+                            </div>
+
+                            <div class="mb-5">
+                                <h4 class="text-xs font-bold uppercase tracking-wider text-amber-700 bg-amber-50 px-3 py-1.5 rounded-lg inline-flex items-center gap-1.5 mb-3">
+                                    <i class="fa-solid fa-sun"></i> <span data-i18n="morningTitle">รอบช่วงเช้า (06.00 - 11.00 น.)</span>
+                                </h4>
+                                <div id="morning-slots-grid" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5"></div>
+                            </div>
+
+                            <div>
+                                <h4 class="text-xs font-bold uppercase tracking-wider text-indigo-700 bg-indigo-50 px-3 py-1.5 rounded-lg inline-flex items-center gap-1.5 mb-3">
+                                    <i class="fa-solid fa-cloud-sun"></i> <span data-i18n="afternoonTitle">รอบช่วงบ่าย - ค่ำ (15.00 - 22.00 น.)</span>
+                                </h4>
+                                <div id="afternoon-slots-grid" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5"></div>
+                            </div>
+                        </div>
+
+                        <!-- Step 4: จองพร้อมโค้ช (Optional) -->
+                        <div class="bg-white p-5 sm:p-6 rounded-2xl shadow-sm border border-slate-200/80">
+                            <div class="flex items-center justify-between gap-2 mb-4">
+                                <div class="flex items-center gap-3">
+                                    <span class="w-8 h-8 rounded-full bg-emerald-100 text-emerald-700 font-bold flex items-center justify-center text-sm">4</span>
+                                    <div>
+                                        <h3 data-i18n="step4Title" class="font-bold text-lg text-slate-900 leading-tight">จองพร้อมโค้ช (600 บาท/ชั่วโมง)</h3>
+                                        <p data-i18n="step4Sub" class="text-xs text-slate-500 mt-0.5">ตัวเลือกเสริม: สามารถเลือกหรือไม่เลือกก็ได้</p>
                                     </div>
-                                    <p id="coach-option-desc" class="text-xs text-slate-500 mt-1">คลิกเพื่อเพิ่มโค้ชผู้ฝึกสอนตลอดชั่วโมงที่จอง</p>
                                 </div>
                             </div>
-                            <div id="coach-option-check" class="w-7 h-7 rounded-full border-2 border-slate-300 bg-white flex items-center justify-center text-white shrink-0 transition">
-                                <i class="fa-solid fa-check text-xs"></i>
+                            <button type="button" id="coach-option-card" onclick="toggleCoachOption()" class="w-full p-4 rounded-2xl border-2 border-slate-200 bg-slate-50/60 hover:border-emerald-400 transition flex items-center justify-between gap-4 text-left">
+                                <div class="flex items-center gap-3.5">
+                                    <div id="coach-option-icon-box" class="w-12 h-12 rounded-2xl bg-white border border-slate-200 text-slate-500 flex items-center justify-center text-xl shrink-0 transition">
+                                        <i class="fa-solid fa-user-tie"></i>
+                                    </div>
+                                    <div>
+                                        <div class="flex flex-wrap items-center gap-2">
+                                            <span data-i18n="coachCardTitle" class="font-bold text-sm sm:text-base text-slate-900">รับบริการโค้ชฝึกสอนเทนนิส</span>
+                                            <span data-i18n="coachRateBadge" class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-100 text-amber-800 border border-amber-200">+600 บาท/ชม.</span>
+                                        </div>
+                                        <p id="coach-option-desc" class="text-xs text-slate-500 mt-1">คลิกเพื่อเพิ่มโค้ชผู้ฝึกสอนตลอดชั่วโมงที่จอง</p>
+                                    </div>
+                                </div>
+                                <div id="coach-option-check" class="w-7 h-7 rounded-full border-2 border-slate-300 bg-white flex items-center justify-center text-white shrink-0 transition">
+                                    <i class="fa-solid fa-check text-xs"></i>
+                                </div>
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- BUFFET BOOKING SECTIONS (Step 2: เลือกสนาม B หรือ C + เวลาคงที่ 18.00 - 22.00 น. + รายชื่อผู้ลงทะเบียน) -->
+                    <div id="buffet-booking-steps" class="hidden space-y-6">
+                        <div class="bg-white p-5 sm:p-6 rounded-2xl shadow-sm border border-slate-200/80">
+                            <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+                                <div class="flex items-center gap-3">
+                                    <span class="w-8 h-8 rounded-full bg-amber-100 text-amber-700 font-bold flex items-center justify-center text-sm">2</span>
+                                    <div>
+                                        <h3 data-i18n="buffetStep2Title" class="font-bold text-lg text-slate-900">เลือกสนาม Buffet (สนาม B หรือ สนาม C)</h3>
+                                        <p data-i18n="buffetStep2Sub" class="text-xs text-slate-500">จำกัดสนามละไม่เกิน 20 ท่าน • ราคา 120 บาท/ท่าน</p>
+                                    </div>
+                                </div>
+                                <span class="px-3 py-1 rounded-xl bg-indigo-50 border border-indigo-200 text-indigo-800 text-xs font-bold flex items-center gap-1.5">
+                                    <i class="fa-regular fa-clock text-indigo-600"></i>
+                                    <span data-i18n="buffetFixedTimeBadge">เวลา 18.00 - 22.00 น.</span>
+                                </span>
                             </div>
-                        </button>
+
+                            <!-- สนาม B และ สนาม C -->
+                            <div class="bg-emerald-700 p-2 sm:p-3 rounded-2xl border-2 border-emerald-800 shadow-inner">
+                                <div id="buffet-courts-grid" class="grid grid-cols-2 divide-x-2 divide-dashed divide-white/50 bg-emerald-600 rounded-xl overflow-hidden border border-emerald-500/60"></div>
+                            </div>
+
+                            <!-- แถบแจ้งรายละเอียดรอบ Buffet -->
+                            <div class="mt-4 p-3.5 rounded-xl bg-amber-50/90 border border-amber-200/80 flex flex-wrap items-center justify-between gap-2 text-xs">
+                                <div class="flex items-center gap-2 text-amber-900 font-semibold">
+                                    <i class="fa-solid fa-circle-info text-amber-600"></i>
+                                    <span data-i18n="buffetTimeRuleInfo">รอบเวลา Buffet กำหนดคงที่: 18.00 - 22.00 น. (4 ชั่วโมงเต็ม)</span>
+                                </div>
+                                <span class="px-2.5 py-1 rounded-lg bg-amber-500 text-slate-950 font-bold">120 <span data-i18n="baht">บาท</span></span>
+                            </div>
+                        </div>
+
+                        <!-- รายชื่อผู้ลงทะเบียน Buffet แล้ว (อัปเดตทันทีเมื่อมีการจอง) -->
+                        <div class="bg-white p-5 sm:p-6 rounded-2xl shadow-sm border border-slate-200/80">
+                            <div class="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-100 mb-4">
+                                <div class="flex items-center gap-2.5">
+                                    <div class="w-8 h-8 rounded-xl bg-emerald-100 text-emerald-700 flex items-center justify-center">
+                                        <i class="fa-solid fa-list-ol"></i>
+                                    </div>
+                                    <div>
+                                        <h3 id="buffet-roster-title" class="font-bold text-base sm:text-lg text-slate-900">รายชื่อผู้ลงทะเบียน Buffet</h3>
+                                        <p id="buffet-roster-subtitle" class="text-xs text-slate-500">-</p>
+                                    </div>
+                                </div>
+                                <span id="buffet-roster-count-badge" class="px-3 py-1 rounded-full bg-emerald-100 text-emerald-800 font-bold text-xs">
+                                    0 / 20 คน
+                                </span>
+                            </div>
+
+                            <div id="buffet-roster-list" class="space-y-2 max-h-80 overflow-y-auto pr-1"></div>
+                        </div>
                     </div>
 
                 </div>
@@ -479,7 +561,7 @@
                         <div class="pt-2">
                             <button type="button" id="submit-booking-btn" disabled onclick="openRecheckModal()" class="w-full py-3.5 px-6 rounded-xl bg-slate-300 text-slate-500 cursor-not-allowed font-bold text-base transition flex items-center justify-center gap-2">
                                 <i id="submit-btn-icon" class="fa-solid fa-lock"></i>
-                                <span data-i18n="confirmBookingBtn">ยืนยันการจองสนาม</span>
+                                <span id="submit-btn-label" data-i18n="confirmBookingBtn">ยืนยันการจองสนาม</span>
                                 <span>(<span id="btn-total-price">0</span> ฿)</span>
                             </button>
                             <p id="submit-lock-hint" class="text-[11px] text-center text-slate-400 mt-2">
@@ -549,6 +631,12 @@
         let currentUser = null;
         let hasRealtimeBookingsSnapshot = false;
         const COACH_PRICE_PER_HOUR = 600;
+        const BUFFET_PRICE = 120;
+        const BUFFET_MAX_CAPACITY = 20;
+        const BUFFET_ALLOWED_COURTS = ['Court B', 'Court C'];
+        const BUFFET_SLOT_IDS = ['18:00-19:00', '19:00-20:00', '20:00-21:00', '21:00-22:00'];
+        const BUFFET_TIME_LABEL_TH = '18.00 - 22.00 น. (Buffet)';
+        const BUFFET_TIME_LABEL_EN = '18:00 - 22:00 (Buffet)';
 
         window.TIME_SLOTS = [
             { id: '06:00-07:00', label: '06.00 - 07.00 น.', price: 150, session: 'morning' },
@@ -649,11 +737,19 @@
                 openHours: 'เวลาเปิด-ปิด: 06.00 - 22.00 น.',
                 dayRate: '06.00 - 18.00 น. : 150 บาท/ชม.',
                 nightRate: '18.00 - 22.00 น. : 250 บาท/ชม.',
+                buffetRate: 'จอง Buffet (18.00 - 22.00 น.) : 120 บาท/ท่าน',
                 heroMapBtn: 'เปิดแผนที่นำทาง (Google Maps)',
                 tabBook: 'จองสนาม',
+                tabBuffet: 'จอง Buffet',
                 tabCheck: 'ตรวจสอบการจอง',
                 step1Title: 'เลือกวันที่ต้องการจอง',
+                step1BuffetTitle: 'เลือกวันที่เปิดลงทะเบียน Buffet',
                 step1Hint: 'คลิกที่ช่องด้านบนเพื่อเปิดปฏิทินเลือกวันที่',
+                step1BuffetHint: 'สามารถเลือกได้เฉพาะวันที่แอดมินล็อกวันด้วยเหตุผล Buffet เท่านั้น',
+                buffetOnlyLockedDatesHint: 'แสดงเฉพาะวันที่แอดมินล็อกวันด้วยเหตุผล Buffet เท่านั้น',
+                calendarBuffetAvailableLegend: 'วันที่เปิดจอง Buffet',
+                calendarBuffetUnavailableLegend: 'วันอื่นปิดเลือก',
+                buffetAvailableDatesLabel: 'วันที่เปิดให้ลงทะเบียน Buffet:',
                 step2Title: 'เลือกสนาม (Court)',
                 court1Sub: 'สนาม A',
                 court2Sub: 'สนาม B',
@@ -668,6 +764,10 @@
                 step4Sub: 'ตัวเลือกเสริม: สามารถเลือกหรือไม่เลือกก็ได้',
                 coachCardTitle: 'รับบริการโค้ชฝึกสอนเทนนิส',
                 coachRateBadge: '+600 บาท/ชม.',
+                buffetStep2Title: 'เลือกสนาม Buffet (สนาม B หรือ สนาม C)',
+                buffetStep2Sub: 'จำกัดสนามละไม่เกิน 20 ท่าน • ราคา 120 บาท/ท่าน',
+                buffetFixedTimeBadge: 'เวลา 18.00 - 22.00 น.',
+                buffetTimeRuleInfo: 'รอบเวลา Buffet กำหนดคงที่: 18.00 - 22.00 น. (4 ชั่วโมงเต็ม)',
                 customerInfoTitle: 'รายละเอียดผู้จอง',
                 nameLabel: 'ชื่อ-นามสกุล ผู้จอง',
                 namePlaceholder: 'ระบุชื่อและนามสกุลของคุณ',
@@ -690,6 +790,7 @@
                 slipFormatHint: 'รองรับไฟล์ JPG, PNG (ต้องเป็นสลิปที่มี QR Code ชัดเจน)',
                 slipChangeBtn: 'เปลี่ยนรูปภาพสลิป',
                 confirmBookingBtn: 'ยืนยันการจองสนาม',
+                confirmBuffetBtn: 'ยืนยันการจอง Buffet',
                 checkTitle: 'ตรวจสอบข้อมูลการจองสนาม',
                 checkSub: 'กรอกหมายเลขโทรศัพท์ที่ใช้ในการจองเพื่อค้นหารายการของคุณ',
                 searchPhonePlaceholder: 'กรอกเบอร์โทรศัพท์ 10 หลัก เช่น 0812345678',
@@ -720,11 +821,19 @@
                 openHours: 'Opening Hours: 06:00 - 22:00',
                 dayRate: '06:00 - 18:00 : 150 THB/hr',
                 nightRate: '18:00 - 22:00 : 250 THB/hr',
+                buffetRate: 'Buffet Session (18:00 - 22:00) : 120 THB/person',
                 heroMapBtn: 'Open in Google Maps',
                 tabBook: 'Book Court',
+                tabBuffet: 'Buffet Booking',
                 tabCheck: 'Check Booking',
                 step1Title: 'Select Booking Date',
+                step1BuffetTitle: 'Select Available Buffet Date',
                 step1Hint: 'Click above to open the calendar and select a date',
+                step1BuffetHint: 'Only dates locked by admin with reason "Buffet" can be selected',
+                buffetOnlyLockedDatesHint: 'Only dates locked by admin with reason "Buffet" are available',
+                calendarBuffetAvailableLegend: 'Buffet Open Date',
+                calendarBuffetUnavailableLegend: 'Unavailable',
+                buffetAvailableDatesLabel: 'Available Buffet Dates:',
                 step2Title: 'Select Court',
                 court1Sub: 'Court A',
                 court2Sub: 'Court B',
@@ -739,6 +848,10 @@
                 step4Sub: 'Optional add-on: Select or skip as preferred',
                 coachCardTitle: 'Add Tennis Coach Service',
                 coachRateBadge: '+600 THB/hr',
+                buffetStep2Title: 'Select Buffet Court (Court B or Court C)',
+                buffetStep2Sub: 'Limited to 20 players per court • 120 THB/person',
+                buffetFixedTimeBadge: 'Fixed Time 18:00 - 22:00',
+                buffetTimeRuleInfo: 'Fixed Buffet Session: 18:00 - 22:00 (4 Hours)',
                 customerInfoTitle: 'Customer Information',
                 nameLabel: 'Full Name',
                 namePlaceholder: 'Enter your full name',
@@ -761,6 +874,7 @@
                 slipFormatHint: 'Supports JPG, PNG (must be a bank slip with a clear QR Code)',
                 slipChangeBtn: 'Change Slip Image',
                 confirmBookingBtn: 'Confirm Court Booking',
+                confirmBuffetBtn: 'Confirm Buffet Booking',
                 checkTitle: 'Check Your Court Booking',
                 checkSub: 'Enter the phone number used for booking to search your reservations',
                 searchPhonePlaceholder: 'Enter 10-digit phone number e.g. 0812345678',
@@ -790,12 +904,15 @@
 
         const appState = {
             lang: 'th',
+            activeBookingMode: 'regular', // 'regular' | 'buffet'
             isInitialDataLoaded: false,
             isSubmittingBooking: false,
             lastConfirmedBookingId: '',
             lastConfirmedBookingRecord: null,
             selectedDate: '',
+            selectedBuffetDate: '',
             selectedCourt: 'Court A',
+            selectedBuffetCourt: 'Court B',
             selectedSlots: [],
             includeCoach: false,
             slipDataUrl: null,
@@ -867,25 +984,250 @@
                 appState.isInitialDataLoaded = true;
                 if (typeof renderCourtsGrid === 'function') renderCourtsGrid();
                 if (typeof renderTimeSlots === 'function') renderTimeSlots();
+                if (typeof renderBuffetCourtsAndRoster === 'function') renderBuffetCourtsAndRoster();
             }
         });
 
+        function isBuffetLockReason(reason) {
+            return String(reason || '').trim().toLowerCase() === 'buffet';
+        }
+
+        // คืนค่ารายการวันที่ทั้งหมดที่แอดมินล็อกวันไว้โดยใส่เหตุผลว่า "Buffet" (ตั้งแต่ปัจจุบันเป็นต้นไป)
+        function getAdminLockedBuffetDates() {
+            const todayStr = getTodayStr();
+            const dateSet = new Set();
+            for (const item of appState.lockedSlots) {
+                if (!isBuffetLockReason(item.reason)) continue;
+                const d = normalizeBookingDateStr(item.date);
+                if (!d || d < todayStr) continue;
+                if (d === todayStr && isBuffetSessionPassedForDate(d)) continue;
+                dateSet.add(d);
+            }
+            return Array.from(dateSet).sort();
+        }
+
+        // คืนค่าสนามที่แอดมินล็อก Buffet ไว้ในวันที่นั้น (รองรับกรณีแอดมินล็อกเฉพาะสนาม B หรือ C หรือล็อกทั้งคู่ / ALL)
+        function getAdminLockedBuffetCourtsForDate(dateStr) {
+            const normDate = normalizeBookingDateStr(dateStr);
+            const allowedSet = new Set();
+            for (const item of appState.lockedSlots) {
+                if (!isBuffetLockReason(item.reason)) continue;
+                if (normalizeBookingDateStr(item.date) !== normDate) continue;
+                const cRaw = String(item.court || '').trim();
+                if (cRaw.toUpperCase() === 'ALL') {
+                    BUFFET_ALLOWED_COURTS.forEach(c => allowedSet.add(c));
+                } else {
+                    const normC = normalizeCourtIdentifier(cRaw);
+                    if (normC === 'court b') allowedSet.add('Court B');
+                    if (normC === 'court c') allowedSet.add('Court C');
+                }
+            }
+            return BUFFET_ALLOWED_COURTS.filter(c => allowedSet.has(c));
+        }
+
+        function ensureValidBuffetDateSelected() {
+            const validDates = getAdminLockedBuffetDates();
+            if (validDates.length === 0) {
+                appState.selectedBuffetDate = '';
+                return;
+            }
+            if (!appState.selectedBuffetDate || !validDates.includes(appState.selectedBuffetDate)) {
+                appState.selectedBuffetDate = validDates[0];
+            }
+            const [y, m] = appState.selectedBuffetDate.split('-').map(Number);
+            if (y && m) {
+                appState.calendarYear = y;
+                appState.calendarMonth = m - 1;
+            }
+        }
+
+        function getActiveDateForCurrentMode() {
+            if (appState.activeBookingMode === 'buffet') {
+                return appState.selectedBuffetDate || '';
+            }
+            return appState.selectedDate || getTodayStr();
+        }
+
+        function isBuffetBookingRecord(b) {
+            if (!b) return false;
+            if (b.bookingType === 'buffet') return true;
+            if (String(b.id || '').startsWith('BUF-')) return true;
+            const labels = Array.isArray(b.slotLabels) ? b.slotLabels.join(' ') : '';
+            return /buffet/i.test(labels);
+        }
+
+        function getBuffetRegistrationsFor(dateStr, courtId) {
+            const normDate = normalizeBookingDateStr(dateStr);
+            if (!normDate) return [];
+            const normCourt = normalizeCourtIdentifier(courtId);
+            return appState.bookings
+                .filter(b =>
+                    isBuffetBookingRecord(b) &&
+                    normalizeBookingDateStr(b.date) === normDate &&
+                    normalizeCourtIdentifier(b.court) === normCourt
+                )
+                .sort((a, b) => String(a.createdAt || '').localeCompare(String(b.createdAt || '')));
+        }
+
+        function isBuffetCourtBlockedByRegularOrLock(dateStr, courtId) {
+            const normDate = normalizeBookingDateStr(dateStr);
+            if (!normDate) return true;
+            const normCourt = normalizeCourtIdentifier(courtId);
+
+            // ต้องเป็นวันที่และสนามที่แอดมินล็อกวันด้วยเหตุผล Buffet เท่านั้น
+            const lockedBuffetCourts = getAdminLockedBuffetCourtsForDate(normDate);
+            if (!lockedBuffetCourts.includes(courtId)) {
+                return true;
+            }
+
+            // ตรวจสอบว่ามีการจองแบบเหมาสนามปกติในช่วง 18.00 - 22.00 หรือไม่
+            const hasRegularOverlap = appState.bookings.some(b => {
+                if (isBuffetBookingRecord(b)) return false;
+                if (normalizeBookingDateStr(b.date) !== normDate) return false;
+                if (normalizeCourtIdentifier(b.court) !== normCourt) return false;
+                const slots = Array.isArray(b.slots) ? b.slots : [];
+                return slots.some(s => BUFFET_SLOT_IDS.includes(String(s).trim()));
+            });
+            if (hasRegularOverlap) return true;
+
+            // ตรวจสอบว่าแอดมินล็อกเวลาในช่วง 18.00 - 22.00 ด้วยเหตุผลอื่นที่ไม่ใช่ Buffet หรือไม่
+            for (const item of appState.lockedSlots) {
+                if (normalizeBookingDateStr(item.date) !== normDate) continue;
+                const itemCourt = String(item.court || '').trim();
+                const isAllCourts = itemCourt.toUpperCase() === 'ALL';
+                if (!isAllCourts && normalizeCourtIdentifier(itemCourt) !== normCourt) continue;
+                if (isBuffetLockReason(item.reason)) continue;
+                const ids = Array.isArray(item.slots) ? item.slots : [];
+                if (ids.length === 0 || ids.some(s => BUFFET_SLOT_IDS.includes(String(s).trim()))) {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        function updateStep1ModeUI() {
+            const t = I18N[appState.lang];
+            const headingEl = document.getElementById('step1-heading-text');
+            const hintEl = document.getElementById('step1-hint-text');
+            const badgeEl = document.getElementById('buffet-date-restriction-badge');
+            const quickDatesBox = document.getElementById('buffet-quick-dates-box');
+            const calLegend = document.getElementById('calendar-buffet-legend');
+
+            if (appState.activeBookingMode === 'buffet') {
+                if (headingEl) headingEl.textContent = t.step1BuffetTitle;
+                if (badgeEl) badgeEl.classList.remove('hidden');
+                if (calLegend) calLegend.classList.remove('hidden');
+                if (hintEl) {
+                    hintEl.innerHTML = `<i class="fa-regular fa-calendar mr-1"></i> ${t.step1BuffetHint}`;
+                }
+                if (quickDatesBox) quickDatesBox.classList.remove('hidden');
+                renderBuffetQuickDatesPills();
+            } else {
+                if (headingEl) headingEl.textContent = t.step1Title;
+                if (badgeEl) badgeEl.classList.add('hidden');
+                if (calLegend) calLegend.classList.add('hidden');
+                if (hintEl) {
+                    hintEl.innerHTML = `<i class="fa-regular fa-calendar mr-1"></i> ${t.step1Hint}`;
+                }
+                if (quickDatesBox) quickDatesBox.classList.add('hidden');
+            }
+            updateDateDisplayLabel();
+        }
+
+        function renderBuffetQuickDatesPills() {
+            const listEl = document.getElementById('buffet-quick-dates-list');
+            if (!listEl) return;
+
+            if (!appState.isInitialDataLoaded) {
+                listEl.innerHTML = `<span class="text-xs text-slate-400"><i class="fa-solid fa-spinner fa-spin mr-1"></i>${appState.lang === 'en' ? 'Loading Buffet dates...' : 'กำลังโหลดวันที่เปิด Buffet...'}</span>`;
+                return;
+            }
+
+            const buffetDates = getAdminLockedBuffetDates();
+            if (buffetDates.length === 0) {
+                listEl.innerHTML = `
+                    <div class="w-full p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-medium flex items-center gap-2">
+                        <i class="fa-solid fa-calendar-xmark text-rose-500"></i>
+                        <span>${appState.lang === 'en' ? 'No Buffet dates are currently scheduled by admin.' : 'ขณะนี้ยังไม่มีวันที่เปิดลงทะเบียน Buffet ในระบบ (ต้องรอแอดมินล็อกวัน Buffet)'}</span>
+                    </div>
+                `;
+                return;
+            }
+
+            listEl.innerHTML = buffetDates.map(dStr => {
+                const isSelected = dStr === appState.selectedBuffetDate;
+                return `
+                    <button type="button" onclick="selectCalendarDate('${dStr}', event)"
+                        class="px-3 py-1.5 rounded-xl text-xs font-bold border transition flex items-center gap-1.5 ${isSelected ? 'bg-amber-500 text-slate-950 border-amber-600 shadow-xs' : 'bg-amber-50/70 hover:bg-amber-100 text-amber-900 border-amber-200'}">
+                        <i class="fa-regular fa-calendar-check ${isSelected ? 'text-slate-900' : 'text-amber-600'}"></i>
+                        <span>${formatDisplayDate(dStr)}</span>
+                    </button>
+                `;
+            }).join('');
+        }
+
         window.switchCustomerTab = function(tabName) {
-            const bookTab = document.getElementById('customer-booking-tab');
+            const bookingContainer = document.getElementById('customer-booking-tab');
             const checkTab = document.getElementById('customer-check-tab');
+            const regularSteps = document.getElementById('regular-booking-steps');
+            const buffetSteps = document.getElementById('buffet-booking-steps');
+
             const bookBtn = document.getElementById('tab-book-btn');
+            const buffetBtn = document.getElementById('tab-buffet-btn');
             const checkBtn = document.getElementById('tab-check-btn');
 
+            const activeBtnClass = 'px-4 sm:px-5 py-2.5 rounded-xl font-semibold text-xs sm:text-sm transition flex items-center gap-2 bg-emerald-600 text-white shadow-sm';
+            const activeBuffetBtnClass = 'px-4 sm:px-5 py-2.5 rounded-xl font-semibold text-xs sm:text-sm transition flex items-center gap-2 bg-amber-500 text-slate-950 shadow-sm font-bold';
+            const inactiveBtnClass = 'px-4 sm:px-5 py-2.5 rounded-xl font-semibold text-xs sm:text-sm transition flex items-center gap-2 text-slate-600 hover:bg-slate-100';
+
+            document.getElementById('custom-calendar-dropdown')?.classList.add('hidden');
+
             if (tabName === 'check') {
-                bookTab?.classList.add('hidden');
+                bookingContainer?.classList.add('hidden');
                 checkTab?.classList.remove('hidden');
-                if (checkBtn) checkBtn.className = 'px-5 py-2.5 rounded-xl font-semibold text-sm transition flex items-center gap-2 bg-emerald-600 text-white shadow-sm';
-                if (bookBtn) bookBtn.className = 'px-5 py-2.5 rounded-xl font-semibold text-sm transition flex items-center gap-2 text-slate-600 hover:bg-slate-100';
-            } else {
+                if (bookBtn) bookBtn.className = inactiveBtnClass;
+                if (buffetBtn) buffetBtn.className = inactiveBtnClass;
+                if (checkBtn) checkBtn.className = activeBtnClass;
+            } else if (tabName === 'buffet') {
+                appState.activeBookingMode = 'buffet';
+                ensureValidBuffetDateSelected();
                 checkTab?.classList.add('hidden');
-                bookTab?.classList.remove('hidden');
-                if (bookBtn) bookBtn.className = 'px-5 py-2.5 rounded-xl font-semibold text-sm transition flex items-center gap-2 bg-emerald-600 text-white shadow-sm';
-                if (checkBtn) checkBtn.className = 'px-5 py-2.5 rounded-xl font-semibold text-sm transition flex items-center gap-2 text-slate-600 hover:bg-slate-100';
+                bookingContainer?.classList.remove('hidden');
+                regularSteps?.classList.add('hidden');
+                buffetSteps?.classList.remove('hidden');
+
+                if (bookBtn) bookBtn.className = inactiveBtnClass;
+                if (buffetBtn) buffetBtn.className = activeBuffetBtnClass;
+                if (checkBtn) checkBtn.className = inactiveBtnClass;
+
+                updateStep1ModeUI();
+                renderCustomCalendar();
+                renderBuffetCourtsAndRoster();
+                updateSummaryBox();
+                reverifySlipAgainstCurrentTotal();
+            } else {
+                appState.activeBookingMode = 'regular';
+                const [y, m] = (appState.selectedDate || getTodayStr()).split('-').map(Number);
+                if (y && m) {
+                    appState.calendarYear = y;
+                    appState.calendarMonth = m - 1;
+                }
+                checkTab?.classList.add('hidden');
+                bookingContainer?.classList.remove('hidden');
+                buffetSteps?.classList.add('hidden');
+                regularSteps?.classList.remove('hidden');
+
+                if (bookBtn) bookBtn.className = activeBtnClass;
+                if (buffetBtn) buffetBtn.className = inactiveBtnClass;
+                if (checkBtn) checkBtn.className = inactiveBtnClass;
+
+                updateStep1ModeUI();
+                renderCustomCalendar();
+                renderCourtsGrid();
+                renderTimeSlots();
+                renderCoachOptionCard();
+                updateSummaryBox();
+                reverifySlipAgainstCurrentTotal();
             }
         };
 
@@ -898,7 +1240,9 @@
         }
 
         function formatDisplayDate(dateStr, lang = appState.lang) {
-            if (!dateStr) return '-';
+            if (!dateStr) {
+                return lang === 'en' ? 'No Buffet date available' : 'ไม่มีวันที่เปิดลงทะเบียน Buffet';
+            }
             const [y, m, d] = dateStr.split('-').map(Number);
             const t = I18N[lang];
             if (lang === 'en') {
@@ -983,6 +1327,15 @@
             return nowMins >= startMins;
         }
 
+        function isBuffetSessionPassedForDate(dateStr) {
+            const todayStr = getTodayStr();
+            if (dateStr < todayStr) return true;
+            if (dateStr > todayStr) return false;
+            const now = new Date();
+            const nowMins = now.getHours() * 60 + now.getMinutes();
+            return nowMins >= 22 * 60;
+        }
+
         function isMobileDevice() {
             return /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent) ||
                 (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -1055,18 +1408,29 @@
             const searchInp = document.getElementById('search-phone-input');
             if (searchInp) searchInp.placeholder = t.searchPhonePlaceholder;
 
-            updateDateDisplayLabel();
+            updateStep1ModeUI();
             renderCustomCalendar();
             renderCourtsGrid();
             renderTimeSlots();
             renderCoachOptionCard();
+            renderBuffetCourtsAndRoster();
             updateSummaryBox();
         };
 
         // --- CALENDAR & DATE PICKER ---
         function updateDateDisplayLabel() {
             const disp = document.getElementById('booking-date-display');
-            if (disp) disp.textContent = formatDisplayDate(appState.selectedDate);
+            const activeDate = getActiveDateForCurrentMode();
+            if (disp) {
+                disp.textContent = formatDisplayDate(activeDate);
+                if (appState.activeBookingMode === 'buffet' && !activeDate) {
+                    disp.className = 'text-rose-600 font-semibold text-sm';
+                } else {
+                    disp.className = 'text-slate-800 font-semibold';
+                }
+            }
+            const hiddenInp = document.getElementById('booking-date');
+            if (hiddenInp) hiddenInp.value = activeDate;
         }
 
         window.toggleCustomCalendar = function(e) {
@@ -1097,10 +1461,22 @@
         window.selectCalendarDate = function(dateStr, e) {
             if (e) e.stopPropagation();
             if (dateStr < getTodayStr()) return;
+
+            if (appState.activeBookingMode === 'buffet') {
+                const buffetDates = getAdminLockedBuffetDates();
+                if (!buffetDates.includes(dateStr)) return;
+                appState.selectedBuffetDate = dateStr;
+                updateDateDisplayLabel();
+                renderBuffetQuickDatesPills();
+                document.getElementById('custom-calendar-dropdown')?.classList.add('hidden');
+                renderBuffetCourtsAndRoster();
+                updateSummaryBox();
+                reverifySlipAgainstCurrentTotal();
+                return;
+            }
+
             appState.selectedDate = dateStr;
             appState.selectedSlots = [];
-            const hiddenInp = document.getElementById('booking-date');
-            if (hiddenInp) hiddenInp.value = dateStr;
             updateDateDisplayLabel();
             document.getElementById('custom-calendar-dropdown')?.classList.add('hidden');
             renderTimeSlots();
@@ -1118,6 +1494,9 @@
             const year = appState.calendarYear;
             const month = appState.calendarMonth;
             const todayStr = getTodayStr();
+            const isBuffetMode = appState.activeBookingMode === 'buffet';
+            const buffetDatesSet = isBuffetMode ? new Set(getAdminLockedBuffetDates()) : null;
+            const currentSelected = getActiveDateForCurrentMode();
 
             titleEl.textContent = appState.lang === 'en'
                 ? `${t.monthsFull[month]} ${year}`
@@ -1138,26 +1517,32 @@
             for (let d = 1; d <= daysInMonth; d++) {
                 const dateStr = `${year}-${String(month + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
                 const isPast = dateStr < todayStr;
-                const isSelected = dateStr === appState.selectedDate;
+                const isAllowedBuffet = isBuffetMode ? buffetDatesSet.has(dateStr) : true;
+                const isDisabled = isPast || !isAllowedBuffet;
+                const isSelected = !isDisabled && dateStr === currentSelected;
                 const isToday = dateStr === todayStr;
 
-                let btnClass = 'h-9 w-9 mx-auto rounded-xl text-xs font-semibold flex items-center justify-center transition ';
-                if (isPast) {
+                let btnClass = 'h-9 w-9 mx-auto rounded-xl text-xs font-semibold flex items-center justify-center transition relative ';
+                if (isDisabled) {
                     btnClass += 'text-slate-300 cursor-not-allowed';
                 } else if (isSelected) {
-                    btnClass += 'bg-emerald-600 text-white shadow-md font-bold';
+                    btnClass += isBuffetMode
+                        ? 'bg-amber-500 text-slate-950 shadow-md font-bold ring-2 ring-amber-300'
+                        : 'bg-emerald-600 text-white shadow-md font-bold';
+                } else if (isBuffetMode && isAllowedBuffet) {
+                    btnClass += 'bg-amber-100 text-amber-900 border border-amber-300 hover:bg-amber-200 font-bold';
                 } else if (isToday) {
                     btnClass += 'bg-emerald-50 text-emerald-700 border border-emerald-300 hover:bg-emerald-100';
                 } else {
                     btnClass += 'text-slate-700 hover:bg-slate-100';
                 }
 
-                cellsHtml += `<button type="button" ${isPast ? 'disabled' : `onclick="selectCalendarDate('${dateStr}', event)"`} class="${btnClass}">${d}</button>`;
+                cellsHtml += `<button type="button" ${isDisabled ? 'disabled' : `onclick="selectCalendarDate('${dateStr}', event)"`} class="${btnClass}">${d}</button>`;
             }
             daysGrid.innerHTML = cellsHtml;
         }
 
-        // --- COURTS SELECTION ---
+        // --- COURTS SELECTION (REGULAR) ---
         function buildVerticalTennisCourtSvg(isSelected, isOpen) {
             const surfaceFill = !isOpen ? '#475569' : (isSelected ? '#047857' : '#059669');
             const outerFill = !isOpen ? '#334155' : (isSelected ? '#065f46' : '#047857');
@@ -1267,7 +1652,198 @@
             reverifySlipAgainstCurrentTotal();
         };
 
-        // --- TIME SLOTS SELECTION ---
+        // --- BUFFET COURTS (B & C) & REAL-TIME ROSTER ---
+        window.selectBuffetCourt = function(courtId) {
+            if (!BUFFET_ALLOWED_COURTS.includes(courtId)) return;
+            appState.selectedBuffetCourt = courtId;
+            renderBuffetCourtsAndRoster();
+            updateSummaryBox();
+            reverifySlipAgainstCurrentTotal();
+        };
+
+        function escapeHtmlSafe(str) {
+            return String(str || '')
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;');
+        }
+
+        function maskPhoneForPublicRoster(phone) {
+            const digits = String(phone || '').replace(/\D/g, '');
+            if (digits.length >= 10) {
+                return `${digits.slice(0, 3)}-xxx-${digits.slice(-4)}`;
+            }
+            if (digits.length >= 6) {
+                return `${digits.slice(0, 3)}xxx${digits.slice(-2)}`;
+            }
+            return '';
+        }
+
+        function renderBuffetCourtsAndRoster() {
+            const grid = document.getElementById('buffet-courts-grid');
+            const rosterTitle = document.getElementById('buffet-roster-title');
+            const rosterSubtitle = document.getElementById('buffet-roster-subtitle');
+            const rosterCountBadge = document.getElementById('buffet-roster-count-badge');
+            const rosterList = document.getElementById('buffet-roster-list');
+            if (!grid) return;
+
+            if (!appState.isInitialDataLoaded) {
+                grid.innerHTML = `
+                    <div class="col-span-2 py-10 px-4 text-center text-white flex flex-col items-center justify-center gap-2 bg-emerald-700/90">
+                        <i class="fa-solid fa-spinner fa-spin text-amber-300 text-xl"></i>
+                        <span class="text-xs sm:text-sm font-semibold">${appState.lang === 'en' ? 'Loading Buffet status...' : 'กำลังตรวจสอบจำนวนผู้ลงทะเบียน Buffet...'}</span>
+                    </div>
+                `;
+                return;
+            }
+
+            ensureValidBuffetDateSelected();
+            const buffetDate = appState.selectedBuffetDate;
+
+            if (!BUFFET_ALLOWED_COURTS.includes(appState.selectedBuffetCourt)) {
+                appState.selectedBuffetCourt = 'Court B';
+            }
+
+            // หากสนามที่เลือกอยู่ไม่ได้เปิด Buffet ในวันนี้ แต่สนามอื่นเปิด ให้สลับให้อัตโนมัติ
+            if (buffetDate) {
+                const lockedCourtsToday = getAdminLockedBuffetCourtsForDate(buffetDate);
+                if (lockedCourtsToday.length > 0 && !lockedCourtsToday.includes(appState.selectedBuffetCourt)) {
+                    appState.selectedBuffetCourt = lockedCourtsToday[0];
+                }
+            }
+
+            const buffetCourts = window.COURTS_LIST.filter(c => BUFFET_ALLOWED_COURTS.includes(c.id || c.name));
+            const fallbackCourts = BUFFET_ALLOWED_COURTS.map(id => {
+                const found = buffetCourts.find(c => (c.id || c.name) === id);
+                return found || { id, name: id, labelTh: id === 'Court B' ? 'สนาม B' : 'สนาม C', isOpen: true };
+            });
+
+            const sessionPassed = buffetDate ? isBuffetSessionPassedForDate(buffetDate) : true;
+
+            grid.innerHTML = fallbackCourts.map(court => {
+                const cId = court.id || court.name;
+                const regs = buffetDate ? getBuffetRegistrationsFor(buffetDate, cId) : [];
+                const count = regs.length;
+                const isFull = count >= BUFFET_MAX_CAPACITY;
+                const isCourtClosed = court.isOpen === false;
+                const isBlocked = !buffetDate || isBuffetCourtBlockedByRegularOrLock(buffetDate, cId);
+                const isAvailable = Boolean(buffetDate) && !isFull && !isCourtClosed && !isBlocked && !sessionPassed;
+                const isSelected = appState.selectedBuffetCourt === cId;
+
+                const subName = appState.lang === 'en'
+                    ? (court.name || cId)
+                    : (court.labelTh || court.name || cId);
+
+                let statusBadge = '';
+                if (!buffetDate) {
+                    statusBadge = `<span class="mt-2 inline-block px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-slate-500 text-white">${appState.lang === 'en' ? 'No Buffet Date' : 'ยังไม่เปิดรอบ Buffet'}</span>`;
+                } else if (isCourtClosed) {
+                    statusBadge = `<span class="mt-2 inline-block px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-rose-600 text-white">${appState.lang === 'en' ? 'Closed' : 'ปิดให้บริการ'}</span>`;
+                } else if (sessionPassed) {
+                    statusBadge = `<span class="mt-2 inline-block px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-slate-500 text-white">${appState.lang === 'en' ? 'Session Ended' : 'เลยเวลาแล้ว'}</span>`;
+                } else if (isBlocked) {
+                    statusBadge = `<span class="mt-2 inline-block px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-rose-600 text-white">${appState.lang === 'en' ? 'Not Open for Buffet' : 'ไม่ได้เปิดรอบ Buffet'}</span>`;
+                } else if (isFull) {
+                    statusBadge = `<span class="mt-2 inline-block px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-rose-600 text-white">${appState.lang === 'en' ? 'Full (20/20)' : 'เต็มแล้ว (20/20 คน)'}</span>`;
+                } else {
+                    const remain = BUFFET_MAX_CAPACITY - count;
+                    statusBadge = `<span class="mt-2 inline-block px-2.5 py-0.5 rounded-full text-[10px] font-bold ${isSelected ? 'bg-amber-400 text-slate-950' : 'bg-white/20 text-white'}">
+                        ${appState.lang === 'en' ? `${count}/20 Joined (${remain} left)` : `ลงทะเบียนแล้ว ${count}/20 คน (ว่าง ${remain})`}
+                    </span>`;
+                }
+
+                return `
+                    <button type="button"
+                        onclick="selectBuffetCourt('${cId}')"
+                        class="relative p-3 sm:p-4 flex flex-col items-center justify-between text-center transition-all select-none ${!isAvailable ? 'bg-slate-700/85 text-slate-200' : (isSelected ? 'bg-emerald-500/40 ring-2 ring-inset ring-amber-400 text-white' : 'hover:bg-emerald-500/25 text-white')}">
+                        
+                        ${isSelected ? `
+                            <span class="absolute top-2.5 right-2.5 z-20 w-5 h-5 rounded-full bg-amber-400 text-slate-950 flex items-center justify-center text-[10px] font-bold shadow">
+                                <i class="fa-solid fa-check"></i>
+                            </span>
+                        ` : ''}
+
+                        <div class="mb-2 w-full">
+                            ${buildVerticalTennisCourtSvg(isSelected, isAvailable)}
+                        </div>
+
+                        <div class="space-y-0.5 w-full">
+                            <p class="font-bold text-sm sm:text-base tracking-tight leading-tight">${subName}</p>
+                            <p class="text-[11px] ${isSelected ? 'text-amber-300 font-semibold' : 'text-emerald-100/80'}">${court.name || cId} • 18.00 - 22.00</p>
+                        </div>
+
+                        ${statusBadge}
+                    </button>
+                `;
+            }).join('');
+
+            // Render Roster for currently selected Buffet court & date
+            const selectedCourtName = getCourtDisplayName(appState.selectedBuffetCourt);
+            const activeRegs = buffetDate ? getBuffetRegistrationsFor(buffetDate, appState.selectedBuffetCourt) : [];
+
+            if (rosterTitle) {
+                rosterTitle.textContent = appState.lang === 'en'
+                    ? `Buffet Players List — ${selectedCourtName}`
+                    : `รายชื่อผู้ลงทะเบียน Buffet — ${selectedCourtName}`;
+            }
+            if (rosterSubtitle) {
+                rosterSubtitle.textContent = buffetDate
+                    ? `${formatDisplayDate(buffetDate)} • ${appState.lang === 'en' ? '18:00 - 22:00' : 'เวลา 18.00 - 22.00 น.'}`
+                    : (appState.lang === 'en' ? 'No Buffet session scheduled' : 'ยังไม่มีวันที่เปิดลงทะเบียน Buffet');
+            }
+            if (rosterCountBadge) {
+                const isFull = activeRegs.length >= BUFFET_MAX_CAPACITY;
+                rosterCountBadge.className = `px-3 py-1 rounded-full font-bold text-xs ${isFull ? 'bg-rose-100 text-rose-700 border border-rose-200' : 'bg-emerald-100 text-emerald-800 border border-emerald-200'}`;
+                rosterCountBadge.textContent = appState.lang === 'en'
+                    ? `${activeRegs.length} / ${BUFFET_MAX_CAPACITY} Players`
+                    : `${activeRegs.length} / ${BUFFET_MAX_CAPACITY} คน`;
+            }
+
+            if (rosterList) {
+                if (!buffetDate) {
+                    rosterList.innerHTML = `
+                        <div class="py-8 px-4 text-center bg-slate-50 rounded-xl border border-dashed border-slate-200 text-slate-400 text-xs">
+                            <i class="fa-regular fa-calendar-xmark text-xl mb-2 block text-slate-400"></i>
+                            <span>${appState.lang === 'en' ? 'Please wait for admin to schedule a Buffet session date.' : 'ขณะนี้ยังไม่มีวันที่เปิดรอบ Buffet ในระบบ'}</span>
+                        </div>
+                    `;
+                } else if (activeRegs.length === 0) {
+                    rosterList.innerHTML = `
+                        <div class="py-8 px-4 text-center bg-slate-50 rounded-xl border border-dashed border-slate-200 text-slate-400 text-xs">
+                            <i class="fa-solid fa-user-plus text-xl mb-2 block text-emerald-500/70"></i>
+                            <span>${appState.lang === 'en' ? 'No players registered for this court yet. Be the first to join!' : 'ยังไม่มีผู้ลงทะเบียนในสนามนี้ สามารถลงทะเบียนเป็นคนแรกได้เลย!'}</span>
+                        </div>
+                    `;
+                } else {
+                    rosterList.innerHTML = activeRegs.map((reg, index) => {
+                        const maskedPhone = maskPhoneForPublicRoster(reg.customerPhone);
+                        const noteClean = String(reg.note || '').trim();
+                        return `
+                            <div class="flex items-center justify-between gap-3 p-3 rounded-xl bg-slate-50 border border-slate-200/80">
+                                <div class="flex items-center gap-3 min-w-0">
+                                    <span class="w-7 h-7 rounded-full bg-emerald-600 text-white font-bold text-xs flex items-center justify-center shrink-0">
+                                        ${index + 1}
+                                    </span>
+                                    <div class="min-w-0">
+                                        <p class="font-bold text-xs sm:text-sm text-slate-900 truncate">${escapeHtmlSafe(reg.customerName)}</p>
+                                        ${maskedPhone ? `<p class="text-[11px] font-mono text-slate-500">${maskedPhone}</p>` : ''}
+                                    </div>
+                                </div>
+                                <div class="flex items-center gap-2 shrink-0">
+                                    ${noteClean ? `<span class="hidden sm:inline-block max-w-[140px] truncate px-2 py-0.5 rounded-md bg-white border border-slate-200 text-[10px] text-slate-600">${escapeHtmlSafe(noteClean)}</span>` : ''}
+                                    <span class="px-2.5 py-1 rounded-lg bg-emerald-100 text-emerald-800 font-bold text-[11px]">
+                                        <i class="fa-solid fa-circle-check mr-1"></i>${appState.lang === 'en' ? 'Confirmed' : 'ลงทะเบียนแล้ว'}
+                                    </span>
+                                </div>
+                            </div>
+                        `;
+                    }).join('');
+                }
+            }
+        }
+
+        // --- TIME SLOTS SELECTION (REGULAR) ---
         function getSlotLockInfo(dateStr, courtId, slot) {
             const normDate = normalizeBookingDateStr(dateStr);
             const normSelectedCourt = normalizeCourtIdentifier(courtId);
@@ -1312,24 +1888,32 @@
 
             const bookedSlotIds = new Set();
             const bookedSlotLabels = new Set();
+            const buffetBookedSlotIds = new Set();
 
             appState.bookings.forEach(b => {
                 if (normalizeBookingDateStr(b.date) === normSelectedDate && normalizeCourtIdentifier(b.court) === normSelectedCourt) {
-                    (b.slots || []).forEach(s => bookedSlotIds.add(String(s).trim()));
-                    (b.slotLabels || []).forEach(lbl => bookedSlotLabels.add(String(lbl).replace(/\s+/g, '').toLowerCase()));
+                    if (isBuffetBookingRecord(b)) {
+                        BUFFET_SLOT_IDS.forEach(s => buffetBookedSlotIds.add(s));
+                    } else {
+                        (b.slots || []).forEach(s => bookedSlotIds.add(String(s).trim()));
+                        (b.slotLabels || []).forEach(lbl => bookedSlotLabels.add(String(lbl).replace(/\s+/g, '').toLowerCase()));
+                    }
                 }
             });
 
             const buildSlotBtnHtml = (slot) => {
                 const normThisLabel = String(slot.label || '').replace(/\s+/g, '').toLowerCase();
-                const isBooked = bookedSlotIds.has(String(slot.id).trim()) || bookedSlotLabels.has(normThisLabel);
+                const isBuffetOccupied = buffetBookedSlotIds.has(String(slot.id).trim());
+                const isBooked = isBuffetOccupied || bookedSlotIds.has(String(slot.id).trim()) || bookedSlotLabels.has(normThisLabel);
                 const lockInfo = getSlotLockInfo(appState.selectedDate, appState.selectedCourt, slot);
                 const isPassed = isSlotPassedForDate(appState.selectedDate, slot.label);
                 const isSelected = appState.selectedSlots.includes(slot.id);
                 const displayLabel = formatSlotLabelForLang(slot.label);
 
                 if (isBooked || lockInfo.isLocked) {
-                    const statusBadgeText = (lockInfo.isLocked && lockInfo.reason) ? lockInfo.reason : t.slotBooked;
+                    const statusBadgeText = isBuffetOccupied
+                        ? (appState.lang === 'en' ? 'Buffet Session' : 'รอบ Buffet (18.00-22.00)')
+                        : ((lockInfo.isLocked && lockInfo.reason) ? lockInfo.reason : t.slotBooked);
                     return `
                         <div class="p-3.5 rounded-xl border border-rose-200 bg-rose-50/90 text-rose-500 flex justify-between items-center cursor-not-allowed select-none">
                             <div>
@@ -1439,7 +2023,21 @@
             }
         }
 
+        function isSelectedBuffetCourtAvailable() {
+            const buffetDate = appState.selectedBuffetDate;
+            if (!buffetDate) return false;
+            const courtObj = window.COURTS_LIST.find(c => (c.id || c.name) === appState.selectedBuffetCourt);
+            if (courtObj && courtObj.isOpen === false) return false;
+            if (isBuffetSessionPassedForDate(buffetDate)) return false;
+            if (isBuffetCourtBlockedByRegularOrLock(buffetDate, appState.selectedBuffetCourt)) return false;
+            const regs = getBuffetRegistrationsFor(buffetDate, appState.selectedBuffetCourt);
+            return regs.length < BUFFET_MAX_CAPACITY;
+        }
+
         function calculateTotalPrice() {
+            if (appState.activeBookingMode === 'buffet') {
+                return isSelectedBuffetCourtAvailable() ? BUFFET_PRICE : 0;
+            }
             const courtSum = appState.selectedSlots.reduce((sum, id) => {
                 const slot = window.TIME_SLOTS.find(s => s.id === id);
                 return sum + (slot ? Number(slot.price || 0) : 0);
@@ -1454,39 +2052,81 @@
             const slotsListEl = document.getElementById('summary-slots-list');
             const totalPriceEl = document.getElementById('summary-total-price');
             const btnTotalEl = document.getElementById('btn-total-price');
+            const btnLabelEl = document.getElementById('submit-btn-label');
 
-            const courtName = appState.selectedCourt ? getCourtDisplayName(appState.selectedCourt) : '-';
-            if (courtDateEl) {
-                courtDateEl.textContent = `${courtName} • ${formatDisplayDate(appState.selectedDate)}`;
-            }
+            if (appState.activeBookingMode === 'buffet') {
+                const buffetDate = appState.selectedBuffetDate;
+                const buffetCourtName = getCourtDisplayName(appState.selectedBuffetCourt);
+                const regs = buffetDate ? getBuffetRegistrationsFor(buffetDate, appState.selectedBuffetCourt) : [];
+                const isAvail = isSelectedBuffetCourtAvailable();
 
-            const total = calculateTotalPrice();
-            if (totalPriceEl) totalPriceEl.textContent = `${total.toLocaleString()} ${t.baht}`;
-            if (btnTotalEl) btnTotalEl.textContent = total.toLocaleString();
+                if (courtDateEl) {
+                    courtDateEl.textContent = buffetDate
+                        ? `${buffetCourtName} (Buffet) • ${formatDisplayDate(buffetDate)}`
+                        : (appState.lang === 'en' ? 'No Buffet Date Scheduled' : 'ยังไม่มีวันที่เปิดลงทะเบียน Buffet');
+                }
 
-            if (slotsListEl) {
-                if (appState.selectedSlots.length === 0) {
-                    slotsListEl.innerHTML = `<p class="text-slate-400 italic">${t.noSlotsSelected}</p>`;
-                } else {
-                    const rows = appState.selectedSlots.map(id => {
-                        const slot = window.TIME_SLOTS.find(s => s.id === id);
-                        if (!slot) return '';
-                        return `
+                const total = calculateTotalPrice();
+                if (totalPriceEl) totalPriceEl.textContent = `${total.toLocaleString()} ${t.baht}`;
+                if (btnTotalEl) btnTotalEl.textContent = total.toLocaleString();
+                if (btnLabelEl) btnLabelEl.textContent = t.confirmBuffetBtn;
+
+                if (slotsListEl) {
+                    if (!buffetDate) {
+                        slotsListEl.innerHTML = `<p class="text-rose-600 font-semibold"><i class="fa-solid fa-calendar-xmark mr-1"></i>${appState.lang === 'en' ? 'No Buffet session dates are currently open' : 'ขณะนี้ยังไม่มีวันที่แอดมินเปิดรอบ Buffet'}</p>`;
+                    } else if (!isAvail) {
+                        const reasonText = regs.length >= BUFFET_MAX_CAPACITY
+                            ? (appState.lang === 'en' ? 'This court has reached 20/20 players' : 'สนามนี้ผู้ลงทะเบียนครบ 20 คนแล้ว กรุณาเลือกสนามอื่น')
+                            : (appState.lang === 'en' ? 'Buffet session not open for this court' : 'สนามนี้ไม่ได้เปิดรอบ Buffet ในวันที่เลือก');
+                        slotsListEl.innerHTML = `<p class="text-rose-600 font-semibold"><i class="fa-solid fa-circle-exclamation mr-1"></i>${reasonText}</p>`;
+                    } else {
+                        slotsListEl.innerHTML = `
                             <div class="flex justify-between items-center text-slate-700">
-                                <span>• ${formatSlotLabelForLang(slot.label)}</span>
-                                <span class="font-semibold">${Number(slot.price).toLocaleString()} ${t.baht}</span>
+                                <span>• ${appState.lang === 'en' ? 'Buffet Session (18:00 - 22:00)' : 'รอบจอง Buffet (18.00 - 22.00 น.)'}</span>
+                                <span class="font-semibold">${BUFFET_PRICE.toLocaleString()} ${t.baht}</span>
+                            </div>
+                            <div class="flex justify-between items-center text-emerald-700 text-[11px] font-semibold">
+                                <span><i class="fa-solid fa-users mr-1"></i>${appState.lang === 'en' ? 'Current Players' : 'จำนวนผู้ลงทะเบียนปัจจุบัน'}</span>
+                                <span>${regs.length} / ${BUFFET_MAX_CAPACITY} ${appState.lang === 'en' ? 'players' : 'คน'}</span>
                             </div>
                         `;
-                    }).join('');
+                    }
+                }
+            } else {
+                const courtName = appState.selectedCourt ? getCourtDisplayName(appState.selectedCourt) : '-';
+                if (courtDateEl) {
+                    courtDateEl.textContent = `${courtName} • ${formatDisplayDate(appState.selectedDate)}`;
+                }
 
-                    const coachRow = appState.includeCoach ? `
-                        <div class="flex justify-between items-center text-amber-800 font-semibold pt-1 border-t border-emerald-200/50">
-                            <span><i class="fa-solid fa-user-tie mr-1 text-amber-600"></i>${appState.lang === 'en' ? `Coach (${appState.selectedSlots.length} hr × 600)` : `ค่าบริการโค้ช (${appState.selectedSlots.length} ชม. × 600)`}</span>
-                            <span>+${(appState.selectedSlots.length * COACH_PRICE_PER_HOUR).toLocaleString()} ${t.baht}</span>
-                        </div>
-                    ` : '';
+                const total = calculateTotalPrice();
+                if (totalPriceEl) totalPriceEl.textContent = `${total.toLocaleString()} ${t.baht}`;
+                if (btnTotalEl) btnTotalEl.textContent = total.toLocaleString();
+                if (btnLabelEl) btnLabelEl.textContent = t.confirmBookingBtn;
 
-                    slotsListEl.innerHTML = rows + coachRow;
+                if (slotsListEl) {
+                    if (appState.selectedSlots.length === 0) {
+                        slotsListEl.innerHTML = `<p class="text-slate-400 italic">${t.noSlotsSelected}</p>`;
+                    } else {
+                        const rows = appState.selectedSlots.map(id => {
+                            const slot = window.TIME_SLOTS.find(s => s.id === id);
+                            if (!slot) return '';
+                            return `
+                                <div class="flex justify-between items-center text-slate-700">
+                                    <span>• ${formatSlotLabelForLang(slot.label)}</span>
+                                    <span class="font-semibold">${Number(slot.price).toLocaleString()} ${t.baht}</span>
+                                </div>
+                            `;
+                        }).join('');
+
+                        const coachRow = appState.includeCoach ? `
+                            <div class="flex justify-between items-center text-amber-800 font-semibold pt-1 border-t border-emerald-200/50">
+                                <span><i class="fa-solid fa-user-tie mr-1 text-amber-600"></i>${appState.lang === 'en' ? `Coach (${appState.selectedSlots.length} hr × 600)` : `ค่าบริการโค้ช (${appState.selectedSlots.length} ชม. × 600)`}</span>
+                                <span>+${(appState.selectedSlots.length * COACH_PRICE_PER_HOUR).toLocaleString()} ${t.baht}</span>
+                            </div>
+                        ` : '';
+
+                        slotsListEl.innerHTML = rows + coachRow;
+                    }
                 }
             }
 
@@ -1732,12 +2372,14 @@
 
             const nameVal = (document.getElementById('customer-name')?.value || '').trim();
             const phoneVal = (document.getElementById('customer-phone')?.value || '').replace(/\D/g, '');
-            const hasSlots = appState.selectedSlots.length > 0 && Boolean(appState.selectedCourt);
+            const hasSelection = appState.activeBookingMode === 'buffet'
+                ? isSelectedBuffetCourtAvailable()
+                : (appState.selectedSlots.length > 0 && Boolean(appState.selectedCourt));
             const hasValidName = nameVal.length >= 2;
             const hasValidPhone = phoneVal.length >= 9;
             const hasVerifiedSlip = Boolean(appState.slipDataUrl && appState.slipVerified);
 
-            const isReady = hasSlots && hasValidName && hasValidPhone && hasVerifiedSlip;
+            const isReady = hasSelection && hasValidName && hasValidPhone && hasVerifiedSlip;
 
             if (isReady) {
                 btn.disabled = false;
@@ -1748,7 +2390,16 @@
                 btn.disabled = true;
                 btn.className = 'w-full py-3.5 px-6 rounded-xl bg-slate-300 text-slate-500 cursor-not-allowed font-bold text-base transition flex items-center justify-center gap-2';
                 if (icon) icon.className = 'fa-solid fa-lock';
-                if (hint) hint.classList.remove('hidden');
+                if (hint) {
+                    hint.classList.remove('hidden');
+                    hint.textContent = appState.activeBookingMode === 'buffet'
+                        ? (appState.lang === 'en'
+                            ? '* Please select an open Buffet date & court (B or C), enter your details, and upload a valid 120 THB slip to unlock confirmation.'
+                            : '* กรุณาเลือกวันที่เปิดรอบ Buffet และสนาม (B หรือ C) ที่ว่าง กรอกข้อมูลผู้จอง และแนบสลิปยอด 120 บาทที่ถูกต้องเพื่อปลดล็อกปุ่มยืนยัน')
+                        : (appState.lang === 'en'
+                            ? '* Please select time slots, enter your details, and upload a valid transfer slip to unlock confirmation.'
+                            : '* กรุณาเลือกรอบเวลา กรอกข้อมูลผู้จอง และแนบสลิปที่บัญชีผู้รับและยอดเงินถูกต้องเพื่อปลดล็อกปุ่มยืนยัน');
+                }
             }
         }
 
@@ -1764,21 +2415,34 @@
             const noteVal = document.getElementById('customer-note').value.trim();
             const total = calculateTotalPrice();
 
-            const slotLabels = appState.selectedSlots.map(id => {
-                const s = window.TIME_SLOTS.find(item => item.id === id);
-                return s ? formatSlotLabelForLang(s.label) : id;
-            });
+            if (appState.activeBookingMode === 'buffet') {
+                box.innerHTML = `
+                    <div class="flex justify-between"><span class="text-slate-500">${appState.lang === 'en' ? 'Booking Type:' : 'ประเภทการจอง:'}</span><span class="font-bold text-amber-700">Buffet (120 ${t.baht})</span></div>
+                    <div class="flex justify-between"><span class="text-slate-500">${appState.lang === 'en' ? 'Court:' : 'สนาม:'}</span><span class="font-bold text-slate-900">${getCourtDisplayName(appState.selectedBuffetCourt)}</span></div>
+                    <div class="flex justify-between"><span class="text-slate-500">${appState.lang === 'en' ? 'Date:' : 'วันที่:'}</span><span class="font-bold text-slate-900">${formatDisplayDate(appState.selectedBuffetDate)}</span></div>
+                    <div class="flex justify-between"><span class="text-slate-500">${appState.lang === 'en' ? 'Time:' : 'รอบเวลา:'}</span><span class="font-bold text-emerald-700">${appState.lang === 'en' ? '18:00 - 22:00' : '18.00 - 22.00 น.'}</span></div>
+                    <div class="border-t border-slate-200 pt-2 flex justify-between"><span class="text-slate-500">${appState.lang === 'en' ? 'Name:' : 'ผู้จอง:'}</span><span class="font-semibold text-slate-900">${escapeHtmlSafe(nameVal)}</span></div>
+                    <div class="flex justify-between"><span class="text-slate-500">${appState.lang === 'en' ? 'Phone:' : 'เบอร์โทร:'}</span><span class="font-mono font-semibold text-slate-900">${escapeHtmlSafe(phoneVal)}</span></div>
+                    ${noteVal ? `<div class="flex justify-between"><span class="text-slate-500">${appState.lang === 'en' ? 'Note:' : 'หมายเหตุ:'}</span><span class="text-slate-700">${escapeHtmlSafe(noteVal)}</span></div>` : ''}
+                    <div class="border-t border-slate-200 pt-2 flex justify-between items-center"><span class="font-bold text-slate-800">${t.totalAmountLabel}</span><span class="font-bold text-lg text-emerald-700">${total.toLocaleString()} ${t.baht}</span></div>
+                `;
+            } else {
+                const slotLabels = appState.selectedSlots.map(id => {
+                    const s = window.TIME_SLOTS.find(item => item.id === id);
+                    return s ? formatSlotLabelForLang(s.label) : id;
+                });
 
-            box.innerHTML = `
-                <div class="flex justify-between"><span class="text-slate-500">${appState.lang === 'en' ? 'Court:' : 'สนาม:'}</span><span class="font-bold text-slate-900">${getCourtDisplayName(appState.selectedCourt)}</span></div>
-                <div class="flex justify-between"><span class="text-slate-500">${appState.lang === 'en' ? 'Date:' : 'วันที่:'}</span><span class="font-bold text-slate-900">${formatDisplayDate(appState.selectedDate)}</span></div>
-                <div class="flex justify-between items-start gap-4"><span class="text-slate-500 shrink-0">${appState.lang === 'en' ? 'Time Slots:' : 'รอบเวลา:'}</span><span class="font-bold text-emerald-700 text-right">${slotLabels.join('<br>')}</span></div>
-                ${appState.includeCoach ? `<div class="flex justify-between"><span class="text-slate-500">${appState.lang === 'en' ? 'Coach:' : 'บริการโค้ช:'}</span><span class="font-bold text-amber-700">${appState.lang === 'en' ? `Included (+${(appState.selectedSlots.length * COACH_PRICE_PER_HOUR).toLocaleString()} THB)` : `จองพร้อมโค้ช (+${(appState.selectedSlots.length * COACH_PRICE_PER_HOUR).toLocaleString()} บาท)`}</span></div>` : ''}
-                <div class="border-t border-slate-200 pt-2 flex justify-between"><span class="text-slate-500">${appState.lang === 'en' ? 'Name:' : 'ผู้จอง:'}</span><span class="font-semibold text-slate-900">${nameVal}</span></div>
-                <div class="flex justify-between"><span class="text-slate-500">${appState.lang === 'en' ? 'Phone:' : 'เบอร์โทร:'}</span><span class="font-mono font-semibold text-slate-900">${phoneVal}</span></div>
-                ${noteVal ? `<div class="flex justify-between"><span class="text-slate-500">${appState.lang === 'en' ? 'Note:' : 'หมายเหตุ:'}</span><span class="text-slate-700">${noteVal}</span></div>` : ''}
-                <div class="border-t border-slate-200 pt-2 flex justify-between items-center"><span class="font-bold text-slate-800">${t.totalAmountLabel}</span><span class="font-bold text-lg text-emerald-700">${total.toLocaleString()} ${t.baht}</span></div>
-            `;
+                box.innerHTML = `
+                    <div class="flex justify-between"><span class="text-slate-500">${appState.lang === 'en' ? 'Court:' : 'สนาม:'}</span><span class="font-bold text-slate-900">${getCourtDisplayName(appState.selectedCourt)}</span></div>
+                    <div class="flex justify-between"><span class="text-slate-500">${appState.lang === 'en' ? 'Date:' : 'วันที่:'}</span><span class="font-bold text-slate-900">${formatDisplayDate(appState.selectedDate)}</span></div>
+                    <div class="flex justify-between items-start gap-4"><span class="text-slate-500 shrink-0">${appState.lang === 'en' ? 'Time Slots:' : 'รอบเวลา:'}</span><span class="font-bold text-emerald-700 text-right">${slotLabels.join('<br>')}</span></div>
+                    ${appState.includeCoach ? `<div class="flex justify-between"><span class="text-slate-500">${appState.lang === 'en' ? 'Coach:' : 'บริการโค้ช:'}</span><span class="font-bold text-amber-700">${appState.lang === 'en' ? `Included (+${(appState.selectedSlots.length * COACH_PRICE_PER_HOUR).toLocaleString()} THB)` : `จองพร้อมโค้ช (+${(appState.selectedSlots.length * COACH_PRICE_PER_HOUR).toLocaleString()} บาท)`}</span></div>` : ''}
+                    <div class="border-t border-slate-200 pt-2 flex justify-between"><span class="text-slate-500">${appState.lang === 'en' ? 'Name:' : 'ผู้จอง:'}</span><span class="font-semibold text-slate-900">${escapeHtmlSafe(nameVal)}</span></div>
+                    <div class="flex justify-between"><span class="text-slate-500">${appState.lang === 'en' ? 'Phone:' : 'เบอร์โทร:'}</span><span class="font-mono font-semibold text-slate-900">${escapeHtmlSafe(phoneVal)}</span></div>
+                    ${noteVal ? `<div class="flex justify-between"><span class="text-slate-500">${appState.lang === 'en' ? 'Note:' : 'หมายเหตุ:'}</span><span class="text-slate-700">${escapeHtmlSafe(noteVal)}</span></div>` : ''}
+                    <div class="border-t border-slate-200 pt-2 flex justify-between items-center"><span class="font-bold text-slate-800">${t.totalAmountLabel}</span><span class="font-bold text-lg text-emerald-700">${total.toLocaleString()} ${t.baht}</span></div>
+                `;
+            }
 
             modal.classList.remove('hidden');
             modal.classList.add('flex');
@@ -1795,68 +2459,106 @@
             closeRecheckModal();
 
             try {
-                const targetCourt = window.COURTS_LIST.find(c => (c.id || c.name) === appState.selectedCourt);
-                if (!targetCourt || targetCourt.isOpen === false) {
-                    showToast(appState.lang === 'en' ? 'Selected court is currently closed. Please choose another court.' : 'สนามที่เลือกปิดให้บริการแล้ว กรุณาเลือกสนามอื่น', 'error');
-                    renderCourtsGrid();
-                    return;
-                }
-
-                const normDate = normalizeBookingDateStr(appState.selectedDate);
-                const normCourt = normalizeCourtIdentifier(appState.selectedCourt);
-
-                const conflict = appState.selectedSlots.some(sid => {
-                    const slotObj = window.TIME_SLOTS.find(s => s.id === sid);
-                    const lockInfo = slotObj ? getSlotLockInfo(appState.selectedDate, appState.selectedCourt, slotObj) : { isLocked: false };
-                    if (lockInfo.isLocked) return true;
-                    return appState.bookings.some(b =>
-                        normalizeBookingDateStr(b.date) === normDate &&
-                        normalizeCourtIdentifier(b.court) === normCourt &&
-                        (b.slots || []).includes(sid)
-                    );
-                });
-
-                if (conflict) {
-                    showToast(appState.lang === 'en' ? 'One or more selected slots were just booked. Please select again.' : 'ขออภัย รอบเวลาที่คุณเลือกเพิ่งถูกจองไปเมื่อสักครู่ กรุณาเลือกรอบเวลาใหม่', 'error');
-                    appState.selectedSlots = [];
-                    renderTimeSlots();
-                    updateSummaryBox();
-                    return;
-                }
-
-                const bookingId = 'BUA-' + Date.now().toString().slice(-6) + Math.floor(10 + Math.random() * 90);
                 const nameVal = document.getElementById('customer-name').value.trim();
                 const phoneVal = document.getElementById('customer-phone').value.replace(/\D/g, '');
                 const noteVal = document.getElementById('customer-note').value.trim();
-                const slotLabels = appState.selectedSlots.map(id => {
-                    const s = window.TIME_SLOTS.find(item => item.id === id);
-                    return s ? s.label : id;
-                });
-                const coachFee = appState.includeCoach ? (appState.selectedSlots.length * COACH_PRICE_PER_HOUR) : 0;
-                const totalPrice = calculateTotalPrice();
 
-                const bookingRecord = {
-                    id: bookingId,
-                    date: appState.selectedDate,
-                    court: appState.selectedCourt,
-                    slots: [...appState.selectedSlots],
-                    slotLabels: slotLabels,
-                    includeCoach: Boolean(appState.includeCoach),
-                    coachFee: coachFee,
-                    customerName: nameVal,
-                    customerPhone: phoneVal,
-                    note: noteVal,
-                    totalPrice: totalPrice,
-                    slipUrl: appState.slipDataUrl || '',
-                    slipQrRef: appState.slipQrRef || '',
-                    createdAt: new Date().toISOString()
-                };
+                let bookingRecord = null;
+                let bookingId = '';
+
+                if (appState.activeBookingMode === 'buffet') {
+                    if (!isSelectedBuffetCourtAvailable()) {
+                        showToast(appState.lang === 'en' ? 'This Buffet court is full or no longer available.' : 'ขออภัย สนาม Buffet นี้เต็มครบ 20 คนแล้วหรือไม่ว่างในวันที่เลือก', 'error');
+                        renderBuffetCourtsAndRoster();
+                        updateSummaryBox();
+                        return;
+                    }
+
+                    bookingId = 'BUF-' + Date.now().toString().slice(-6) + Math.floor(10 + Math.random() * 90);
+                    bookingRecord = {
+                        id: bookingId,
+                        bookingType: 'buffet',
+                        date: appState.selectedBuffetDate,
+                        court: appState.selectedBuffetCourt,
+                        slots: [...BUFFET_SLOT_IDS],
+                        slotLabels: [BUFFET_TIME_LABEL_TH],
+                        includeCoach: false,
+                        coachFee: 0,
+                        customerName: nameVal,
+                        customerPhone: phoneVal,
+                        note: noteVal,
+                        totalPrice: BUFFET_PRICE,
+                        slipUrl: appState.slipDataUrl || '',
+                        slipQrRef: appState.slipQrRef || '',
+                        createdAt: new Date().toISOString()
+                    };
+                } else {
+                    const targetCourt = window.COURTS_LIST.find(c => (c.id || c.name) === appState.selectedCourt);
+                    if (!targetCourt || targetCourt.isOpen === false) {
+                        showToast(appState.lang === 'en' ? 'Selected court is currently closed. Please choose another court.' : 'สนามที่เลือกปิดให้บริการแล้ว กรุณาเลือกสนามอื่น', 'error');
+                        renderCourtsGrid();
+                        return;
+                    }
+
+                    const normDate = normalizeBookingDateStr(appState.selectedDate);
+                    const normCourt = normalizeCourtIdentifier(appState.selectedCourt);
+
+                    const conflict = appState.selectedSlots.some(sid => {
+                        const slotObj = window.TIME_SLOTS.find(s => s.id === sid);
+                        const lockInfo = slotObj ? getSlotLockInfo(appState.selectedDate, appState.selectedCourt, slotObj) : { isLocked: false };
+                        if (lockInfo.isLocked) return true;
+                        return appState.bookings.some(b =>
+                            normalizeBookingDateStr(b.date) === normDate &&
+                            normalizeCourtIdentifier(b.court) === normCourt &&
+                            (b.slots || []).includes(sid)
+                        );
+                    });
+
+                    if (conflict) {
+                        showToast(appState.lang === 'en' ? 'One or more selected slots were just booked. Please select again.' : 'ขออภัย รอบเวลาที่คุณเลือกเพิ่งถูกจองไปเมื่อสักครู่ กรุณาเลือกรอบเวลาใหม่', 'error');
+                        appState.selectedSlots = [];
+                        renderTimeSlots();
+                        updateSummaryBox();
+                        return;
+                    }
+
+                    bookingId = 'BUA-' + Date.now().toString().slice(-6) + Math.floor(10 + Math.random() * 90);
+                    const slotLabels = appState.selectedSlots.map(id => {
+                        const s = window.TIME_SLOTS.find(item => item.id === id);
+                        return s ? s.label : id;
+                    });
+                    const coachFee = appState.includeCoach ? (appState.selectedSlots.length * COACH_PRICE_PER_HOUR) : 0;
+                    const totalPrice = calculateTotalPrice();
+
+                    bookingRecord = {
+                        id: bookingId,
+                        bookingType: 'regular',
+                        date: appState.selectedDate,
+                        court: appState.selectedCourt,
+                        slots: [...appState.selectedSlots],
+                        slotLabels: slotLabels,
+                        includeCoach: Boolean(appState.includeCoach),
+                        coachFee: coachFee,
+                        customerName: nameVal,
+                        customerPhone: phoneVal,
+                        note: noteVal,
+                        totalPrice: totalPrice,
+                        slipUrl: appState.slipDataUrl || '',
+                        slipQrRef: appState.slipQrRef || '',
+                        createdAt: new Date().toISOString()
+                    };
+                }
 
                 if (!appState.bookings.some(b => b.id === bookingId)) {
                     appState.bookings.push(bookingRecord);
                 }
                 saveIndexCache(INDEX_CACHE_KEYS.bookings, appState.bookings.map(b => ({ ...b, slipUrl: '' })));
-                showToast(appState.lang === 'en' ? 'Booking Confirmed!' : 'จองสนามสำเร็จเรียบร้อยแล้ว!', 'success');
+                showToast(
+                    appState.activeBookingMode === 'buffet'
+                        ? (appState.lang === 'en' ? 'Buffet Registration Confirmed!' : 'ลงทะเบียนจอง Buffet สำเร็จเรียบร้อยแล้ว!')
+                        : (appState.lang === 'en' ? 'Booking Confirmed!' : 'จองสนามสำเร็จเรียบร้อยแล้ว!'),
+                    'success'
+                );
 
                 appState.selectedSlots = [];
                 appState.includeCoach = false;
@@ -1870,6 +2572,7 @@
 
                 renderTimeSlots();
                 renderCoachOptionCard();
+                renderBuffetCourtsAndRoster();
                 updateSummaryBox();
 
                 appState.lastConfirmedBookingId = bookingId;
@@ -1907,19 +2610,23 @@
 
             container.innerHTML = bookingsList.map(b => {
                 const isHighlighted = highlightBookingId && b.id === highlightBookingId;
-                const slotText = (b.slotLabels && b.slotLabels.length > 0)
-                    ? b.slotLabels.map(lbl => formatSlotLabelForLang(lbl)).join(', ')
-                    : (b.slots || []).join(', ');
+                const isBuffet = isBuffetBookingRecord(b);
+                const slotText = isBuffet
+                    ? (appState.lang === 'en' ? BUFFET_TIME_LABEL_EN : BUFFET_TIME_LABEL_TH)
+                    : ((b.slotLabels && b.slotLabels.length > 0)
+                        ? b.slotLabels.map(lbl => formatSlotLabelForLang(lbl)).join(', ')
+                        : (b.slots || []).join(', '));
                 return `
                     <div class="p-4 sm:p-5 rounded-2xl border ${isHighlighted ? 'border-emerald-500 ring-2 ring-emerald-200 bg-emerald-50/80 shadow-sm' : 'border-emerald-200 bg-emerald-50/40'} flex flex-col sm:flex-row justify-between gap-4 transition-all">
                         <div class="space-y-1.5">
                             <div class="flex flex-wrap items-center gap-2">
                                 <span class="font-mono font-bold text-xs px-2.5 py-0.5 rounded-md bg-slate-900 text-amber-400">${b.id}</span>
                                 <span class="font-bold text-xs px-2.5 py-0.5 rounded-md bg-emerald-600 text-white">${getCourtDisplayName(b.court)}</span>
+                                ${isBuffet ? `<span class="px-2.5 py-0.5 rounded-md bg-amber-400 text-slate-950 font-bold text-xs"><i class="fa-solid fa-users mr-1"></i>Buffet</span>` : ''}
                                 ${isHighlighted ? `<span class="px-2.5 py-0.5 rounded-md bg-emerald-600 text-white font-bold text-[11px]"><i class="fa-solid fa-circle-check mr-1"></i>${appState.lang === 'en' ? 'Latest Booking' : 'รายการจองล่าสุด'}</span>` : ''}
                                 ${b.includeCoach ? `<span class="px-2.5 py-0.5 rounded-md bg-amber-100 text-amber-800 border border-amber-300 font-bold text-xs"><i class="fa-solid fa-user-tie mr-1"></i>${appState.lang === 'en' ? 'With Coach' : 'จองพร้อมโค้ช'}</span>` : ''}
                             </div>
-                            <p class="text-sm font-bold text-slate-900">${b.customerName} <span class="font-mono font-normal text-xs text-slate-500">(${b.customerPhone})</span></p>
+                            <p class="text-sm font-bold text-slate-900">${escapeHtmlSafe(b.customerName)} <span class="font-mono font-normal text-xs text-slate-500">(${escapeHtmlSafe(b.customerPhone)})</span></p>
                             <p class="text-xs text-slate-700"><i class="fa-regular fa-calendar text-emerald-600 mr-1.5"></i>${formatDisplayDate(b.date)}</p>
                             <p class="text-xs text-slate-700"><i class="fa-regular fa-clock text-emerald-600 mr-1.5"></i>${slotText}</p>
                         </div>
@@ -1965,7 +2672,7 @@
             renderCustomerBookingResults(matched, appState.lastConfirmedBookingId);
         };
 
-        // --- E-RECEIPT GENERATOR & MODALS (MATCHING ADMIN PANEL) ---
+        // --- E-RECEIPT GENERATOR & MODALS ---
         let currentReceiptDataUrl = '';
         let currentReceiptBookingId = '';
 
@@ -2011,10 +2718,7 @@
                 if (rawCache) cachedPayment = JSON.parse(rawCache) || {};
             } catch (e) {}
 
-            // 1. โลโก้ประจำสนาม (แสดงหน้าเว็บลูกค้า & ลายน้ำพื้นหลังหลักฐานการจอง)
             const brandLogoSrc = appState.paymentSettings.logoUrl || cachedPayment.logoUrl || '';
-
-            // 2. โลโก้หลักฐานการจองสนาม (แสดงตรงหัวหลักฐานการจองด้านซ้ายของชื่อสนาม)
             const receiptHeaderLogoSrc = appState.paymentSettings.receiptHeaderLogoUrl || cachedPayment.receiptHeaderLogoUrl || '';
 
             return { brandLogoSrc, receiptHeaderLogoSrc };
@@ -2027,7 +2731,6 @@
                 } catch (e) {}
             }
 
-            // ดึงรูปโลโก้ทั้ง 2 ส่วนจากที่ตั้งค่าในหน้า Admin (1. โลโก้ประจำสนาม และ 2. โลโก้หลักฐานการจองสนาม)
             const { brandLogoSrc, receiptHeaderLogoSrc } = resolveUploadedLogoSources();
 
             const [loadedBrandLogo, loadedHeaderLogo] = await Promise.all([
@@ -2035,15 +2738,16 @@
                 loadReceiptImageSafe(receiptHeaderLogoSrc)
             ]);
 
-            // ข้อ 1: ใช้รูปจาก "1. โลโก้ประจำสนาม" เป็นลายน้ำพื้นหลังหลักฐานการจอง
             const watermarkLogoSource = loadedBrandLogo || null;
-            // ข้อ 2: ใช้รูปจาก "2. โลโก้หลักฐานการจองสนาม" แสดงตรงหัวหลักฐานการจองด้านซ้ายของชื่อสนาม (หากยังไม่ได้อัปโหลดข้อ 2 ให้ใช้ข้อ 1 แทน)
             const headerLogoSource = loadedHeaderLogo || loadedBrandLogo || null;
 
+            const isBuffet = isBuffetBookingRecord(booking);
             const canvas = document.createElement('canvas');
             const scale = 2;
             const w = 750;
-            const slotsArr = (booking.slotLabels && booking.slotLabels.length > 0) ? booking.slotLabels : (booking.slots || []);
+            const slotsArr = isBuffet
+                ? [appState.lang === 'en' ? BUFFET_TIME_LABEL_EN : BUFFET_TIME_LABEL_TH]
+                : ((booking.slotLabels && booking.slotLabels.length > 0) ? booking.slotLabels : (booking.slots || []));
             const hasNote = Boolean(booking.note && String(booking.note).trim() !== '' && String(booking.note).trim() !== '-');
             const extraRowsCount = (booking.includeCoach ? 1 : 0) + (hasNote ? 1 : 0);
             const h = 980 + Math.max(0, slotsArr.length - 1) * 38 + extraRowsCount * 48;
@@ -2053,11 +2757,9 @@
             const ctx = canvas.getContext('2d');
             ctx.scale(scale, scale);
 
-            // White Background
             ctx.fillStyle = '#ffffff';
             ctx.fillRect(0, 0, w, h);
 
-            // Tiled Subtle Watermark Pattern across the entire receipt (อ้างอิงรูปจาก 1. โลโก้ประจำสนาม)
             if (watermarkLogoSource) {
                 ctx.save();
                 ctx.globalAlpha = 0.065;
@@ -2076,14 +2778,12 @@
                 ctx.restore();
             }
 
-            // Top Dark Emerald Banner (Full Width)
             const bannerH = 152;
             ctx.fillStyle = '#065f46';
             ctx.fillRect(0, 0, w, bannerH);
 
             let textCenterX = w / 2;
 
-            // Left Logo inside Header Banner (อ้างอิงรูปจาก 2. โลโก้หลักฐานการจองสนาม)
             if (headerLogoSource) {
                 const logoBoxSize = 96;
                 const logoX = 40;
@@ -2111,12 +2811,11 @@
             ctx.fillStyle = '#a7f3d0';
             ctx.font = 'bold 17px Inter, Prompt, sans-serif';
             ctx.fillText(
-    'BOOKING CONFIRMATION / หลักฐานการจองสนาม',
-    textCenterX,
-    102
-);
+                'BOOKING CONFIRMATION / หลักฐานการจองสนาม',
+                textCenterX,
+                102
+            );
 
-            // Booking ID Box
             const idBoxX = 42;
             const idBoxY = 178;
             const idBoxW = w - 84;
@@ -2129,7 +2828,6 @@
             ctx.textAlign = 'center';
             ctx.fillText(`BOOKING ID: ${booking.id || '-'}`, w / 2, idBoxY + 40);
 
-            // Detail Rows (Left Label & Right Value)
             let y = 296;
             const leftX = 58;
             const rightX = w - 58;
@@ -2150,13 +2848,12 @@
             };
 
             drawKeyValueRow('ชื่อผู้จอง (Customer):', booking.customerName || '-');
-drawKeyValueRow('เบอร์โทร (Phone):', booking.customerPhone || '-');
-drawKeyValueRow('สนาม (Court):', booking.court || '-', '#065f46');
-drawKeyValueRow(
-    'วันที่จอง (Date):',
-    formatReceiptDateByLang(booking.date, isEn ? 'en' : 'th')
-);
-
+            drawKeyValueRow('เบอร์โทร (Phone):', booking.customerPhone || '-');
+            drawKeyValueRow('สนาม (Court):', isBuffet ? `${booking.court || '-'} (Buffet)` : (booking.court || '-'), '#065f46');
+            drawKeyValueRow(
+                'วันที่จอง (Date):',
+                formatReceiptDateByLang(booking.date, isEn ? 'en' : 'th')
+            );
 
             if (booking.includeCoach) {
                 drawKeyValueRow(
@@ -2170,7 +2867,6 @@ drawKeyValueRow(
                 drawKeyValueRow(isEn ? 'Note:' : 'หมายเหตุ (Note):', String(booking.note).trim(), '#0f172a', false);
             }
 
-            // Time Slots Section (Bullet list below label)
             ctx.textAlign = 'left';
             ctx.fillStyle = '#475569';
             ctx.font = '19px Prompt, sans-serif';
@@ -2190,7 +2886,6 @@ drawKeyValueRow(
                 y += 34;
             }
 
-            // Horizontal Divider Line
             y += 8;
             ctx.strokeStyle = '#cbd5e1';
             ctx.lineWidth = 1.5;
@@ -2199,7 +2894,6 @@ drawKeyValueRow(
             ctx.lineTo(w - 42, y);
             ctx.stroke();
 
-            // Total Paid Row
             y += 46;
             ctx.textAlign = 'left';
             ctx.fillStyle = '#0f172a';
@@ -2215,7 +2909,6 @@ drawKeyValueRow(
                 y
             );
 
-            // Footer Note
             ctx.textAlign = 'center';
             ctx.fillStyle = '#64748b';
             ctx.font = '16px Prompt, sans-serif';
@@ -2509,19 +3202,26 @@ drawKeyValueRow(
                 }
 
                 if (!hasRealtimeBookingsSnapshot && bkRes && Array.isArray(bkRes.documents)) {
-    appState.bookings = bkRes.documents.map(parseRestDoc).filter(Boolean);
-    saveIndexCache(INDEX_CACHE_KEYS.bookings, appState.bookings);
-}
-
+                    appState.bookings = bkRes.documents.map(parseRestDoc).filter(Boolean);
+                    saveIndexCache(INDEX_CACHE_KEYS.bookings, appState.bookings);
+                }
 
                 appState.isInitialDataLoaded = true;
+                ensureValidBuffetDateSelected();
+                updateStep1ModeUI();
+                renderCustomCalendar();
                 renderCourtsGrid();
                 renderTimeSlots();
+                renderBuffetCourtsAndRoster();
                 updateSummaryBox();
             } catch (e) {
                 appState.isInitialDataLoaded = true;
+                ensureValidBuffetDateSelected();
+                updateStep1ModeUI();
+                renderCustomCalendar();
                 renderCourtsGrid();
                 renderTimeSlots();
+                renderBuffetCourtsAndRoster();
             }
         }
 
@@ -2557,6 +3257,7 @@ drawKeyValueRow(
                             saveIndexCache(INDEX_CACHE_KEYS.courts, window.COURTS_LIST);
                             renderCourtsGrid();
                             renderTimeSlots();
+                            renderBuffetCourtsAndRoster();
                             updateSummaryBox();
                         }
                     }, (err) => console.warn('Courts listener:', err));
@@ -2565,7 +3266,12 @@ drawKeyValueRow(
                         if (snap.exists() && Array.isArray(snap.data().items)) {
                             appState.lockedSlots = snap.data().items;
                             saveIndexCache(INDEX_CACHE_KEYS.lockedSlots, appState.lockedSlots);
+                            ensureValidBuffetDateSelected();
+                            updateStep1ModeUI();
+                            renderCustomCalendar();
                             renderTimeSlots();
+                            renderBuffetCourtsAndRoster();
+                            updateSummaryBox();
                         }
                     }, (err) => console.warn('Locked slots listener:', err));
 
@@ -2578,6 +3284,7 @@ drawKeyValueRow(
                         appState.isInitialDataLoaded = true;
                         saveIndexCache(INDEX_CACHE_KEYS.bookings, list.map(b => ({ ...b, slipUrl: '' })));
                         renderTimeSlots();
+                        renderBuffetCourtsAndRoster();
                         updateSummaryBox();
 
                         const checkTab = document.getElementById('customer-check-tab');
@@ -2613,16 +3320,18 @@ drawKeyValueRow(
             loadIndexCacheInstantly();
             const today = getTodayStr();
             appState.selectedDate = today;
+            ensureValidBuffetDateSelected();
             const [y, m] = today.split('-').map(Number);
             appState.calendarYear = y;
             appState.calendarMonth = m - 1;
 
-            updateDateDisplayLabel();
+            updateStep1ModeUI();
             applyBrandingAndPaymentUI();
             updateDeviceSpecificButtons();
             renderCourtsGrid();
             renderTimeSlots();
             renderCoachOptionCard();
+            renderBuffetCourtsAndRoster();
             updateSummaryBox();
 
             const nameInp = document.getElementById('customer-name');
