@@ -1622,6 +1622,7 @@
                 renderAdminBookingsList();
                 renderAdminNotificationsList();
                 renderAdminStatsAndCharts();
+                preloadVisibleSlipsInBackground();
                 if (!document.getElementById('statement-modal').classList.contains('hidden')) {
                     renderBankStatement();
                 }
@@ -4323,6 +4324,7 @@ if (!searchQuery && !startVal && !endVal) {
                     </div>
                 `;
             }).join('');
+            preloadVisibleSlipsInBackground();
         }
 
         // --- ADD NEW BOOKING MODAL (ADMIN ONLY) & E-RECEIPT GENERATOR ---
@@ -5615,6 +5617,46 @@ window.shareOrSaveAdminReceiptToPhotos = async function() {
             modal.classList.add('hidden');
             modal.classList.remove('flex');
         };
+
+        let isPreloadingSlips = false;
+        async function preloadVisibleSlipsInBackground() {
+            if (isPreloadingSlips || !adminState.isLoggedIn || !adminState.bookings.length) return;
+            isPreloadingSlips = true;
+
+            try {
+                const startVal = document.getElementById('bookings-start-date')?.value || getTodayStr();
+                const endVal = document.getElementById('bookings-end-date')?.value || getTodayStr();
+
+                const targets = adminState.bookings.filter(b => {
+                    const normDate = normalizeBookingDateStr(b.date);
+                    if (startVal && normDate < startVal) return false;
+                    if (endVal && normDate > endVal) return false;
+                    const slipSrc = b.slipUrl || b.slipImage || b.slip || b.paymentSlip || '';
+                    return b.hasSlipFlag && (!slipSrc || String(slipSrc).trim().length <= 10);
+                });
+
+                for (const b of targets) {
+                    if (firebaseConfig && firebaseConfig.projectId && firebaseConfig.apiKey) {
+                        const docUrl = `https://firestore.googleapis.com/v1/projects/${firebaseConfig.projectId}/databases/(default)/documents/artifacts/${appId}/public/data/bookings/${encodeURIComponent(b.id)}?key=${encodeURIComponent(firebaseConfig.apiKey)}`;
+                        const res = await fetch(docUrl, { cache: 'no-store' });
+                        if (res.ok) {
+                            const json = await res.json();
+                            const freshData = parseFirestoreRestDoc(json);
+                            if (freshData) {
+                                const fetchedSlip = freshData.slipUrl || freshData.slipImage || freshData.slip || freshData.paymentSlip || '';
+                                if (fetchedSlip && String(fetchedSlip).trim().length > 10) {
+                                    b.slipUrl = fetchedSlip;
+                                }
+                            }
+                        }
+                    }
+                }
+            } catch (e) {
+                console.warn('Background slip preload skipped:', e);
+            } finally {
+                isPreloadingSlips = false;
+            }
+        }
 
         window.downloadCurrentSlipImage = function() {
             if (!currentModalSlipSrc) return;
