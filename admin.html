@@ -1628,6 +1628,7 @@
                 if (!document.getElementById('add-booking-modal').classList.contains('hidden')) {
                     renderAddBookingSlots();
                 }
+                preloadTodaySlipsInBackground();
             }
         }
 
@@ -1766,7 +1767,7 @@ fetchAllBookingsRestPages(baseUrl, keyParam)
 
                     // ดึงเฉพาะรายการจองย้อนหลัง 60 วันล่าสุดจนถึงอนาคต (ไม่โหลดขยะเก่าๆ ให้เครื่องอืด)
                     const pastDate = new Date();
-                    pastDate.setDate(pastDate.getDate() - 60);
+                    pastDate.setDate(pastDate.getDate() - 14);
                     const minDateStr = pastDate.toISOString().split('T')[0];
 
                     const bookingsCol = query(
@@ -5554,49 +5555,7 @@ window.shareOrSaveAdminReceiptToPhotos = async function() {
             let target = adminState.bookings.find(b => b.id === bookingId);
             let slipSrc = target ? (target.slipUrl || target.slipImage || target.slip || target.paymentSlip || '') : '';
 
-            // ถ้ารูปสลิปยังไม่โหลดมาในเครื่อง ให้ไปดึงเฉพาะใบนี้ผ่าน REST API ทันที (เร็วและไม่ติดสิทธิ์ SDK)
-            if ((!slipSrc || String(slipSrc).trim().length <= 10) && bookingId) {
-                showToast('กำลังโหลดรูปสลิป...', 'info');
-                try {
-                    if (firebaseConfig && firebaseConfig.projectId && firebaseConfig.apiKey) {
-                        const docUrl = `https://firestore.googleapis.com/v1/projects/${firebaseConfig.projectId}/databases/(default)/documents/artifacts/${appId}/public/data/bookings/${encodeURIComponent(bookingId)}?key=${encodeURIComponent(firebaseConfig.apiKey)}`;
-                        const res = await fetch(docUrl, { cache: 'no-store' });
-                        if (res.ok) {
-                            const json = await res.json();
-                            const freshData = parseFirestoreRestDoc(json);
-                            if (freshData) {
-                                slipSrc = freshData.slipUrl || freshData.slipImage || freshData.slip || freshData.paymentSlip || '';
-                            }
-                        }
-                    }
-
-                    // สำรอง: หาก REST API ยังไม่ได้รูป ให้ลองดึงผ่าน SDK getDoc
-                    if ((!slipSrc || String(slipSrc).trim().length <= 10) && db) {
-                        const snap = await getDoc(doc(db, 'artifacts', appId, 'public', 'data', 'bookings', bookingId));
-                        if (snap.exists()) {
-                            const freshData = snap.data();
-                            slipSrc = freshData.slipUrl || freshData.slipImage || freshData.slip || freshData.paymentSlip || '';
-                        }
-                    }
-
-                    if (target && slipSrc) {
-                        target.slipUrl = slipSrc; // เก็บไว้ในหน่วยความจำ รอบหน้ากดเปิดได้เลยไม่ต้องโหลดซ้ำ
-                    }
-                } catch (e) {
-                    console.warn('Fetch slip error:', e);
-                }
-            }
-
-            if (!slipSrc || String(slipSrc).trim().length <= 10) {
-                showToast('ไม่พบรูปภาพสลิปสำหรับรายการนี้', 'warning');
-                return;
-            }
-
-            currentModalSlipSrc = slipSrc;
             currentModalSlipBookingId = bookingId || 'slip';
-
-            const imgEl = document.getElementById('modal-slip-img');
-            imgEl.src = slipSrc;
 
             const isMobile = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent || '');
             const mobileBtn = document.getElementById('slip-btn-mobile');
@@ -5614,9 +5573,78 @@ window.shareOrSaveAdminReceiptToPhotos = async function() {
             }
 
             const modal = document.getElementById('slip-modal');
+            const imgEl = document.getElementById('modal-slip-img');
+            const imgContainer = imgEl.parentElement;
+
+            // เปิด Modal ทันทีเพื่อให้ผู้ใช้เห็นการตอบสนองทันที
             modal.classList.remove('hidden');
             modal.classList.add('flex');
+
+            // ถ้ามีรูปอยู่ในหน่วยความจำแล้ว แสดงทันที
+            if (slipSrc && String(slipSrc).trim().length > 10) {
+                currentModalSlipSrc = slipSrc;
+                imgEl.src = slipSrc;
+                imgEl.classList.remove('hidden');
+                document.getElementById('slip-loading-spinner')?.remove();
+                return;
+            }
+
+            // แสดงสถานะกำลังโหลดใน Modal
+            imgEl.classList.add('hidden');
+            imgEl.src = '';
+            let spinner = document.getElementById('slip-loading-spinner');
+            if (!spinner) {
+                spinner = document.createElement('div');
+                spinner.id = 'slip-loading-spinner';
+                spinner.className = 'py-12 flex flex-col items-center justify-center text-slate-500 gap-2';
+                spinner.innerHTML = '<i class="fa-solid fa-spinner fa-spin text-2xl text-emerald-600"></i><span class="text-xs font-medium">กำลังโหลดรูปสลิป...</span>';
+                imgContainer.appendChild(spinner);
+            }
+
+            try {
+                // ดึงเฉพาะ field รูปสลิปผ่าน REST API (mask.fieldPaths ช่วยลดขนาดข้อมูล)
+                if (firebaseConfig && firebaseConfig.projectId && firebaseConfig.apiKey) {
+                    const docUrl = `https://firestore.googleapis.com/v1/projects/${firebaseConfig.projectId}/databases/(default)/documents/artifacts/${appId}/public/data/bookings/${encodeURIComponent(bookingId)}?key=${encodeURIComponent(firebaseConfig.apiKey)}&mask.fieldPaths=slipUrl&mask.fieldPaths=slipImage&mask.fieldPaths=slip&mask.fieldPaths=paymentSlip`;
+                    const res = await fetch(docUrl, { cache: 'no-store' });
+                    if (res.ok) {
+                        const json = await res.json();
+                        const freshData = parseFirestoreRestDoc(json);
+                        if (freshData) {
+                            slipSrc = freshData.slipUrl || freshData.slipImage || freshData.slip || freshData.paymentSlip || '';
+                        }
+                    }
+                }
+
+                // สำรอง: หาก REST API ไม่ได้รูป ให้ดึงผ่าน SDK getDoc
+                if ((!slipSrc || String(slipSrc).trim().length <= 10) && db) {
+                    const snap = await getDoc(doc(db, 'artifacts', appId, 'public', 'data', 'bookings', bookingId));
+                    if (snap.exists()) {
+                        const freshData = snap.data();
+                        slipSrc = freshData.slipUrl || freshData.slipImage || freshData.slip || freshData.paymentSlip || '';
+                    }
+                }
+
+                if (target && slipSrc) {
+                    target.slipUrl = slipSrc;
+                }
+            } catch (e) {
+                console.warn('Fetch slip error:', e);
+            }
+
+            document.getElementById('slip-loading-spinner')?.remove();
+
+            if (!slipSrc || String(slipSrc).trim().length <= 10) {
+                closeSlipModal();
+                showToast('ไม่พบรูปภาพสลิปสำหรับรายการนี้', 'warning');
+                return;
+            }
+
+            currentModalSlipSrc = slipSrc;
+            imgEl.src = slipSrc;
+            imgEl.classList.remove('hidden');
         };
+
+         
 
         window.closeSlipModal = function() {
             const modal = document.getElementById('slip-modal');
@@ -5624,7 +5652,40 @@ window.shareOrSaveAdminReceiptToPhotos = async function() {
             modal.classList.remove('flex');
         };
 
+        let isPreloadingTodaySlips = false;
+        async function preloadTodaySlipsInBackground() {
+            if (isPreloadingTodaySlips || !firebaseConfig?.projectId || !firebaseConfig?.apiKey) return;
+            const todayStr = getTodayStr();
+            const targets = adminState.bookings.filter(b =>
+                normalizeBookingDateStr(b.date) === todayStr &&
+                b.hasSlipFlag &&
+                !(b.slipUrl && String(b.slipUrl).length > 10)
+            );
+            if (targets.length === 0) return;
+
+            isPreloadingTodaySlips = true;
+            try {
+                for (const b of targets) {
+                    if (b.slipUrl && String(b.slipUrl).length > 10) continue;
+                    const docUrl = `https://firestore.googleapis.com/v1/projects/${firebaseConfig.projectId}/databases/(default)/documents/artifacts/${appId}/public/data/bookings/${encodeURIComponent(b.id)}?key=${encodeURIComponent(firebaseConfig.apiKey)}&mask.fieldPaths=slipUrl`;
+                    const res = await fetch(docUrl, { cache: 'no-store' });
+                    if (res.ok) {
+                        const parsed = parseFirestoreRestDoc(await res.json());
+                        if (parsed && parsed.slipUrl) {
+                            b.slipUrl = parsed.slipUrl;
+                        }
+                    }
+                }
+            } catch (e) {
+                // ข้ามเงียบๆ หากเครือข่ายไม่พร้อม
+            } finally {
+                isPreloadingTodaySlips = false;
+            }
+        }
+
         window.downloadCurrentSlipImage = function() {
+
+        
             if (!currentModalSlipSrc) return;
             const link = document.createElement('a');
             link.download = `Slip_${currentModalSlipBookingId}.jpg`;
