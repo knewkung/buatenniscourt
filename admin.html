@@ -3960,12 +3960,12 @@ applyBookingsSnapshotDocs(docsArray);
                 updateBookingsQuickFilterButtons('tomorrow');
                 labelEl.textContent = `กำลังแสดงรายการจองวันพรุ่งนี้ (${formatThaiShortDate(tomorrow)})`;
             } else if (startVal === endVal) {
-    updateBookingsQuickFilterButtons('none');
-    labelEl.textContent = `กำลังแสดงรายการทั้งหมดของวันที่: ${formatThaiShortDate(startVal)}`;
-} else {
-    updateBookingsQuickFilterButtons('none');
-    labelEl.textContent = `กำลังแสดงรายการทั้งหมดช่วงวันที่: ${startVal ? formatThaiShortDate(startVal) : 'เริ่มต้น'} ถึง ${endVal ? formatThaiShortDate(endVal) : 'ล่าสุด'}`;
-}
+                updateBookingsQuickFilterButtons('none');
+                labelEl.textContent = `กำลังแสดงรายการวันที่: ${formatThaiShortDate(startVal)}`;
+            } else {
+                updateBookingsQuickFilterButtons('none');
+                labelEl.textContent = `กำลังแสดงรายการช่วงวันที่: ${startVal ? formatThaiShortDate(startVal) : 'เริ่มต้น'} ถึง ${endVal ? formatThaiShortDate(endVal) : 'ล่าสุด'}`;
+            }
         }
 
         window.setAdminFilterToday = function() {
@@ -4171,39 +4171,33 @@ applyBookingsSnapshotDocs(docsArray);
             const endVal = document.getElementById('bookings-end-date')?.value || '';
             const canEdit = isCurrentUserAdmin();
 
-            // ค้นหาส่วนนี้ใน renderAdminBookingsList()
-let filtered = adminState.bookings.filter(b => {
-    const normalizedDate = normalizeBookingDateStr(b.date); // แปลงวันที่ให้เป็น YYYY-MM-DD ก่อนเทียบ
+            let filtered = adminState.bookings.filter(b => {
+                if (searchQuery) {
+                    const idMatch = String(b.id || '').toLowerCase().includes(searchQuery);
+                    const nameMatch = String(b.customerName || '').toLowerCase().includes(searchQuery);
+                    const phoneStr = String(b.customerPhone || '');
+                    const phoneMatch = phoneStr.toLowerCase().includes(searchQuery) ||
+                        (searchDigits.length > 0 && phoneStr.replace(/\D/g, '').includes(searchDigits));
+                    const courtMatch = String(b.court || '').toLowerCase().includes(searchQuery);
+                    const dateMatch = String(b.date || '').toLowerCase().includes(searchQuery) ||
+                        formatThaiShortDate(b.date).toLowerCase().includes(searchQuery);
+                    const slotStr = ((b.slotLabels && b.slotLabels.length > 0) ? b.slotLabels.join(', ') : (b.slots || []).join(', ')).toLowerCase();
+                    const slotMatch = slotStr.includes(searchQuery);
+                    return idMatch || nameMatch || phoneMatch || courtMatch || dateMatch || slotMatch;
+                }
+                if (startVal && b.date < startVal) return false;
+                if (endVal && b.date > endVal) return false;
+                return true;
+            });
 
-    if (searchQuery) {
-        const idMatch = String(b.id || '').toLowerCase().includes(searchQuery);
-        const nameMatch = String(b.customerName || '').toLowerCase().includes(searchQuery);
-        const phoneStr = String(b.customerPhone || '');
-        const phoneMatch = phoneStr.toLowerCase().includes(searchQuery) ||
-            (searchDigits.length > 0 && phoneStr.replace(/\D/g, '').includes(searchDigits));
-        const courtMatch = String(b.court || '').toLowerCase().includes(searchQuery);
-        const dateMatch = normalizedDate.includes(searchQuery) ||
-            formatThaiShortDate(normalizedDate).toLowerCase().includes(searchQuery);
-        const slotStr = ((b.slotLabels && b.slotLabels.length > 0) ? b.slotLabels.join(', ') : (b.slots || []).join(', ')).toLowerCase();
-        const slotMatch = slotStr.includes(searchQuery);
-        return idMatch || nameMatch || phoneMatch || courtMatch || dateMatch || slotMatch;
-    }
+            let annotated = filtered.map(b => {
+                const info = getBookingPlayStatus(b);
+                return { booking: b, ...info };
+            });
 
-    if (startVal && normalizedDate < startVal) return false;
-    if (endVal && normalizedDate > endVal) return false;
-    return true;
-});
-
-let annotated = filtered.map(b => {
-    const normalizedB = { ...b, date: normalizeBookingDateStr(b.date) };
-    const info = getBookingPlayStatus(normalizedB);
-    return { booking: normalizedB, ...info };
-});
-
-// แก้ไขเงื่อนไขบรรทัดนี้: ซ่อนรายการที่เสร็จสิ้นแล้วเฉพาะตอนกดปุ่ม "ดูทั้งหมด" (ที่ไม่ได้ระบุ startVal/endVal)
-if (!searchQuery && !startVal && !endVal) {
-    annotated = annotated.filter(item => item.status !== 'completed');
-}
+            if (!searchQuery) {
+                annotated = annotated.filter(item => item.status !== 'completed');
+            }
 
             annotated.sort((a, b) => {
                 const aCompleted = a.status === 'completed';
