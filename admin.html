@@ -5314,7 +5314,7 @@ window.shareOrSaveAdminReceiptToPhotos = async function() {
         // รอบที่ผ่านมาแล้วหรือถูกจองไว้ แสดงเป็นปุ่มที่กดไม่ได้
         if (isPast || isTaken) {
             const message = isPast
-                ? (isSelected ? 'อยู่ในรายการเดิม • ผ่านเวลาแล้ว' : 'ผ่านเวลาแล้ว')
+                ? (isSelected ? 'อยู่ในรายการเดิม • เลยเวลาแล้ว' : 'เลยเวลาแล้ว')
                 : 'จองแล้ว';
 
             return `
