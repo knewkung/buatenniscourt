@@ -1764,15 +1764,7 @@ fetchAllBookingsRestPages(baseUrl, keyParam)
                     const notifStateRef = doc(db, 'artifacts', appId, 'public', 'data', 'settings', 'admin_notifications');
                     const usersCol = collection(db, 'artifacts', appId, 'public', 'data', 'admin_users');
 
-                    // ดึงเฉพาะรายการจองย้อนหลัง 60 วันล่าสุดจนถึงอนาคต (ไม่โหลดขยะเก่าๆ ให้เครื่องอืด)
-                    const pastDate = new Date();
-                    pastDate.setDate(pastDate.getDate() - 60);
-                    const minDateStr = pastDate.toISOString().split('T')[0];
-
-                    const bookingsCol = query(
-                        collection(db, 'artifacts', appId, 'public', 'data', 'bookings'),
-                        where('date', '>=', minDateStr)
-                    );
+                    const bookingsCol = collection(db, 'artifacts', appId, 'public', 'data', 'bookings');
 
                     onSnapshot(settingsRef, (snap) => {
                         if (snap.exists()) {
