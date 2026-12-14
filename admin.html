@@ -1328,7 +1328,7 @@
     <script type="module">
         import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
         import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
-        import { getFirestore, initializeFirestore, memoryLocalCache, doc, setDoc, deleteDoc, onSnapshot, collection } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+        import { getFirestore, doc, setDoc, deleteDoc, onSnapshot, collection, query, where } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
 
         const appId = typeof __app_id !== 'undefined' ? __app_id : 'bua-tennis-court';
         const firebaseConfig = typeof __firebase_config !== 'undefined' ? JSON.parse(__firebase_config) : {
@@ -1525,9 +1525,49 @@
             });
         }
 
+        function saveBookingsLightCache(bookingsArr) {
+            try {
+                const lightList = bookingsArr.map(b => {
+                    const copy = { ...b };
+                    const rawSlip = copy.slipUrl || copy.slipImage || copy.slip || copy.paymentSlip || '';
+                    copy.hasSlipFlag = Boolean(rawSlip && String(rawSlip).trim().length > 10);
+                    delete copy.slipUrl;
+                    delete copy.slipImage;
+                    delete copy.slip;
+                    delete copy.paymentSlip;
+                    return copy;
+                });
+                localStorage.setItem(ADMIN_CACHE_KEYS.bookings, JSON.stringify(lightList));
+            } catch (e) {
+                console.warn('Cache save skipped:', e);
+            }
+        }
+
         function loadAdminCachedDataInstantly() {
             try {
-                localStorage.removeItem(ADMIN_CACHE_KEYS.bookings);
+                const cBookings = localStorage.getItem(ADMIN_CACHE_KEYS.bookings);
+                if (cBookings) {
+                    const parsedBk = JSON.parse(cBookings);
+                    if (Array.isArray(parsedBk)) {
+                        adminState.bookings = parsedBk;
+                        adminState.isInitialBookingsLoaded = true;
+                    }
+                }
+                const cSchedule = localStorage.getItem(ADMIN_CACHE_KEYS.schedule);
+                if (cSchedule) {
+                    const parsedSch = JSON.parse(cSchedule);
+                    if (Array.isArray(parsedSch) && parsedSch.length > 0) adminState.timeSlots = parsedSch;
+                }
+                const cCourts = localStorage.getItem(ADMIN_CACHE_KEYS.courts);
+                if (cCourts) {
+                    const parsedCourts = JSON.parse(cCourts);
+                    if (Array.isArray(parsedCourts) && parsedCourts.length > 0) adminState.courts = normalizeAdminCourts(parsedCourts);
+                }
+                const cLocked = localStorage.getItem(ADMIN_CACHE_KEYS.lockedSlots);
+                if (cLocked) {
+                    const parsedLocked = JSON.parse(cLocked);
+                    if (Array.isArray(parsedLocked)) adminState.lockedSlots = parsedLocked;
+                }
                 const cPayment = localStorage.getItem(ADMIN_CACHE_KEYS.payment);
                 if (cPayment) {
                     const parsedPay = JSON.parse(cPayment);
@@ -1576,6 +1616,7 @@
         function applyBookingsSnapshotDocs(docsArray) {
             adminState.bookings = docsArray;
             adminState.isInitialBookingsLoaded = true;
+            saveBookingsLightCache(docsArray);
 
             if (adminState.isLoggedIn) {
                 renderAdminBookingsList();
@@ -1712,17 +1753,8 @@ fetchAllBookingsRestPages(baseUrl, keyParam)
                 updateSyncStatusBadge('online', 'ซิงค์เรียลไทม์');
 
                 const app = initializeApp(firebaseConfig);
-                try {
-                    db = initializeFirestore(app, {
-                        localCache: memoryLocalCache(),
-                        experimentalForceLongPolling: true
-                    });
-                } catch (e) {
-                    db = getFirestore(app);
-                }
+                db = getFirestore(app);
                 auth = getAuth(app);
-
-                fastRestBootstrapFetch();
 
                 const attachRealtimeListeners = () => {
                     const settingsRef = doc(db, 'artifacts', appId, 'public', 'data', 'settings', 'payment');
@@ -1731,7 +1763,16 @@ fetchAllBookingsRestPages(baseUrl, keyParam)
                     const lockedSlotsRef = doc(db, 'artifacts', appId, 'public', 'data', 'settings', 'locked_slots');
                     const notifStateRef = doc(db, 'artifacts', appId, 'public', 'data', 'settings', 'admin_notifications');
                     const usersCol = collection(db, 'artifacts', appId, 'public', 'data', 'admin_users');
-                    const bookingsCol = collection(db, 'artifacts', appId, 'public', 'data', 'bookings');
+
+                    // ดึงเฉพาะรายการจองย้อนหลัง 60 วันล่าสุดจนถึงอนาคต (ไม่โหลดขยะเก่าๆ ให้เครื่องอืด)
+                    const pastDate = new Date();
+                    pastDate.setDate(pastDate.getDate() - 60);
+                    const minDateStr = pastDate.toISOString().split('T')[0];
+
+                    const bookingsCol = query(
+                        collection(db, 'artifacts', appId, 'public', 'data', 'bookings'),
+                        where('date', '>=', minDateStr)
+                    );
 
                     onSnapshot(settingsRef, (snap) => {
                         if (snap.exists()) {
@@ -1831,53 +1872,20 @@ fetchAllBookingsRestPages(baseUrl, keyParam)
                                 }
                             });
                         }
-hasRealtimeBookingsSnapshot = true;
-bookingsRealtimeFailed = false;
-applyBookingsSnapshotDocs(docsArray);
+                        hasRealtimeBookingsSnapshot = true;
+                        bookingsRealtimeFailed = false;
+                        applyBookingsSnapshotDocs(docsArray);
                         updateSyncStatusBadge('online', 'ซิงค์เรียลไทม์');
 
                         if (adminState.isLoggedIn) {
                             runAutoSlipCleanup();
                         }
-                   }, (err) => {
-    bookingsRealtimeFailed = true;
-
-    console.warn(
-        'Bookings realtime listener restricted, using REST sync fallback:',
-        err.message
-    );
-
-    updateSyncStatusBadge('online', 'ซิงค์ผ่าน REST API');
-
-    if (restBookingsLoaded && !adminState.isInitialBookingsLoaded) {
-        applyBookingsSnapshotDocs(adminState.bookings);
-    }
-});
-
-                    setInterval(async () => {
-                        if (!adminState.isLoggedIn || !firebaseConfig) return;
-                        try {
-                            const baseUrl = `https://firestore.googleapis.com/v1/projects/${firebaseConfig.projectId}/databases/(default)/documents/artifacts/${appId}/public/data`;
-                            const keyParam = `?key=${encodeURIComponent(firebaseConfig.apiKey)}`;
-                            const latestDocs = await fetchAllBookingsRestPages(baseUrl, keyParam);
-                            if (latestDocs.length > 0 && notifState.knownBookingIds.size > 0) {
-                                let hasNew = false;
-                                latestDocs.forEach(d => {
-                                    if (!notifState.knownBookingIds.has(d.id)) {
-                                        notifState.knownBookingIds.add(d.id);
-                                        hasNew = true;
-                                        if (!notifState.shownPopupIds.has(d.id) && !d.createdByAdmin) {
-                                            notifState.shownPopupIds.add(d.id);
-                                            triggerNewBookingNotification(d);
-                                        }
-                                    }
-                                });
-                                if (hasNew) {
-                                    applyBookingsSnapshotDocs(latestDocs);
-                                }
-                            }
-                        } catch (e) {}
-                    }, 12000);
+                    }, (err) => {
+                        bookingsRealtimeFailed = true;
+                        console.warn('Bookings realtime listener restricted, using REST sync fallback:', err.message);
+                        updateSyncStatusBadge('online', 'ซิงค์ผ่าน REST API');
+                        fastRestBootstrapFetch();
+                    });
                 };
 
                 const authPromise = (typeof __initial_auth_token !== 'undefined' && __initial_auth_token)
@@ -4240,7 +4248,7 @@ if (!searchQuery && !startVal && !endVal) {
             container.innerHTML = annotated.map(({ booking: b, status }) => {
                 const slotText = (b.slotLabels && b.slotLabels.length > 0) ? b.slotLabels.join(', ') : (b.slots || []).join(', ');
                 const slipSrc = b.slipUrl || b.slipImage || b.slip || b.paymentSlip || '';
-                const hasSlip = Boolean(slipSrc && String(slipSrc).trim().length > 10);
+                const hasSlip = Boolean((slipSrc && String(slipSrc).trim().length > 10) || b.hasSlipFlag);
                 const cleanNote = (b.note !== undefined && b.note !== null) ? String(b.note).trim() : '';
                 const hasValidNote = cleanNote !== '' && cleanNote !== '-';
                 const hoursLen = (b.slots && b.slots.length) || 0;
