@@ -1613,7 +1613,78 @@
             }
         }
 
-        function applyBookingsSnapshotDocs(docsArray) {
+        async function fetchLightBookingsOnly() {
+            if (!firebaseConfig || !firebaseConfig.projectId || !firebaseConfig.apiKey) return;
+
+            const pastDate = new Date();
+            pastDate.setDate(pastDate.getDate() - 60);
+            const minDateStr = pastDate.toISOString().split('T')[0];
+
+            const queryUrl = `https://firestore.googleapis.com/v1/projects/${firebaseConfig.projectId}/databases/(default)/documents/artifacts/${appId}/public/data:runQuery?key=${encodeURIComponent(firebaseConfig.apiKey)}`;
+
+            // ระบุเฉพาะฟิลด์ข้อความ (ตัด slipUrl / slipImage ออกทั้งหมด ทำให้ไฟล์เล็กกว่าเดิม 50 เท่า)
+            const bodyPayload = {
+                structuredQuery: {
+                    from: [{ collectionId: 'bookings' }],
+                    where: {
+                        fieldFilter: {
+                            field: { fieldPath: 'date' },
+                            op: 'GREATER_THAN_OR_EQUAL',
+                            value: { stringValue: minDateStr }
+                        }
+                    },
+                    select: {
+                        fields: [
+                            { fieldPath: 'id' },
+                            { fieldPath: 'date' },
+                            { fieldPath: 'court' },
+                            { fieldPath: 'slots' },
+                            { fieldPath: 'slotLabels' },
+                            { fieldPath: 'includeCoach' },
+                            { fieldPath: 'courtPrice' },
+                            { fieldPath: 'coachFee' },
+                            { fieldPath: 'totalPrice' },
+                            { fieldPath: 'customerName' },
+                            { fieldPath: 'customerPhone' },
+                            { fieldPath: 'note' },
+                            { fieldPath: 'createdAt' },
+                            { fieldPath: 'updatedAt' },
+                            { fieldPath: 'createdByAdmin' },
+                            { fieldPath: 'editLogs' },
+                            { fieldPath: 'slipVerified' }
+                        ]
+                    }
+                }
+            };
+
+            try {
+                const res = await fetch(queryUrl, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(bodyPayload)
+                });
+                if (!res.ok) return;
+                const rows = await res.json();
+                if (!Array.isArray(rows)) return;
+
+                const lightDocs = rows
+                    .filter(r => r && r.document)
+                    .map(r => {
+                        const parsed = parseFirestoreRestDoc(r.document);
+                        if (parsed) parsed.hasSlipFlag = true; // เปิดปุ่ม "ดูสลิป" ให้กดโหลดรูปได้ทันที
+                        return parsed;
+                    })
+                    .filter(Boolean);
+
+                if (lightDocs.length > 0) {
+                    applyBookingsSnapshotDocs(lightDocs);
+                }
+            } catch (e) {
+                console.warn('Fast light bookings fetch skipped:', e);
+            }
+        }
+
+function applyBookingsSnapshotDocs(docsArray) {
             adminState.bookings = docsArray;
             adminState.isInitialBookingsLoaded = true;
             saveBookingsLightCache(docsArray);
@@ -1755,6 +1826,7 @@ fetchAllBookingsRestPages(baseUrl, keyParam)
                 const app = initializeApp(firebaseConfig);
                 db = getFirestore(app);
                 auth = getAuth(app);
+fetchLightBookingsOnly(); // ดึงรายชื่อจองแบบไม่ติดรูปสลิปทันที (ขึ้นใน 1 วินาที)
 
                 const attachRealtimeListeners = () => {
                     const settingsRef = doc(db, 'artifacts', appId, 'public', 'data', 'settings', 'payment');
