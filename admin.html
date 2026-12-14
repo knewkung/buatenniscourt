@@ -4877,11 +4877,12 @@ async function generateAdminBookingReceiptImage(booking, language = 'th') {
 
     ctx.fillStyle = '#a7f3d0';
     ctx.font = 'bold 17px Inter, Prompt, sans-serif';
-    ctx.fillText(
-        isEnglish ? 'BOOKING CONFIRMATION' : 'หลักฐานการจองสนาม',
-        textCenterX,
-        102
-    );
+  ctx.fillText(
+    'BOOKING CONFIRMATION / หลักฐานการจองสนาม',
+    textCenterX,
+    102
+);
+
 
     // รหัสการจอง
     const idBoxX = 42;
