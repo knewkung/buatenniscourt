@@ -547,6 +547,7 @@
         let db = null;
         let auth = null;
         let currentUser = null;
+        let hasRealtimeBookingsSnapshot = false;
         const COACH_PRICE_PER_HOUR = 600;
 
         window.TIME_SLOTS = [
@@ -2507,10 +2508,11 @@ drawKeyValueRow(
                     saveIndexCache(INDEX_CACHE_KEYS.lockedSlots, appState.lockedSlots);
                 }
 
-                if (bkRes && Array.isArray(bkRes.documents)) {
-                    appState.bookings = bkRes.documents.map(parseRestDoc).filter(Boolean);
-                    saveIndexCache(INDEX_CACHE_KEYS.bookings, appState.bookings);
-                }
+                if (!hasRealtimeBookingsSnapshot && bkRes && Array.isArray(bkRes.documents)) {
+    appState.bookings = bkRes.documents.map(parseRestDoc).filter(Boolean);
+    saveIndexCache(INDEX_CACHE_KEYS.bookings, appState.bookings);
+}
+
 
                 appState.isInitialDataLoaded = true;
                 renderCourtsGrid();
@@ -2571,6 +2573,7 @@ drawKeyValueRow(
                         if (snapshot.metadata && snapshot.metadata.fromCache && snapshot.empty) return;
                         const list = [];
                         snapshot.forEach(docSnap => list.push({ id: docSnap.id, ...docSnap.data() }));
+                        hasRealtimeBookingsSnapshot = true;
                         appState.bookings = list;
                         appState.isInitialDataLoaded = true;
                         saveIndexCache(INDEX_CACHE_KEYS.bookings, list.map(b => ({ ...b, slipUrl: '' })));
@@ -2645,8 +2648,8 @@ drawKeyValueRow(
                 }
             });
 
-            await consumeEarlyPrefetch();
             startCloudSync();
+            consumeEarlyPrefetch();
         };
     </script>
 </body>
