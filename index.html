@@ -2148,13 +2148,14 @@
                 y += rowGap;
             };
 
-            drawKeyValueRow(isEn ? 'Customer:' : 'ชื่อผู้จอง (Customer):', booking.customerName || '-');
-            drawKeyValueRow(isEn ? 'Phone:' : 'เบอร์โทร (Phone):', booking.customerPhone || '-');
-            drawKeyValueRow(isEn ? 'Court:' : 'สนาม (Court):', booking.court || '-', '#065f46');
-            drawKeyValueRow(
-                isEn ? 'Date:' : 'วันที่จอง (Date):',
-                formatReceiptDateByLang(booking.date, isEn ? 'en' : 'th')
-            );
+            drawKeyValueRow('ชื่อผู้จอง (Customer):', booking.customerName || '-');
+drawKeyValueRow('เบอร์โทร (Phone):', booking.customerPhone || '-');
+drawKeyValueRow('สนาม (Court):', booking.court || '-', '#065f46');
+drawKeyValueRow(
+    'วันที่จอง (Date):',
+    formatReceiptDateByLang(booking.date, isEn ? 'en' : 'th')
+);
+
 
             if (booking.includeCoach) {
                 drawKeyValueRow(
@@ -2172,7 +2173,8 @@
             ctx.textAlign = 'left';
             ctx.fillStyle = '#475569';
             ctx.font = '19px Prompt, sans-serif';
-            ctx.fillText(isEn ? 'Time Slots:' : 'รอบเวลา (Time Slots):', leftX, y);
+            ctx.fillText('รอบเวลา (Time Slots):', leftX, y);
+
             y += 34;
 
             ctx.fillStyle = '#0f172a';
@@ -2201,7 +2203,7 @@
             ctx.textAlign = 'left';
             ctx.fillStyle = '#0f172a';
             ctx.font = 'bold 23px Prompt, sans-serif';
-            ctx.fillText(isEn ? 'TOTAL PAID:' : 'ยอดชำระสุทธิ (TOTAL PAID):', leftX, y);
+            ctx.fillText('ยอดชำระสุทธิ (TOTAL PAID):', leftX, y);
 
             ctx.textAlign = 'right';
             ctx.fillStyle = '#059669';
