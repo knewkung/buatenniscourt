@@ -1344,7 +1344,7 @@
         let db = null;
         let auth = null;
         let currentUser = null;
-        let bookingsRealtimeFailed = false;
+
         let revenueChartInstance = null;
         let currentChartPeriod = 'daily';
         const COACH_PRICE_PER_HOUR = 600;
@@ -1680,7 +1680,15 @@
                             if (adminState.isLoggedIn) renderLockedSlotsManager();
                         }
                     }),
-                
+                fetchAllBookingsRestPages(baseUrl, keyParam)
+                    .then(docsArray => {
+                        applyBookingsSnapshotDocs(docsArray);
+                        updateSyncStatusBadge('online', 'ซิงค์เรียลไทม์');
+                    })
+                    .catch(() => {
+                        adminState.isInitialBookingsLoaded = true;
+                        if (adminState.isLoggedIn) renderAdminBookingsList();
+                    })
             ]);
         }
 
@@ -1810,7 +1818,6 @@
                             });
                         }
 
-                        bookingsRealtimeFailed = false;
                         applyBookingsSnapshotDocs(docsArray);
                         updateSyncStatusBadge('online', 'ซิงค์เรียลไทม์');
 
@@ -1818,13 +1825,12 @@
                             runAutoSlipCleanup();
                         }
                     }, (err) => {
-                        bookingsRealtimeFailed = true;
                         console.warn('Bookings realtime listener restricted, using REST sync fallback:', err.message);
                         updateSyncStatusBadge('online', 'ซิงค์ผ่าน REST API');
                     });
 
                     setInterval(async () => {
-                        if (!adminState.isLoggedIn || !firebaseConfig || !bookingsRealtimeFailed) return;
+                        if (!adminState.isLoggedIn || !firebaseConfig) return;
                         try {
                             const baseUrl = `https://firestore.googleapis.com/v1/projects/${firebaseConfig.projectId}/databases/(default)/documents/artifacts/${appId}/public/data`;
                             const keyParam = `?key=${encodeURIComponent(firebaseConfig.apiKey)}`;
