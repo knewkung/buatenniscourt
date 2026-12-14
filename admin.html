@@ -5279,45 +5279,75 @@ window.shareOrSaveAdminReceiptToPhotos = async function() {
         };
 
         window.renderEditBookingSlots = function(shouldRecalc = true) {
-            const grid = document.getElementById('edit-bk-slots-grid');
-            if (!grid) return;
+    const grid = document.getElementById('edit-bk-slots-grid');
+    if (!grid) return;
 
-            const currentId = document.getElementById('edit-bk-id').value;
-            const dateVal = document.getElementById('edit-bk-date').value;
-            const courtVal = document.getElementById('edit-bk-court').value;
+    const currentId = document.getElementById('edit-bk-id').value;
+    const dateVal = document.getElementById('edit-bk-date').value;
+    const courtVal = document.getElementById('edit-bk-court').value;
 
-            const takenSlotIds = new Set();
-            adminState.bookings.forEach(b => {
-                if (b.id !== currentId && b.date === dateVal && b.court === courtVal) {
-                    (b.slots || []).forEach(s => takenSlotIds.add(s));
-                }
-            });
+    const todayStr = getTodayStr();
+    const now = new Date();
+    const nowMinutes = now.getHours() * 60 + now.getMinutes();
 
-            grid.innerHTML = adminState.timeSlots.map(slot => {
-                const isTaken = takenSlotIds.has(slot.id);
-                const isSelected = editBookingSelectedSlotIds.includes(slot.id);
+    const takenSlotIds = new Set();
 
-                if (isTaken) {
-                    return `
-                        <button type="button" disabled class="p-2.5 rounded-xl border border-slate-200 bg-slate-100 text-slate-400 cursor-not-allowed text-xs flex justify-between items-center">
-                            <span class="line-through">${slot.label}</span>
-                            <span class="text-[10px] font-bold text-rose-500">จองแล้ว</span>
-                        </button>
-                    `;
-                }
+    adminState.bookings.forEach(b => {
+        if (b.id !== currentId && b.date === dateVal && b.court === courtVal) {
+            (b.slots || []).forEach(s => takenSlotIds.add(s));
+        }
+    });
 
-                return `
-                    <button type="button" onclick="toggleEditBookingSlot('${slot.id}')" class="p-2.5 rounded-xl border text-left text-xs transition flex justify-between items-center ${isSelected ? 'bg-emerald-600 text-white border-emerald-600 font-bold shadow-xs' : 'bg-white text-slate-700 border-slate-200 hover:border-emerald-400'}">
-                        <span>${slot.label}</span>
-                        <span class="${isSelected ? 'text-emerald-100' : 'text-slate-400'}">${slot.price} ฿</span>
-                    </button>
-                `;
-            }).join('');
+    grid.innerHTML = adminState.timeSlots.map(slot => {
+        const isTaken = takenSlotIds.has(slot.id);
+        const isSelected = editBookingSelectedSlotIds.includes(slot.id);
 
-            if (shouldRecalc) {
-                recalculateEditBookingPrice();
-            }
-        };
+        let isPast = false;
+
+        if (dateVal && dateVal < todayStr) {
+            isPast = true;
+        } else if (dateVal === todayStr) {
+            const { start } = parseSlotRangeMinutes(slot.label);
+            isPast = start <= nowMinutes;
+        }
+
+        // รอบที่ผ่านมาแล้วหรือถูกจองไว้ แสดงเป็นปุ่มที่กดไม่ได้
+        if (isPast || isTaken) {
+            const message = isPast
+                ? (isSelected ? 'อยู่ในรายการเดิม • ผ่านเวลาแล้ว' : 'ผ่านเวลาแล้ว')
+                : 'จองแล้ว';
+
+            return `
+                <button type="button" disabled
+                    class="p-2.5 rounded-xl border ${
+                        isSelected
+                            ? 'border-emerald-300 bg-emerald-50 text-emerald-700'
+                            : 'border-slate-200 bg-slate-100 text-slate-400'
+                    } cursor-not-allowed text-xs flex justify-between items-center">
+                    <span class="${isPast ? 'line-through' : ''}">${slot.label}</span>
+                    <span class="text-[10px] font-bold">${message}</span>
+                </button>
+            `;
+        }
+
+        return `
+            <button type="button"
+                onclick="toggleEditBookingSlot('${slot.id}')"
+                class="p-2.5 rounded-xl border text-left text-xs transition flex justify-between items-center ${
+                    isSelected
+                        ? 'bg-emerald-600 text-white border-emerald-600 font-bold shadow-xs'
+                        : 'bg-white text-slate-700 border-slate-200 hover:border-emerald-400'
+                }">
+                <span>${slot.label}</span>
+                <span class="${isSelected ? 'text-emerald-100' : 'text-slate-400'}">${slot.price} ฿</span>
+            </button>
+        `;
+    }).join('');
+
+    if (shouldRecalc) {
+        recalculateEditBookingPrice();
+    }
+};
 
         window.toggleEditBookingSlot = function(slotId) {
             const idx = editBookingSelectedSlotIds.indexOf(slotId);
