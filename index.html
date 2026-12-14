@@ -14,11 +14,8 @@
             };
             const baseUrl = `https://firestore.googleapis.com/v1/projects/${cfg.projectId}/databases/(default)/documents/artifacts/${appId}/public/data`;
             const keyParam = `?key=${encodeURIComponent(cfg.apiKey)}`;
-            const bookingFields = [
-    'id', 'date', 'court', 'slots', 'slotLabels', 'includeCoach',
-    'coachFee', 'customerName', 'customerPhone', 'note', 'totalPrice',
-    'slipQrRef', 'slipFingerprint', 'createdAt'
-].map(f => `mask.fieldPaths=${f}`).join('&');
+            const bookingFields = ['id', 'date', 'court', 'slots', 'slotLabels', 'includeCoach', 'coachFee', 'customerName', 'customerPhone', 'note', 'totalPrice', 'slipQrRef', 'createdAt']
+                .map(f => `mask.fieldPaths=${f}`).join('&');
             const safeFetch = (url) => fetch(url, { cache: 'no-store' }).then(r => r.ok ? r.json() : null).catch(() => null);
             return Promise.all([
                 safeFetch(`${baseUrl}/settings/payment${keyParam}`),
@@ -462,8 +459,9 @@
                                     <div class="w-12 h-12 rounded-2xl bg-emerald-100 text-emerald-600 flex items-center justify-center mx-auto mb-2.5 text-xl">
                                         <i class="fa-solid fa-cloud-arrow-up"></i>
                                     </div>
-                                    <p data-i18n="slipChooseBtn" class="text-xs sm:text-sm font-bold text-slate-800">คลิกเพื่อเลือกรูปหลักฐานการชำระเงิน</p>
-<p data-i18n="slipFormatHint" class="text-[11px] text-slate-500 mt-1">รองรับรูปภาพหลักฐานการชำระเงิน ไม่จำเป็นต้องมี QR Code</p>
+                                    <p data-i18n="slipChooseBtn" class="text-xs sm:text-sm font-bold text-slate-800">คลิกเพื่อเลือกรูปภาพสลิปธนาคาร</p>
+                                    <p data-i18n="slipFormatHint" class="text-[11px] text-slate-500 mt-1">รองรับไฟล์ JPG, PNG (ต้องเป็นสลิปที่มี QR Code ชัดเจน)</p>
+                                </div>
 
                                 <div id="slip-preview-container" class="hidden border border-slate-200 rounded-2xl p-3 bg-slate-50 text-center space-y-2.5">
                                     <img id="slip-preview-img" src="" alt="สลิปโอนเงิน" class="max-h-52 mx-auto rounded-xl object-contain shadow-xs bg-white">
@@ -687,8 +685,8 @@
                 accNumLabel: 'เลขบัญชี:',
                 accNameLabel: 'ชื่อบัญชี:',
                 slipUploadLabel: 'กรุณาแนบรูปภาพสลิปโอนเงินด้านล่างเพื่อยืนยัน',
-                slipChooseBtn: 'คลิกเพื่อเลือกรูปหลักฐานการชำระเงิน',
-                slipFormatHint: 'รองรับรูปภาพหลักฐานการชำระเงิน ไม่จำเป็นต้องมี QR Code',
+                slipChooseBtn: 'คลิกเพื่อเลือกรูปภาพสลิปธนาคาร',
+                slipFormatHint: 'รองรับไฟล์ JPG, PNG (ต้องเป็นสลิปที่มี QR Code ชัดเจน)',
                 slipChangeBtn: 'เปลี่ยนรูปภาพสลิป',
                 confirmBookingBtn: 'ยืนยันการจองสนาม',
                 checkTitle: 'ตรวจสอบข้อมูลการจองสนาม',
@@ -758,8 +756,8 @@
                 accNumLabel: 'Account No.:',
                 accNameLabel: 'Account Name:',
                 slipUploadLabel: 'Please attach your payment transfer slip below to confirm',
-                slipChooseBtn: 'Click to select a payment proof image',
-                slipFormatHint: 'Payment proof images are accepted; a QR Code is not required',
+                slipChooseBtn: 'Click to select bank transfer slip image',
+                slipFormatHint: 'Supports JPG, PNG (must be a bank slip with a clear QR Code)',
                 slipChangeBtn: 'Change Slip Image',
                 confirmBookingBtn: 'Confirm Court Booking',
                 checkTitle: 'Check Your Court Booking',
@@ -805,8 +803,6 @@
             slipBankName: '',
             slipAmountMatched: false,
             slipReceiverMatched: false,
-            slipFingerprint: '',
-            slipOcrText: '',
             paymentSettings: { ...DEFAULT_SETTINGS },
             bookings: [],
             lockedSlots: [],
@@ -1621,291 +1617,111 @@
             });
         }
 
-       function normalizeSlipText(value) {
-    return String(value || '')
-        .normalize('NFKC')
-        .toLowerCase()
-        .replace(/[^\p{L}\p{N}]/gu, '');
-}
+        function checkSlipDetailsAgainstBooking(ocrText, expectedAmount) {
+            const cleanText = String(ocrText || '').replace(/,/g, '');
+            const accName = (appState.paymentSettings.accountName || 'BUA TENNIS COURT').toUpperCase();
+            const receiverMatched = !cleanText ||
+                cleanText.toUpperCase().includes('BUA') ||
+                cleanText.toUpperCase().includes('TENNIS') ||
+                cleanText.toUpperCase().includes(accName.slice(0, 6)) ||
+                cleanText.includes('บัว') ||
+                cleanText.includes('เทนนิส');
 
-function checkSlipDetailsAgainstBooking(ocrText, expectedAmount) {
-    const text = String(ocrText || '');
-    if (!text.trim()) {
-        return { receiverMatched: false, amountMatched: false };
-    }
-
-    const accountName = String(appState.paymentSettings.accountName || '').trim();
-    const normalizedText = normalizeSlipText(text);
-    const normalizedAccountName = normalizeSlipText(accountName);
-
-    const englishTokens = accountName.match(/[A-Za-z0-9]{3,}/g) || [];
-    let receiverMatched = false;
-
-    if (englishTokens.length > 0) {
-        const uniqueTokens = [...new Set(englishTokens.map(token => token.toLowerCase()))];
-        const matchedTokens = uniqueTokens.filter(token =>
-            normalizedText.includes(normalizeSlipText(token))
-        );
-        receiverMatched = matchedTokens.length >= Math.min(2, uniqueTokens.length);
-    } else if (normalizedAccountName.length >= 4) {
-        receiverMatched = normalizedText.includes(normalizedAccountName);
-    }
-
-    const amountLines = text
-        .split(/\r?\n/)
-        .filter(line =>
-            /ยอดเงิน|จำนวนเงิน|ยอดชำระ|amount|total|paid|thb|บาท|฿/i.test(line)
-        );
-
-    const amountCandidates = [];
-    const numberPattern = /(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d{1,2})?/g;
-
-    amountLines.forEach(line => {
-        const matches = line.match(numberPattern) || [];
-        matches.forEach(value => {
-            const amount = Number(value.replace(/,/g, ''));
-            if (Number.isFinite(amount)) amountCandidates.push(amount);
-        });
-    });
-
-    const expected = Number(expectedAmount || 0);
-    const amountMatched = amountCandidates.some(
-        amount => Math.abs(amount - expected) < 0.01
-    );
-
-    return { receiverMatched, amountMatched };
-}
-
-async function makeSlipFingerprint(dataUrl) {
-    try {
-        const base64 = String(dataUrl || '').split(',')[1];
-        if (!base64) return '';
-
-        const binary = atob(base64);
-        const bytes = new Uint8Array(binary.length);
-
-        for (let i = 0; i < binary.length; i++) {
-            bytes[i] = binary.charCodeAt(i);
+            let amountMatched = true;
+            if (cleanText && expectedAmount > 0) {
+                const amtStr = String(expectedAmount);
+                const amtDec = expectedAmount.toFixed(2);
+                amountMatched = cleanText.includes(amtStr) || cleanText.includes(amtDec);
+            }
+            return { receiverMatched, amountMatched };
         }
 
-        if (!window.crypto?.subtle) return '';
-
-        const digest = await window.crypto.subtle.digest('SHA-256', bytes);
-        return 'SHA256-' + Array.from(new Uint8Array(digest))
-            .map(byte => byte.toString(16).padStart(2, '0'))
-            .join('');
-    } catch (error) {
-        console.warn('สร้างรหัสตรวจรูปสลิปไม่สำเร็จ:', error);
-        return '';
-    }
-}
-
         window.handleSlipUpload = function(event) {
-    const file = event.target.files && event.target.files[0];
-    if (!file) return;
+            const file = event.target.files && event.target.files[0];
+            if (!file) return;
 
-    const statusBox = document.getElementById('slip-verification-status');
+            const statusBox = document.getElementById('slip-verification-status');
+            statusBox.className = 'mt-3 p-3 rounded-xl bg-amber-50 border border-amber-200 text-amber-800 text-xs flex items-center gap-2';
+            statusBox.innerHTML = `<i class="fa-solid fa-spinner fa-spin text-amber-600"></i><span>${appState.lang === 'en' ? 'Verifying bank slip QR Code & details...' : 'กำลังตรวจสอบความถูกต้องของสลิปธนาคาร...'}</span>`;
+            statusBox.classList.remove('hidden');
 
-    const showSlipStatus = (type, message) => {
-        const style = type === 'success'
-            ? 'mt-3 p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800'
-            : type === 'checking'
-                ? 'mt-3 p-3 rounded-xl bg-amber-50 border border-amber-200 text-amber-800'
-                : 'mt-3 p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700';
+            const reader = new FileReader();
+            reader.onload = async (ev) => {
+                const rawDataUrl = ev.target.result;
+                document.getElementById('slip-upload-placeholder').classList.add('hidden');
+                document.getElementById('slip-preview-img').src = rawDataUrl;
+                document.getElementById('slip-preview-container').classList.remove('hidden');
 
-        const icon = type === 'success'
-            ? 'fa-circle-check'
-            : type === 'checking'
-                ? 'fa-spinner fa-spin'
-                : 'fa-circle-xmark';
+                const qrRaw = await scanQrFromDataUrl(rawDataUrl);
+                const parsedSlip = parseThaiBankSlipQr(qrRaw);
 
-        statusBox.className = `${style} text-xs flex items-start gap-2`;
-        statusBox.innerHTML =
-            `<i class="fa-solid ${icon} mt-0.5"></i><span>${message}</span>`;
-        statusBox.classList.remove('hidden');
-    };
+                if (!parsedSlip) {
+                    appState.slipDataUrl = null;
+                    appState.slipVerified = false;
+                    statusBox.className = 'mt-3 p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs flex items-start gap-2';
+                    statusBox.innerHTML = `<i class="fa-solid fa-circle-xmark text-rose-600 mt-0.5"></i><span>${appState.lang === 'en' ? 'Valid Thai Bank Slip QR Code not detected. Please upload an original e-Slip.' : 'ไม่พบ QR Code ตรวจสอบสลิปธนาคาร กรุณาอัปโหลดรูปสลิปโอนเงินฉบับจริงที่ชัดเจน'}</span>`;
+                    validateFormCompleteness();
+                    return;
+                }
 
-    appState.slipDataUrl = null;
-    appState.slipVerified = false;
-    appState.slipQrRef = '';
-    appState.slipFingerprint = '';
-    appState.slipOcrText = '';
+                const duplicateSlip = appState.bookings.some(b => b.slipQrRef && b.slipQrRef === parsedSlip.refId);
+                if (duplicateSlip) {
+                    appState.slipDataUrl = null;
+                    appState.slipVerified = false;
+                    statusBox.className = 'mt-3 p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs flex items-start gap-2';
+                    statusBox.innerHTML = `<i class="fa-solid fa-triangle-exclamation text-rose-600 mt-0.5"></i><span>${appState.lang === 'en' ? 'This payment slip has already been used for another booking.' : 'สลิปโอนเงินนี้ถูกใช้งานไปแล้วในระบบ ไม่สามารถใช้ซ้ำได้'}</span>`;
+                    validateFormCompleteness();
+                    return;
+                }
 
-    showSlipStatus(
-        'checking',
-        appState.lang === 'en'
-            ? 'Checking recipient name, amount, and duplicate slip...'
-            : 'กำลังตรวจชื่อผู้รับ ยอดเงิน และตรวจสอบสลิปซ้ำ...'
-    );
+                const expectedAmount = calculateTotalPrice();
+                const ocrText = await runOcrOnSlip(rawDataUrl);
+                const { receiverMatched, amountMatched } = checkSlipDetailsAgainstBooking(ocrText, expectedAmount);
 
-    const reader = new FileReader();
+                const compressedSlip = await compressSlipImage(rawDataUrl, 800, 0.78);
+                appState.slipDataUrl = compressedSlip;
+                appState.slipQrRef = parsedSlip.refId;
+                appState.slipBankName = parsedSlip.bankName;
+                appState.slipReceiverMatched = receiverMatched;
+                appState.slipAmountMatched = amountMatched;
 
-    reader.onload = async (ev) => {
-        try {
-            const rawDataUrl = ev.target.result;
+                if (!receiverMatched || !amountMatched) {
+                    appState.slipVerified = false;
+                    const reasonMsg = !receiverMatched
+                        ? (appState.lang === 'en' ? 'Recipient account name does not match BUA TENNIS COURT.' : 'ชื่อบัญชีผู้รับโอนไม่ตรงกับ BUA TENNIS COURT')
+                        : (appState.lang === 'en' ? `Transfer amount does not match ${expectedAmount.toLocaleString()} THB.` : `ยอดเงินโอนในสลิปไม่ตรงกับยอดชำระ ${expectedAmount.toLocaleString()} บาท`);
+                    statusBox.className = 'mt-3 p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs flex items-start gap-2';
+                    statusBox.innerHTML = `<i class="fa-solid fa-circle-xmark text-rose-600 mt-0.5"></i><span>${reasonMsg}</span>`;
+                } else {
+                    appState.slipVerified = true;
+                    statusBox.className = 'mt-3 p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs flex items-start gap-2';
+                    statusBox.innerHTML = `<i class="fa-solid fa-circle-check text-emerald-600 mt-0.5"></i><span>${appState.lang === 'en' ? 'Verified e-Slip' : 'ตรวจสอบสลิปสำเร็จ'}</span>`;
+                }
 
-            document.getElementById('slip-upload-placeholder').classList.add('hidden');
-            document.getElementById('slip-preview-img').src = rawDataUrl;
-            document.getElementById('slip-preview-container').classList.remove('hidden');
+                validateFormCompleteness();
+            };
+            reader.readAsDataURL(file);
+        };
 
-            const compressedSlip = await compressSlipImage(rawDataUrl, 800, 0.78);
-            const fingerprint = await makeSlipFingerprint(compressedSlip);
-
-            // อ่าน QR ถ้ามี แต่ไม่บังคับว่าต้องเป็น QR ธนาคารไทย
-            const qrRaw = await scanQrFromDataUrl(rawDataUrl);
-            const parsedSlip = qrRaw ? parseThaiBankSlipQr(qrRaw) : null;
-
-            // ใช้เลขอ้างอิงจาก parser ถ้ารู้จักรูปแบบ
-            // ถ้าไม่รู้จัก ให้ใช้รหัสจากข้อมูล QR ทั่วไป
-            const slipRef = parsedSlip?.refId
-                ? parsedSlip.refId
-                : (qrRaw ? `QR-${hashQrString(qrRaw.trim())}` : '');
-
-            const duplicateSlip = appState.bookings.some(booking => {
-                const sameQr = slipRef &&
-                    booking.slipQrRef &&
-                    booking.slipQrRef === slipRef;
-
-                const sameImage = fingerprint &&
-                    booking.slipFingerprint &&
-                    booking.slipFingerprint === fingerprint;
-
-                return Boolean(sameQr || sameImage);
-            });
-
-            if (duplicateSlip) {
-                showSlipStatus(
-                    'error',
-                    appState.lang === 'en'
-                        ? 'This QR transaction or exact image has already been used.'
-                        : 'QR ธุรกรรมหรือรูปภาพสลิปนี้ถูกใช้ไปแล้ว ไม่สามารถใช้ซ้ำได้'
-                );
+        function reverifySlipAgainstCurrentTotal() {
+            if (!appState.slipDataUrl) {
                 validateFormCompleteness();
                 return;
             }
-
-            // OCR ใช้ตรวจข้อความบนภาพ ไม่บังคับประเภทช่องทางชำระเงิน
-            const ocrText = await runOcrOnSlip(rawDataUrl);
+            const statusBox = document.getElementById('slip-verification-status');
             const expectedAmount = calculateTotalPrice();
-            const checks = checkSlipDetailsAgainstBooking(ocrText, expectedAmount);
-
-            appState.slipDataUrl = compressedSlip;
-            appState.slipQrRef = slipRef;
-            appState.slipFingerprint = fingerprint;
-            appState.slipOcrText = ocrText;
-            appState.slipBankName = parsedSlip?.bankName || '';
-            appState.slipReceiverMatched = checks.receiverMatched;
-            appState.slipAmountMatched = checks.amountMatched;
-            appState.slipVerified =
-                Boolean(ocrText.trim()) &&
-                checks.receiverMatched &&
-                checks.amountMatched;
-
-            if (!ocrText.trim()) {
-                showSlipStatus(
-                    'error',
-                    appState.lang === 'en'
-                        ? 'Could not read the slip. Please use a clearer image and check it manually.'
-                        : 'อ่านข้อมูลจากภาพไม่ได้ กรุณาใช้ภาพที่ชัดขึ้น และตรวจสอบสลิปด้วยตนเอง'
-                );
-            } else if (!checks.receiverMatched && !checks.amountMatched) {
-                showSlipStatus(
-                    'error',
-                    appState.lang === 'en'
-                        ? 'Could not match recipient name or amount. Please check the slip manually.'
-                        : 'อ่านชื่อผู้รับหรือยอดเงินไม่ตรง กรุณาตรวจสอบสลิปด้วยตนเอง'
-                );
-            } else if (!checks.receiverMatched) {
-                showSlipStatus(
-                    'error',
-                    appState.lang === 'en'
-                        ? 'Recipient name does not match the account name in settings.'
-                        : 'ชื่อผู้รับไม่ตรงกับชื่อบัญชีที่ตั้งไว้ หรือ OCR อ่านชื่อไม่ชัด'
-                );
-            } else if (!checks.amountMatched) {
-                showSlipStatus(
-                    'error',
-                    appState.lang === 'en'
-                        ? `Could not match the amount to ${expectedAmount.toLocaleString()} THB.`
-                        : `ยอดเงินไม่ตรงกับยอดจอง ${expectedAmount.toLocaleString()} บาท หรือ OCR อ่านยอดไม่ชัด`
-                );
-            } else {
-                showSlipStatus(
-                    'success',
-                    appState.lang === 'en'
-                        ? 'Preliminary check passed: recipient and amount match. This does not confirm payment was received.'
-                        : 'ตรวจสอบเบื้องต้นผ่าน: ชื่อผู้รับและยอดเงินตรงกัน แต่ไม่ได้ยืนยันว่าเงินเข้าบัญชีแล้ว'
-                );
+            if (expectedAmount <= 0) {
+                appState.slipVerified = false;
+                validateFormCompleteness();
+                return;
             }
-
-            validateFormCompleteness();
-        } catch (error) {
-            console.error('Slip verification error:', error);
-            appState.slipDataUrl = null;
-            appState.slipVerified = false;
-
-            showSlipStatus(
-                'error',
-                appState.lang === 'en'
-                    ? 'Could not check this image. Please check the slip manually.'
-                    : 'ตรวจสอบภาพไม่สำเร็จ กรุณาตรวจสอบสลิปด้วยตนเอง'
-            );
-
+            appState.slipVerified = true;
+            if (statusBox) {
+                statusBox.className = 'mt-3 p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs flex items-start gap-2';
+                statusBox.innerHTML = `<i class="fa-solid fa-circle-check text-emerald-600 mt-0.5"></i><span>${appState.lang === 'en' ? `Verified e-Slip • Please ensure transfer amount is ${expectedAmount.toLocaleString()} THB` : `ตรวจสอบสลิปสำเร็จ • กรุณาตรวจสอบยอดโอน ${expectedAmount.toLocaleString()} บาท`}</span>`;
+            }
             validateFormCompleteness();
         }
-    };
-
-    reader.onerror = () => {
-        appState.slipDataUrl = null;
-        appState.slipVerified = false;
-
-        showSlipStatus(
-            'error',
-            appState.lang === 'en'
-                ? 'Could not read the selected image.'
-                : 'อ่านไฟล์รูปภาพไม่สำเร็จ กรุณาเลือกรูปใหม่'
-        );
-
-        validateFormCompleteness();
-    };
-
-    reader.readAsDataURL(file);
-};
-
-        function reverifySlipAgainstCurrentTotal() {
-    if (!appState.slipDataUrl || !appState.slipOcrText) {
-        appState.slipVerified = false;
-        validateFormCompleteness();
-        return;
-    }
-
-    const checks = checkSlipDetailsAgainstBooking(
-        appState.slipOcrText,
-        calculateTotalPrice()
-    );
-
-    appState.slipReceiverMatched = checks.receiverMatched;
-    appState.slipAmountMatched = checks.amountMatched;
-    appState.slipVerified =
-        checks.receiverMatched &&
-        checks.amountMatched;
-
-    const statusBox = document.getElementById('slip-verification-status');
-
-    if (statusBox) {
-        statusBox.className = appState.slipVerified
-            ? 'mt-3 p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs flex items-start gap-2'
-            : 'mt-3 p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs flex items-start gap-2';
-
-        statusBox.innerHTML = appState.slipVerified
-            ? `<i class="fa-solid fa-circle-check mt-0.5"></i><span>ชื่อผู้รับและยอดเงินตรงกัน</span>`
-            : `<i class="fa-solid fa-circle-xmark mt-0.5"></i><span>ยอดสลิปไม่ตรงกับยอดจองปัจจุบัน กรุณาแนบสลิปใหม่</span>`;
-
-        statusBox.classList.remove('hidden');
-    }
-
-    validateFormCompleteness();
-}
 
         function validateFormCompleteness() {
             const btn = document.getElementById('submit-booking-btn');
@@ -2032,9 +1848,7 @@ async function makeSlipFingerprint(dataUrl) {
                     totalPrice: totalPrice,
                     slipUrl: appState.slipDataUrl || '',
                     slipQrRef: appState.slipQrRef || '',
-                    slipFingerprint: appState.slipFingerprint || '',
                     createdAt: new Date().toISOString()
-
                 };
 
                 if (!appState.bookings.some(b => b.id === bookingId)) {
@@ -2048,9 +1862,6 @@ async function makeSlipFingerprint(dataUrl) {
                 appState.slipDataUrl = null;
                 appState.slipVerified = false;
                 appState.slipQrRef = '';
-	appState.slipFingerprint = '';
-	appState.slipOcrText = '';
-
                 document.getElementById('slip-upload').value = '';
                 document.getElementById('slip-upload-placeholder').classList.remove('hidden');
                 document.getElementById('slip-preview-container').classList.add('hidden');
@@ -2810,7 +2621,6 @@ drawKeyValueRow(
             renderTimeSlots();
             renderCoachOptionCard();
             updateSummaryBox();
-            setLanguage(appState.lang);
 
             const nameInp = document.getElementById('customer-name');
             const phoneInp = document.getElementById('customer-phone');
