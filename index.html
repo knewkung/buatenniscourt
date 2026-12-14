@@ -462,7 +462,8 @@
                                     <div class="w-12 h-12 rounded-2xl bg-emerald-100 text-emerald-600 flex items-center justify-center mx-auto mb-2.5 text-xl">
                                         <i class="fa-solid fa-cloud-arrow-up"></i>
                                     </div>
-                                    <p data-i18n="slipChooseBtn" class="text-xs sm:text-sm font-bold text-slate-800">คลิกเพื่อเลือกรูปภาพสลิปธนาคาร</p>
+                                    <p data-i18n="slipChooseBtn" class="text-xs sm:text-sm font-bold text-slate-800">คลิกเพื่อเลือกรูปหลักฐานการชำระเงิน</p>
+<p data-i18n="slipFormatHint" class="text-[11px] text-slate-500 mt-1">รองรับรูปภาพหลักฐานการชำระเงิน ไม่จำเป็นต้องมี QR Code</p>
                                     <p data-i18n="slipFormatHint" class="text-[11px] text-slate-500 mt-1">รองรับไฟล์ JPG, PNG (ต้องเป็นสลิปที่มี QR Code ชัดเจน)</p>
                                 </div>
 
@@ -2811,6 +2812,7 @@ drawKeyValueRow(
             renderTimeSlots();
             renderCoachOptionCard();
             updateSummaryBox();
+            setLanguage(appState.lang);
 
             const nameInp = document.getElementById('customer-name');
             const phoneInp = document.getElementById('customer-phone');
