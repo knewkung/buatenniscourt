@@ -1328,7 +1328,7 @@
     <script type="module">
         import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
         import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
-        import { getFirestore, doc, setDoc, deleteDoc, onSnapshot, collection, query, where } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+        import { getFirestore, doc, getDoc, setDoc, deleteDoc, onSnapshot, collection, query, where } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
 
         const appId = typeof __app_id !== 'undefined' ? __app_id : 'bua-tennis-court';
         const firebaseConfig = typeof __firebase_config !== 'undefined' ? JSON.parse(__firebase_config) : {
@@ -5550,9 +5550,27 @@ window.shareOrSaveAdminReceiptToPhotos = async function() {
             }
         }
 
-        window.openSlipModal = function(bookingId) {
-            const target = adminState.bookings.find(b => b.id === bookingId);
-            const slipSrc = target ? (target.slipUrl || target.slipImage || target.slip || target.paymentSlip || '') : '';
+        window.openSlipModal = async function(bookingId) {
+            let target = adminState.bookings.find(b => b.id === bookingId);
+            let slipSrc = target ? (target.slipUrl || target.slipImage || target.slip || target.paymentSlip || '') : '';
+
+            // ถ้ารูปสลิปยังไม่โหลดมาในเครื่อง ให้ไปดึงเฉพาะใบนี้จากฐานข้อมูลทันที
+            if ((!slipSrc || String(slipSrc).trim().length <= 10) && db && bookingId) {
+                showToast('กำลังโหลดรูปสลิป...', 'info');
+                try {
+                    const snap = await getDoc(doc(db, 'artifacts', appId, 'public', 'data', 'bookings', bookingId));
+                    if (snap.exists()) {
+                        const freshData = snap.data();
+                        slipSrc = freshData.slipUrl || freshData.slipImage || freshData.slip || freshData.paymentSlip || '';
+                        if (target && slipSrc) {
+                            target.slipUrl = slipSrc; // เก็บไว้ในหน่วยความจำ รอบหน้ากดเปิดได้เลยไม่ต้องโหลดซ้ำ
+                        }
+                    }
+                } catch (e) {
+                    console.warn('Fetch slip error:', e);
+                }
+            }
+
             if (!slipSrc || String(slipSrc).trim().length <= 10) {
                 showToast('ไม่พบรูปภาพสลิปสำหรับรายการนี้', 'warning');
                 return;
