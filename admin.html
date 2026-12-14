@@ -5624,17 +5624,33 @@ window.shareOrSaveAdminReceiptToPhotos = async function() {
             isPreloadingSlips = true;
 
             try {
-                const startVal = document.getElementById('bookings-start-date')?.value || getTodayStr();
-                const endVal = document.getElementById('bookings-end-date')?.value || getTodayStr();
+                const startVal = document.getElementById('bookings-start-date')?.value || '';
+                const endVal = document.getElementById('bookings-end-date')?.value || '';
 
-                const targets = adminState.bookings.filter(b => {
-                    const normDate = normalizeBookingDateStr(b.date);
-                    if (startVal && normDate < startVal) return false;
-                    if (endVal && normDate > endVal) return false;
-                    const slipSrc = b.slipUrl || b.slipImage || b.slip || b.paymentSlip || '';
-                    return b.hasSlipFlag && (!slipSrc || String(slipSrc).trim().length <= 10);
-                });
+                // 1. กรองเอาเฉพาะรายการช่วงวันที่กำลังแสดงผล (ถ้ากด "ดูทั้งหมด" จะเอาเฉพาะรายการที่ยังไม่เสร็จสิ้น)
+                const targets = adminState.bookings
+                    .filter(b => {
+                        const normDate = normalizeBookingDateStr(b.date);
+                        if (startVal && normDate < startVal) return false;
+                        if (endVal && normDate > endVal) return false;
+                        if (!startVal && !endVal) {
+                            const info = getBookingPlayStatus({ ...b, date: normDate });
+                            if (info.status === 'completed') return false;
+                        }
+                        const slipSrc = b.slipUrl || b.slipImage || b.slip || b.paymentSlip || '';
+                        return b.hasSlipFlag && (!slipSrc || String(slipSrc).trim().length <= 10);
+                    })
+                    // 2. เรียงลำดับจากวันที่และรอบเวลาที่ใกล้ที่สุด (บนสุดของหน้าจอ) ลงไปล่างสุด
+                    .sort((a, b) => {
+                        const dateA = normalizeBookingDateStr(a.date);
+                        const dateB = normalizeBookingDateStr(b.date);
+                        if (dateA !== dateB) return dateA.localeCompare(dateB);
+                        const minA = getBookingPlayStatus(a).minStart;
+                        const minB = getBookingPlayStatus(b).minStart;
+                        return minA - minB;
+                    });
 
+                // 3. ทยอยโหลดทีละใบจากบนสุดลงล่าง
                 for (const b of targets) {
                     if (firebaseConfig && firebaseConfig.projectId && firebaseConfig.apiKey) {
                         const docUrl = `https://firestore.googleapis.com/v1/projects/${firebaseConfig.projectId}/databases/(default)/documents/artifacts/${appId}/public/data/bookings/${encodeURIComponent(b.id)}?key=${encodeURIComponent(firebaseConfig.apiKey)}`;
