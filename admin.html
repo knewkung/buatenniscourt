@@ -1344,7 +1344,9 @@
         let db = null;
         let auth = null;
         let currentUser = null;
-
+        let hasRealtimeBookingsSnapshot = false;
+        let bookingsRealtimeFailed = false;
+        let restBookingsLoaded = false;
         let revenueChartInstance = null;
         let currentChartPeriod = 'daily';
         const COACH_PRICE_PER_HOUR = 600;
@@ -1680,15 +1682,27 @@
                             if (adminState.isLoggedIn) renderLockedSlotsManager();
                         }
                     }),
-                fetchAllBookingsRestPages(baseUrl, keyParam)
-                    .then(docsArray => {
-                        applyBookingsSnapshotDocs(docsArray);
-                        updateSyncStatusBadge('online', 'ซิงค์เรียลไทม์');
-                    })
-                    .catch(() => {
-                        adminState.isInitialBookingsLoaded = true;
-                        if (adminState.isLoggedIn) renderAdminBookingsList();
-                    })
+fetchAllBookingsRestPages(baseUrl, keyParam)
+    .then(docsArray => {
+        // ถ้า Firestore ส่ง snapshot มาแล้ว ให้ใช้ข้อมูลเรียลไทม์
+        if (hasRealtimeBookingsSnapshot) return;
+
+        // เก็บผล REST ไว้เป็นข้อมูลสำรอง
+        adminState.bookings = docsArray;
+
+        // แสดงผล REST เฉพาะเมื่อ Firestore listener ใช้งานไม่ได้
+        if (bookingsRealtimeFailed) {
+            applyBookingsSnapshotDocs(docsArray);
+        }
+    })
+    .catch(() => {
+        // ถ้า REST และ Firestore ต่างโหลดไม่ได้ ให้หยุดสถานะกำลังโหลด
+        if (bookingsRealtimeFailed && !adminState.isInitialBookingsLoaded) {
+            adminState.isInitialBookingsLoaded = true;
+            adminState.bookings = [];
+            if (adminState.isLoggedIn) renderAdminBookingsList();
+        }
+    })
             ]);
         }
 
@@ -1817,17 +1831,28 @@
                                 }
                             });
                         }
-
-                        applyBookingsSnapshotDocs(docsArray);
+hasRealtimeBookingsSnapshot = true;
+bookingsRealtimeFailed = false;
+applyBookingsSnapshotDocs(docsArray);
                         updateSyncStatusBadge('online', 'ซิงค์เรียลไทม์');
 
                         if (adminState.isLoggedIn) {
                             runAutoSlipCleanup();
                         }
-                    }, (err) => {
-                        console.warn('Bookings realtime listener restricted, using REST sync fallback:', err.message);
-                        updateSyncStatusBadge('online', 'ซิงค์ผ่าน REST API');
-                    });
+                   }, (err) => {
+    bookingsRealtimeFailed = true;
+
+    console.warn(
+        'Bookings realtime listener restricted, using REST sync fallback:',
+        err.message
+    );
+
+    updateSyncStatusBadge('online', 'ซิงค์ผ่าน REST API');
+
+    if (restBookingsLoaded && !adminState.isInitialBookingsLoaded) {
+        applyBookingsSnapshotDocs(adminState.bookings);
+    }
+});
 
                     setInterval(async () => {
                         if (!adminState.isLoggedIn || !firebaseConfig) return;
