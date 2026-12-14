@@ -1530,9 +1530,7 @@
                 const lightList = bookingsArr.map(b => {
                     const copy = { ...b };
                     const rawSlip = copy.slipUrl || copy.slipImage || copy.slip || copy.paymentSlip || '';
-                    if (rawSlip && String(rawSlip).trim().length > 10) {
-                        copy.hasSlipFlag = true;
-                    }
+                    copy.hasSlipFlag = Boolean(rawSlip && String(rawSlip).trim().length > 10);
                     delete copy.slipUrl;
                     delete copy.slipImage;
                     delete copy.slip;
@@ -1615,97 +1613,10 @@
             }
         }
 
-        const sessionSlipMemory = {};
-
-        async function fetchLightBookingsOnly() {
-            if (!firebaseConfig || !firebaseConfig.projectId || !firebaseConfig.apiKey) return;
-
-            const pastDate = new Date();
-            pastDate.setDate(pastDate.getDate() - 60);
-            const minDateStr = pastDate.toISOString().split('T')[0];
-
-            const queryUrl = `https://firestore.googleapis.com/v1/projects/${firebaseConfig.projectId}/databases/(default)/documents/artifacts/${appId}/public/data:runQuery?key=${encodeURIComponent(firebaseConfig.apiKey)}`;
-
-            const bodyPayload = {
-                structuredQuery: {
-                    from: [{ collectionId: 'bookings' }],
-                    where: {
-                        fieldFilter: {
-                            field: { fieldPath: 'date' },
-                            op: 'GREATER_THAN_OR_EQUAL',
-                            value: { stringValue: minDateStr }
-                        }
-                    },
-                    select: {
-                        fields: [
-                            { fieldPath: 'id' },
-                            { fieldPath: 'date' },
-                            { fieldPath: 'court' },
-                            { fieldPath: 'slots' },
-                            { fieldPath: 'slotLabels' },
-                            { fieldPath: 'includeCoach' },
-                            { fieldPath: 'courtPrice' },
-                            { fieldPath: 'coachFee' },
-                            { fieldPath: 'totalPrice' },
-                            { fieldPath: 'customerName' },
-                            { fieldPath: 'customerPhone' },
-                            { fieldPath: 'note' },
-                            { fieldPath: 'createdAt' },
-                            { fieldPath: 'updatedAt' },
-                            { fieldPath: 'createdByAdmin' },
-                            { fieldPath: 'editLogs' },
-                            { fieldPath: 'slipVerified' }
-                        ]
-                    }
-                }
-            };
-
-            try {
-                const res = await fetch(queryUrl, {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify(bodyPayload)
-                });
-                if (!res.ok) return;
-                const rows = await res.json();
-                if (!Array.isArray(rows)) return;
-
-                const lightDocs = rows
-                    .filter(r => r && r.document)
-                    .map(r => {
-                        const parsed = parseFirestoreRestDoc(r.document);
-                        if (parsed) {
-                            parsed.hasSlipFlag = true;
-                            if (sessionSlipMemory[parsed.id]) {
-                                parsed.slipUrl = sessionSlipMemory[parsed.id];
-                            }
-                        }
-                        return parsed;
-                    })
-                    .filter(Boolean);
-
-                if (lightDocs.length > 0 && !hasRealtimeBookingsSnapshot) {
-                    applyBookingsSnapshotDocs(lightDocs);
-                }
-            } catch (e) {
-                console.warn('Fast light bookings fetch skipped:', e);
-            }
-        }
-
         function applyBookingsSnapshotDocs(docsArray) {
-            const mergedDocs = docsArray.map(d => {
-                const rawSlip = d.slipUrl || d.slipImage || d.slip || d.paymentSlip || '';
-                if (rawSlip && String(rawSlip).trim().length > 10) {
-                    sessionSlipMemory[d.id] = rawSlip;
-                    return { ...d, hasSlipFlag: true };
-                } else if (sessionSlipMemory[d.id]) {
-                    return { ...d, slipUrl: sessionSlipMemory[d.id], hasSlipFlag: true };
-                }
-                return d;
-            });
-            adminState.bookings = mergedDocs;
+            adminState.bookings = docsArray;
             adminState.isInitialBookingsLoaded = true;
-            saveBookingsLightCache(mergedDocs);
+            saveBookingsLightCache(docsArray);
 
             if (adminState.isLoggedIn) {
                 renderAdminBookingsList();
@@ -1749,9 +1660,7 @@
             }
             if (restDoc.name) {
                 const parts = restDoc.name.split('/');
-                const docNameId = parts[parts.length - 1];
-                obj._docId = docNameId;
-                if (!obj.id) obj.id = docNameId;
+                obj.id = parts[parts.length - 1];
             }
             return obj;
         }
@@ -1847,9 +1756,6 @@ fetchAllBookingsRestPages(baseUrl, keyParam)
                 db = getFirestore(app);
                 auth = getAuth(app);
 
-                // โหลดรายชื่อจองแบบเบา (ไม่ติดรูปสลิป) ทันทีเพื่อให้หน้าเว็บแสดงผลภายใน 1 วินาที
-                fetchLightBookingsOnly();
-
                 const attachRealtimeListeners = () => {
                     const settingsRef = doc(db, 'artifacts', appId, 'public', 'data', 'settings', 'payment');
                     const scheduleRef = doc(db, 'artifacts', appId, 'public', 'data', 'settings', 'schedule');
@@ -1858,6 +1764,7 @@ fetchAllBookingsRestPages(baseUrl, keyParam)
                     const notifStateRef = doc(db, 'artifacts', appId, 'public', 'data', 'settings', 'admin_notifications');
                     const usersCol = collection(db, 'artifacts', appId, 'public', 'data', 'admin_users');
 
+                    // ดึงเฉพาะรายการจองย้อนหลัง 60 วันล่าสุดจนถึงอนาคต (ไม่โหลดขยะเก่าๆ ให้เครื่องอืด)
                     const pastDate = new Date();
                     pastDate.setDate(pastDate.getDate() - 60);
                     const minDateStr = pastDate.toISOString().split('T')[0];
@@ -1948,8 +1855,7 @@ fetchAllBookingsRestPages(baseUrl, keyParam)
 
                         const docsArray = [];
                         snapshot.forEach((docSnap) => {
-                            const data = docSnap.data();
-                            docsArray.push({ _docId: docSnap.id, id: data.id || docSnap.id, ...data });
+                            docsArray.push({ id: docSnap.id, ...docSnap.data() });
                         });
 
                         if (isFirstBookingsSnapshot) {
@@ -4342,7 +4248,7 @@ if (!searchQuery && !startVal && !endVal) {
             container.innerHTML = annotated.map(({ booking: b, status }) => {
                 const slotText = (b.slotLabels && b.slotLabels.length > 0) ? b.slotLabels.join(', ') : (b.slots || []).join(', ');
                 const slipSrc = b.slipUrl || b.slipImage || b.slip || b.paymentSlip || '';
-                const hasSlip = Boolean((slipSrc && String(slipSrc).trim().length > 10) || b.hasSlipFlag || sessionSlipMemory[b.id]);
+                const hasSlip = Boolean((slipSrc && String(slipSrc).trim().length > 10) || b.hasSlipFlag);
                 const cleanNote = (b.note !== undefined && b.note !== null) ? String(b.note).trim() : '';
                 const hasValidNote = cleanNote !== '' && cleanNote !== '-';
                 const hoursLen = (b.slots && b.slots.length) || 0;
@@ -5645,21 +5551,16 @@ window.shareOrSaveAdminReceiptToPhotos = async function() {
         }
 
         window.openSlipModal = async function(bookingId) {
-            let target = adminState.bookings.find(b => b.id === bookingId || b._docId === bookingId);
-            let slipSrc = target
-                ? (target.slipUrl || target.slipImage || target.slip || target.paymentSlip || sessionSlipMemory[target.id] || '')
-                : (sessionSlipMemory[bookingId] || '');
+            let target = adminState.bookings.find(b => b.id === bookingId);
+            let slipSrc = target ? (target.slipUrl || target.slipImage || target.slip || target.paymentSlip || '') : '';
 
+            // ถ้ารูปสลิปยังไม่โหลดมาในเครื่อง ให้ไปดึงเฉพาะใบนี้ผ่าน REST API ทันที (เร็วและไม่ติดสิทธิ์ SDK)
             if ((!slipSrc || String(slipSrc).trim().length <= 10) && bookingId) {
                 showToast('กำลังโหลดรูปสลิป...', 'info');
-                const docKey = (target && target._docId) ? target._docId : bookingId;
                 try {
                     if (firebaseConfig && firebaseConfig.projectId && firebaseConfig.apiKey) {
-                        const baseDataUrl = `https://firestore.googleapis.com/v1/projects/${firebaseConfig.projectId}/databases/(default)/documents/artifacts/${appId}/public/data`;
-                        const keyParam = `?key=${encodeURIComponent(firebaseConfig.apiKey)}`;
-
-                        // 1) ลองดึงตรงจากชื่อ Document (_docId หรือ bookingId)
-                        const res = await fetch(`${baseDataUrl}/bookings/${encodeURIComponent(docKey)}${keyParam}`, { cache: 'no-store' });
+                        const docUrl = `https://firestore.googleapis.com/v1/projects/${firebaseConfig.projectId}/databases/(default)/documents/artifacts/${appId}/public/data/bookings/${encodeURIComponent(bookingId)}?key=${encodeURIComponent(firebaseConfig.apiKey)}`;
+                        const res = await fetch(docUrl, { cache: 'no-store' });
                         if (res.ok) {
                             const json = await res.json();
                             const freshData = parseFirestoreRestDoc(json);
@@ -5667,57 +5568,19 @@ window.shareOrSaveAdminReceiptToPhotos = async function() {
                                 slipSrc = freshData.slipUrl || freshData.slipImage || freshData.slip || freshData.paymentSlip || '';
                             }
                         }
-
-                        // 2) ถ้าไม่เจอ ลองค้นหาด้วยฟิลด์ id == bookingId เผื่อชื่อ Document เป็นรหัสสุ่ม
-                        if (!slipSrc || String(slipSrc).trim().length <= 10) {
-                            const qRes = await fetch(`${baseDataUrl}:runQuery${keyParam}`, {
-                                method: 'POST',
-                                headers: { 'Content-Type': 'application/json' },
-                                body: JSON.stringify({
-                                    structuredQuery: {
-                                        from: [{ collectionId: 'bookings' }],
-                                        where: {
-                                            fieldFilter: {
-                                                field: { fieldPath: 'id' },
-                                                op: 'EQUAL',
-                                                value: { stringValue: String(bookingId) }
-                                            }
-                                        },
-                                        limit: 1
-                                    }
-                                })
-                            });
-                            if (qRes.ok) {
-                                const rows = await qRes.json();
-                                const foundRow = Array.isArray(rows) ? rows.find(r => r && r.document) : null;
-                                if (foundRow) {
-                                    const freshData = parseFirestoreRestDoc(foundRow.document);
-                                    if (freshData) {
-                                        slipSrc = freshData.slipUrl || freshData.slipImage || freshData.slip || freshData.paymentSlip || '';
-                                    }
-                                }
-                            }
-                        }
                     }
 
-                    // 3) สำรองสุดท้าย: ดึงผ่าน SDK getDoc
+                    // สำรอง: หาก REST API ยังไม่ได้รูป ให้ลองดึงผ่าน SDK getDoc
                     if ((!slipSrc || String(slipSrc).trim().length <= 10) && db) {
-                        const snap = await getDoc(doc(db, 'artifacts', appId, 'public', 'data', 'bookings', docKey));
+                        const snap = await getDoc(doc(db, 'artifacts', appId, 'public', 'data', 'bookings', bookingId));
                         if (snap.exists()) {
                             const freshData = snap.data();
                             slipSrc = freshData.slipUrl || freshData.slipImage || freshData.slip || freshData.paymentSlip || '';
                         }
                     }
 
-                    if (slipSrc && String(slipSrc).trim().length > 10) {
-                        sessionSlipMemory[bookingId] = slipSrc;
-                        if (target) {
-                            target.slipUrl = slipSrc;
-                            target.hasSlipFlag = true;
-                        }
-                    } else if (target) {
-                        target.hasSlipFlag = false;
-                        renderAdminBookingsList();
+                    if (target && slipSrc) {
+                        target.slipUrl = slipSrc; // เก็บไว้ในหน่วยความจำ รอบหน้ากดเปิดได้เลยไม่ต้องโหลดซ้ำ
                     }
                 } catch (e) {
                     console.warn('Fetch slip error:', e);
@@ -5725,7 +5588,7 @@ window.shareOrSaveAdminReceiptToPhotos = async function() {
             }
 
             if (!slipSrc || String(slipSrc).trim().length <= 10) {
-                showToast('รายการนี้ไม่มีการแนบรูปสลิปไว้ในระบบ', 'warning');
+                showToast('ไม่พบรูปภาพสลิปสำหรับรายการนี้', 'warning');
                 return;
             }
 
