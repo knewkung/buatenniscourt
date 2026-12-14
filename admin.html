@@ -1614,9 +1614,25 @@
         }
 
         function applyBookingsSnapshotDocs(docsArray) {
-            adminState.bookings = docsArray;
+            // เก็บสลิปที่โหลดมาไว้ในหน่วยความจำแล้ว ไม่ให้หายตอนข้อมูลอัปเดต
+            const existingSlipMap = new Map();
+            adminState.bookings.forEach(oldB => {
+                const oldSlip = oldB.slipUrl || oldB.slipImage || oldB.slip || oldB.paymentSlip || '';
+                if (oldSlip && String(oldSlip).trim().length > 10) {
+                    existingSlipMap.set(oldB.id, oldSlip);
+                }
+            });
+
+            adminState.bookings = docsArray.map(newB => {
+                const newSlip = newB.slipUrl || newB.slipImage || newB.slip || newB.paymentSlip || '';
+                if ((!newSlip || String(newSlip).trim().length <= 10) && existingSlipMap.has(newB.id)) {
+                    return { ...newB, slipUrl: existingSlipMap.get(newB.id) };
+                }
+                return newB;
+            });
+
             adminState.isInitialBookingsLoaded = true;
-            saveBookingsLightCache(docsArray);
+            saveBookingsLightCache(adminState.bookings);
 
             if (adminState.isLoggedIn) {
                 renderAdminBookingsList();
@@ -5551,6 +5567,17 @@ window.shareOrSaveAdminReceiptToPhotos = async function() {
         async function fetchBookingSlipSafe(bookingId) {
             if (!bookingId) return '';
 
+            // รอให้ระบบ Auth (signInAnonymously) เชื่อมต่อเสร็จก่อนสูงสุด 4 วินาที ป้องกันมือถือ/LINE ดึงก่อนล็อกอินเสร็จ
+            if (auth && !currentUser) {
+                for (let i = 0; i < 20; i++) {
+                    if (auth.currentUser) {
+                        currentUser = auth.currentUser;
+                        break;
+                    }
+                    await new Promise(r => setTimeout(r, 200));
+                }
+            }
+
             // วิธีที่ 1: ดึงผ่าน Firestore SDK (มีสิทธิ์ Auth ครบถ้วน ใช้ได้แน่นอนแม้ตั้งค่า Security Rules เข้มงวด)
             if (db) {
                 try {
@@ -5570,8 +5597,9 @@ window.shareOrSaveAdminReceiptToPhotos = async function() {
                 try {
                     const docUrl = `https://firestore.googleapis.com/v1/projects/${firebaseConfig.projectId}/databases/(default)/documents/artifacts/${appId}/public/data/bookings/${encodeURIComponent(bookingId)}?key=${encodeURIComponent(firebaseConfig.apiKey)}`;
                     const headers = {};
-                    if (currentUser && typeof currentUser.getIdToken === 'function') {
-                        const token = await currentUser.getIdToken();
+                    const activeUser = currentUser || (auth && auth.currentUser);
+                    if (activeUser && typeof activeUser.getIdToken === 'function') {
+                        const token = await activeUser.getIdToken();
                         if (token) headers['Authorization'] = `Bearer ${token}`;
                     }
                     const res = await fetch(docUrl, { cache: 'no-store', headers });
