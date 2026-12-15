@@ -463,7 +463,22 @@
                             <input type="text" id="customer-note" placeholder="เช่น ขอยืมไม้เทนนิส 2 อัน, ลูกเทนนิส 1 กระป๋อง"
                                    class="w-full px-4 py-2.5 rounded-xl border border-slate-300 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-200 outline-none text-sm">
                         </div>
-                    </div>
+
+                        <!-- เพิ่มส่วนเลือกจำนวนคนสำหรับโหมดจอง Buffet -->
+                        <div id="buffet-guest-count-section" class="hidden pt-3 border-t border-slate-100 space-y-3">
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-700 mb-1">
+                                    <i class="fa-solid fa-users text-amber-600 mr-1"></i>
+                                    <span>จำนวนผู้เข้าร่วม Buffet (120 บาท/ท่าน)</span> <span class="text-rose-500">*</span>
+                                </label>
+                                <select id="buffet-player-count" onchange="handleBuffetCountChange()"
+                                        class="w-full px-4 py-2.5 rounded-xl border border-slate-300 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-200 outline-none text-sm font-semibold bg-white cursor-pointer">
+                                    <option value="1">1 ท่าน (เฉพาะผู้จองหลัก)</option>
+                                </select>
+                            </div>
+                            <!-- กล่องสำหรับสร้างช่องกรอกชื่อผู้เล่นคนที่ 2 เป็นต้นไป -->
+                            <div id="buffet-extra-names-container" class="hidden space-y-2.5 bg-amber-50/60 p-3.5 rounded-xl border border-amber-200/80"></div>
+                        </div>
 
                     <div class="bg-white p-5 sm:p-6 rounded-2xl shadow-md border border-emerald-200/80 space-y-5">
                         <div class="flex items-center gap-3 pb-3 border-b border-slate-100">
@@ -913,6 +928,7 @@
             selectedBuffetDate: '',
             selectedCourt: 'Court A',
             selectedBuffetCourt: 'Court B',
+            buffetPlayerCount: 1,
             selectedSlots: [],
             includeCoach: false,
             slipDataUrl: null,
@@ -1171,6 +1187,7 @@
             const checkTab = document.getElementById('customer-check-tab');
             const regularSteps = document.getElementById('regular-booking-steps');
             const buffetSteps = document.getElementById('buffet-booking-steps');
+            const buffetGuestSection = document.getElementById('buffet-guest-count-section');
 
             const bookBtn = document.getElementById('tab-book-btn');
             const buffetBtn = document.getElementById('tab-buffet-btn');
@@ -1195,6 +1212,7 @@
                 bookingContainer?.classList.remove('hidden');
                 regularSteps?.classList.add('hidden');
                 buffetSteps?.classList.remove('hidden');
+                buffetGuestSection?.classList.remove('hidden');
 
                 if (bookBtn) bookBtn.className = inactiveBtnClass;
                 if (buffetBtn) buffetBtn.className = activeBuffetBtnClass;
@@ -1215,6 +1233,7 @@
                 checkTab?.classList.add('hidden');
                 bookingContainer?.classList.remove('hidden');
                 buffetSteps?.classList.add('hidden');
+                buffetGuestSection?.classList.add('hidden');
                 regularSteps?.classList.remove('hidden');
 
                 if (bookBtn) bookBtn.className = activeBtnClass;
@@ -1660,6 +1679,82 @@
             updateSummaryBox();
             reverifySlipAgainstCurrentTotal();
         };
+function syncBuffetPlayerCountOptions() {
+            const selectEl = document.getElementById('buffet-player-count');
+            if (!selectEl) return;
+
+            const buffetDate = appState.selectedBuffetDate;
+            const regs = buffetDate ? getBuffetRegistrationsFor(buffetDate, appState.selectedBuffetCourt) : [];
+            const bookedTotal = regs.reduce((sum, r) => sum + (Number(r.playerCount) || 1), 0);
+            const remaining = Math.max(0, BUFFET_MAX_CAPACITY - bookedTotal);
+            const maxSelectable = Math.max(1, remaining);
+
+            const prevVal = Number(appState.buffetPlayerCount) || 1;
+            const nextVal = Math.min(prevVal, maxSelectable);
+            appState.buffetPlayerCount = nextVal;
+
+            let optsHtml = '';
+            for (let i = 1; i <= maxSelectable; i++) {
+                const label = i === 1
+                    ? (appState.lang === 'en' ? '1 Person (Registrant only)' : '1 ท่าน (เฉพาะผู้จองหลัก)')
+                    : (appState.lang === 'en' ? `${i} People (+${i - 1} guest${i > 2 ? 's' : ''})` : `${i} ท่าน (เพิ่มชื่อผู้เล่นอีก ${i - 1} คน)`);
+                optsHtml += `<option value="${i}" ${i === nextVal ? 'selected' : ''}>${label}</option>`;
+            }
+            selectEl.innerHTML = optsHtml;
+            selectEl.disabled = remaining === 0;
+            renderBuffetExtraNameInputs();
+        }
+
+        window.handleBuffetCountChange = function() {
+            const selectEl = document.getElementById('buffet-player-count');
+            appState.buffetPlayerCount = Math.max(1, parseInt(selectEl?.value || '1', 10));
+            renderBuffetExtraNameInputs();
+            updateSummaryBox();
+            reverifySlipAgainstCurrentTotal();
+        };
+
+        function renderBuffetExtraNameInputs() {
+            const container = document.getElementById('buffet-extra-names-container');
+            if (!container) return;
+
+            const count = Number(appState.buffetPlayerCount) || 1;
+            if (count <= 1) {
+                container.innerHTML = '';
+                container.classList.add('hidden');
+                return;
+            }
+
+            // เก็บค่าเดิมที่พิมพ์ค้างไว้ก่อน re-render
+            const existingValues = [];
+            container.querySelectorAll('.buffet-extra-name-input').forEach(inp => existingValues.push(inp.value));
+
+            container.classList.remove('hidden');
+            let html = `<p class="text-[11px] font-bold text-amber-900"><i class="fa-solid fa-user-plus mr-1 text-amber-600"></i>${appState.lang === 'en' ? 'Additional Player Names' : 'ระบุชื่อ-นามสกุล ผู้เล่นเพิ่มเติม'}</p>`;
+
+            for (let i = 2; i <= count; i++) {
+                const savedVal = existingValues[i - 2] || '';
+                html += `
+                    <div>
+                        <label class="block text-[11px] font-semibold text-slate-700 mb-1">
+                            ${appState.lang === 'en' ? `Player #${i} Name` : `ชื่อ-นามสกุล ผู้เล่นคนที่ ${i}`} <span class="text-rose-500">*</span>
+                        </label>
+                        <input type="text" oninput="validateFormCompleteness()" value="${escapeHtmlSafe(savedVal)}"
+                               placeholder="${appState.lang === 'en' ? `Enter player #${i} full name` : `ระบุชื่อ-นามสกุล ผู้เล่นคนที่ ${i}`}"
+                               class="buffet-extra-name-input w-full px-3.5 py-2 rounded-xl border border-slate-300 bg-white focus:border-emerald-500 focus:ring-2 focus:ring-emerald-200 outline-none text-xs sm:text-sm">
+                    </div>
+                `;
+            }
+            container.innerHTML = html;
+        }
+
+        function getBuffetExtraPlayerNames() {
+            const names = [];
+            document.querySelectorAll('#buffet-extra-names-container .buffet-extra-name-input').forEach(inp => {
+                const v = inp.value.trim();
+                if (v) names.push(v);
+            });
+            return names;
+        }
 
         function escapeHtmlSafe(str) {
             return String(str || '')
@@ -1717,8 +1812,7 @@
             grid.innerHTML = fallbackCourts.map(court => {
                 const cId = court.id || court.name;
                 const regs = buffetDate ? getBuffetRegistrationsFor(buffetDate, cId) : [];
-                const count = regs.length;
-                const isFull = count >= BUFFET_MAX_CAPACITY;
+                const count = regs.reduce((sum, r) => sum + (Number(r.playerCount) || 1), 0);                const isFull = count >= BUFFET_MAX_CAPACITY;
                 const isCourtClosed = court.isOpen === false;
                 const isBlocked = !buffetDate || isBuffetCourtBlockedByRegularOrLock(buffetDate, cId);
                 const isAvailable = Boolean(buffetDate) && !isFull && !isCourtClosed && !isBlocked && !sessionPassed;
@@ -1785,12 +1879,13 @@
                     ? `${formatDisplayDate(buffetDate)} • ${appState.lang === 'en' ? '18:00 - 22:00' : 'เวลา 18.00 - 22.00 น.'}`
                     : (appState.lang === 'en' ? 'No Buffet session scheduled' : 'ยังไม่มีวันที่เปิดลงทะเบียน Buffet');
             }
+const totalJoinedPlayers = activeRegs.reduce((sum, r) => sum + (Number(r.playerCount) || 1), 0);
             if (rosterCountBadge) {
-                const isFull = activeRegs.length >= BUFFET_MAX_CAPACITY;
+                const isFull = totalJoinedPlayers >= BUFFET_MAX_CAPACITY;
                 rosterCountBadge.className = `px-3 py-1 rounded-full font-bold text-xs ${isFull ? 'bg-rose-100 text-rose-700 border border-rose-200' : 'bg-emerald-100 text-emerald-800 border border-emerald-200'}`;
                 rosterCountBadge.textContent = appState.lang === 'en'
-                    ? `${activeRegs.length} / ${BUFFET_MAX_CAPACITY} Players`
-                    : `${activeRegs.length} / ${BUFFET_MAX_CAPACITY} คน`;
+                    ? `${totalJoinedPlayers} / ${BUFFET_MAX_CAPACITY} Players`
+                    : `${totalJoinedPlayers} / ${BUFFET_MAX_CAPACITY} คน`;
             }
 
             if (rosterList) {
@@ -1834,6 +1929,7 @@
                     }).join('');
                 }
             }
+	syncBuffetPlayerCountOptions();
         }
 
         // --- TIME SLOTS SELECTION (REGULAR) ---
@@ -2024,12 +2120,15 @@
             if (isBuffetSessionPassedForDate(buffetDate)) return false;
             if (isBuffetCourtBlockedByRegularOrLock(buffetDate, appState.selectedBuffetCourt)) return false;
             const regs = getBuffetRegistrationsFor(buffetDate, appState.selectedBuffetCourt);
-            return regs.length < BUFFET_MAX_CAPACITY;
+            const totalJoined = regs.reduce((sum, r) => sum + (Number(r.playerCount) || 1), 0);
+            const reqCount = Number(appState.buffetPlayerCount) || 1;
+            return (totalJoined + reqCount) <= BUFFET_MAX_CAPACITY;
         }
 
         function calculateTotalPrice() {
             if (appState.activeBookingMode === 'buffet') {
-                return isSelectedBuffetCourtAvailable() ? BUFFET_PRICE : 0;
+                const reqCount = Number(appState.buffetPlayerCount) || 1;
+                return isSelectedBuffetCourtAvailable() ? (BUFFET_PRICE * reqCount) : 0;
             }
             const courtSum = appState.selectedSlots.reduce((sum, id) => {
                 const slot = window.TIME_SLOTS.find(s => s.id === id);
@@ -2349,10 +2448,26 @@
                 validateFormCompleteness();
                 return;
             }
-            appState.slipVerified = true;
-            if (statusBox) {
-                statusBox.className = 'mt-3 p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs flex items-start gap-2';
-                statusBox.innerHTML = `<i class="fa-solid fa-circle-check text-emerald-600 mt-0.5"></i><span>${appState.lang === 'en' ? `Verified e-Slip • Please ensure transfer amount is ${expectedAmount.toLocaleString()} THB` : `ตรวจสอบสลิปสำเร็จ • กรุณาตรวจสอบยอดโอน ${expectedAmount.toLocaleString()} บาท`}</span>`;
+
+            const { receiverMatched, amountMatched } = checkSlipDetailsAgainstBooking(appState.slipOcrText, expectedAmount);
+            appState.slipReceiverMatched = receiverMatched;
+            appState.slipAmountMatched = amountMatched;
+
+            if (!receiverMatched || !amountMatched) {
+                appState.slipVerified = false;
+                const reasonMsg = !receiverMatched
+                    ? (appState.lang === 'en' ? 'Recipient account name does not match BUA TENNIS COURT.' : 'ชื่อบัญชีผู้รับโอนไม่ตรงกับ BUA TENNIS COURT')
+                    : (appState.lang === 'en' ? `Transfer amount does not match ${expectedAmount.toLocaleString()} THB.` : `ยอดเงินโอนในสลิปไม่ตรงกับยอดชำระ ${expectedAmount.toLocaleString()} บาท`);
+                if (statusBox) {
+                    statusBox.className = 'mt-3 p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs flex items-start gap-2';
+                    statusBox.innerHTML = `<i class="fa-solid fa-circle-xmark text-rose-600 mt-0.5"></i><span>${reasonMsg}</span>`;
+                }
+            } else {
+                appState.slipVerified = true;
+                if (statusBox) {
+                    statusBox.className = 'mt-3 p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs flex items-start gap-2';
+                    statusBox.innerHTML = `<i class="fa-solid fa-circle-check text-emerald-600 mt-0.5"></i><span>${appState.lang === 'en' ? `Verified e-Slip (${expectedAmount.toLocaleString()} THB)` : `ตรวจสอบสลิปสำเร็จ (ยอดเงิน ${expectedAmount.toLocaleString()} บาท ถูกต้อง)`}</span>`;
+                }
             }
             validateFormCompleteness();
         }
@@ -2362,7 +2477,6 @@
             const icon = document.getElementById('submit-btn-icon');
             const hint = document.getElementById('submit-lock-hint');
             if (!btn) return;
-
             const nameVal = (document.getElementById('customer-name')?.value || '').trim();
             const phoneVal = (document.getElementById('customer-phone')?.value || '').replace(/\D/g, '');
             const hasSelection = appState.activeBookingMode === 'buffet'
@@ -2371,8 +2485,10 @@
             const hasValidName = nameVal.length >= 2;
             const hasValidPhone = phoneVal.length >= 9;
             const hasVerifiedSlip = Boolean(appState.slipDataUrl && appState.slipVerified);
-
-            const isReady = hasSelection && hasValidName && hasValidPhone && hasVerifiedSlip;
+const reqCount = Number(appState.buffetPlayerCount) || 1;
+            const extraNames = getBuffetExtraPlayerNames();
+            const hasValidBuffetNames = appState.activeBookingMode !== 'buffet' || (extraNames.length === reqCount - 1);
+            const isReady = hasSelection && hasValidName && hasValidPhone && hasValidBuffetNames && hasVerifiedSlip;
 
             if (isReady) {
                 btn.disabled = false;
@@ -2401,20 +2517,26 @@
             const modal = document.getElementById('recheck-modal');
             const box = document.getElementById('recheck-details-box');
             if (!modal || !box) return;
-
             const t = I18N[appState.lang];
             const nameVal = document.getElementById('customer-name').value.trim();
             const phoneVal = document.getElementById('customer-phone').value.trim();
             const noteVal = document.getElementById('customer-note').value.trim();
             const total = calculateTotalPrice();
 
-            if (appState.activeBookingMode === 'buffet') {
+           if (appState.activeBookingMode === 'buffet') {
+                const reqCount = Number(appState.buffetPlayerCount) || 1;
+                const extraNames = getBuffetExtraPlayerNames();
+                const extraNamesHtml = extraNames.length > 0
+                    ? `<div class="flex justify-between items-start gap-4"><span class="text-slate-500 shrink-0">${appState.lang === 'en' ? 'Extra Players:' : 'ผู้เล่นเพิ่มเติม:'}</span><span class="font-semibold text-slate-800 text-right">${extraNames.map((n, idx) => `${idx + 2}. ${escapeHtmlSafe(n)}`).join('<br>')}</span></div>`
+                    : '';
+
                 box.innerHTML = `
-                    <div class="flex justify-between"><span class="text-slate-500">${appState.lang === 'en' ? 'Booking Type:' : 'ประเภทการจอง:'}</span><span class="font-bold text-amber-700">Buffet (120 ${t.baht})</span></div>
+                    <div class="flex justify-between"><span class="text-slate-500">${appState.lang === 'en' ? 'Booking Type:' : 'ประเภทการจอง:'}</span><span class="font-bold text-amber-700">Buffet (${reqCount} ${appState.lang === 'en' ? 'person(s)' : 'ท่าน'})</span></div>
                     <div class="flex justify-between"><span class="text-slate-500">${appState.lang === 'en' ? 'Court:' : 'สนาม:'}</span><span class="font-bold text-slate-900">${getCourtDisplayName(appState.selectedBuffetCourt)}</span></div>
                     <div class="flex justify-between"><span class="text-slate-500">${appState.lang === 'en' ? 'Date:' : 'วันที่:'}</span><span class="font-bold text-slate-900">${formatDisplayDate(appState.selectedBuffetDate)}</span></div>
                     <div class="flex justify-between"><span class="text-slate-500">${appState.lang === 'en' ? 'Time:' : 'รอบเวลา:'}</span><span class="font-bold text-emerald-700">${appState.lang === 'en' ? '18:00 - 22:00' : '18.00 - 22.00 น.'}</span></div>
-                    <div class="border-t border-slate-200 pt-2 flex justify-between"><span class="text-slate-500">${appState.lang === 'en' ? 'Name:' : 'ผู้จอง:'}</span><span class="font-semibold text-slate-900">${escapeHtmlSafe(nameVal)}</span></div>
+                    <div class="border-t border-slate-200 pt-2 flex justify-between"><span class="text-slate-500">${appState.lang === 'en' ? 'Main Booker:' : 'ผู้จองหลัก:'}</span><span class="font-semibold text-slate-900">${escapeHtmlSafe(nameVal)}</span></div>
+                    ${extraNamesHtml}
                     <div class="flex justify-between"><span class="text-slate-500">${appState.lang === 'en' ? 'Phone:' : 'เบอร์โทร:'}</span><span class="font-mono font-semibold text-slate-900">${escapeHtmlSafe(phoneVal)}</span></div>
                     ${noteVal ? `<div class="flex justify-between"><span class="text-slate-500">${appState.lang === 'en' ? 'Note:' : 'หมายเหตุ:'}</span><span class="text-slate-700">${escapeHtmlSafe(noteVal)}</span></div>` : ''}
                     <div class="border-t border-slate-200 pt-2 flex justify-between items-center"><span class="font-bold text-slate-800">${t.totalAmountLabel}</span><span class="font-bold text-lg text-emerald-700">${total.toLocaleString()} ${t.baht}</span></div>
@@ -2467,6 +2589,10 @@
                         return;
                     }
 
+                    const reqCount = Number(appState.buffetPlayerCount) || 1;
+                    const extraNames = getBuffetExtraPlayerNames();
+                    const allPlayerNames = [nameVal, ...extraNames];
+
                     bookingId = 'BUF-' + Date.now().toString().slice(-6) + Math.floor(10 + Math.random() * 90);
                     bookingRecord = {
                         id: bookingId,
@@ -2477,10 +2603,12 @@
                         slotLabels: [BUFFET_TIME_LABEL_TH],
                         includeCoach: false,
                         coachFee: 0,
-                        customerName: nameVal,
+                        playerCount: reqCount,
+                        playerNames: allPlayerNames,
+                        customerName: reqCount > 1 ? `${nameVal} (+${reqCount - 1} ท่าน: ${extraNames.join(', ')})` : nameVal,
                         customerPhone: phoneVal,
                         note: noteVal,
-                        totalPrice: BUFFET_PRICE,
+                        totalPrice: BUFFET_PRICE * reqCount,
                         slipUrl: appState.slipDataUrl || '',
                         slipQrRef: appState.slipQrRef || '',
                         createdAt: new Date().toISOString()
@@ -2555,9 +2683,11 @@
 
                 appState.selectedSlots = [];
                 appState.includeCoach = false;
+                appState.buffetPlayerCount = 1;
                 appState.slipDataUrl = null;
                 appState.slipVerified = false;
                 appState.slipQrRef = '';
+                appState.slipOcrText = '';
                 document.getElementById('slip-upload').value = '';
                 document.getElementById('slip-upload-placeholder').classList.remove('hidden');
                 document.getElementById('slip-preview-container').classList.add('hidden');
