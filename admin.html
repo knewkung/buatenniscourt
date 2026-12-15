@@ -1628,6 +1628,9 @@
         }
 
         function applyBookingsSnapshotDocs(docsArray) {
+            // กรองรายการที่แอดมินเพิ่งกดลบออกไป เพื่อไม่ให้เด้งกลับมาซ้ำ
+            const cleanDocs = docsArray.filter(d => !recentlyDeletedBookingIds.has(d.id));
+
             // เก็บสลิปที่โหลดมาไว้ในหน่วยความจำแล้ว ไม่ให้หายตอนข้อมูลอัปเดต
             const existingSlipMap = new Map();
             adminState.bookings.forEach(oldB => {
@@ -1637,7 +1640,7 @@
                 }
             });
 
-            adminState.bookings = docsArray.map(newB => {
+            adminState.bookings = cleanDocs.map(newB => {
                 const newSlip = newB.slipUrl || newB.slipImage || newB.slip || newB.paymentSlip || '';
                 if ((!newSlip || String(newSlip).trim().length <= 10) && existingSlipMap.has(newB.id)) {
                     return { ...newB, slipUrl: existingSlipMap.get(newB.id) };
@@ -5589,6 +5592,9 @@ window.shareOrSaveAdminReceiptToPhotos = async function() {
             );
         };
 
+        // เก็บรายการ ID ที่แอดมินสั่งลบไว้ชั่วคราว ป้องกันระบบซิงค์ดึงกลับมาซ้ำระหว่างรอฐานข้อมูลอัปเดต
+        const recentlyDeletedBookingIds = new Set();
+
         window.deleteAdminBooking = function(bookingId) {
             if (!isCurrentUserAdmin()) {
                 showToast('สิทธิ์ Manager สามารถดูข้อมูลได้อย่างเดียว ไม่สามารถลบได้', 'warning');
@@ -5601,19 +5607,51 @@ window.shareOrSaveAdminReceiptToPhotos = async function() {
                 'ยืนยันการลบรายการจอง',
                 `คุณต้องการลบรายการจอง "${bookingId}" ของคุณ ${target.customerName} ออกจากระบบใช่หรือไม่? (ช่วงเวลาจะกลับมาว่างให้จองใหม่ได้ทันที)`,
                 async () => {
-                    if (db && currentUser) {
+                    // 1. ลบออกจากหน้าจอและแคชทันที (Optimistic UI)
+                    recentlyDeletedBookingIds.add(bookingId);
+                    adminState.bookings = adminState.bookings.filter(b => b.id !== bookingId);
+                    saveBookingsLightCache(adminState.bookings);
+                    renderAdminBookingsList();
+                    renderAdminNotificationsList();
+                    renderAdminStatsAndCharts();
+
+                    let deletedSuccess = false;
+
+                    // 2. ลบผ่าน Firestore SDK
+                    if (db) {
                         try {
                             await deleteDoc(doc(db, 'artifacts', appId, 'public', 'data', 'bookings', bookingId));
-                            showToast(`ลบรายการจอง ${bookingId} เรียบร้อยแล้ว`, 'info');
+                            deletedSuccess = true;
                         } catch (err) {
-                            console.error('Delete booking error:', err);
-                            showToast('เกิดข้อผิดพลาดในการลบรายการจอง', 'error');
+                            console.warn('SDK deleteDoc failed, trying REST API:', err);
                         }
+                    }
+
+                    // 3. ระบบสำรอง: ลบผ่าน Firestore REST API ทันทีหาก SDK ติดสิทธิ์หรือยังไม่พร้อม
+                    if (!deletedSuccess && firebaseConfig && firebaseConfig.projectId && firebaseConfig.apiKey) {
+                        try {
+                            const docUrl = `https://firestore.googleapis.com/v1/projects/${firebaseConfig.projectId}/databases/(default)/documents/artifacts/${appId}/public/data/bookings/${encodeURIComponent(bookingId)}?key=${encodeURIComponent(firebaseConfig.apiKey)}`;
+                            const headers = {};
+                            const activeUser = currentUser || (auth && auth.currentUser);
+                            if (activeUser && typeof activeUser.getIdToken === 'function') {
+                                const token = await activeUser.getIdToken();
+                                if (token) headers['Authorization'] = `Bearer ${token}`;
+                            }
+                            const res = await fetch(docUrl, { method: 'DELETE', headers });
+                            if (res.ok || res.status === 404) {
+                                deletedSuccess = true;
+                            }
+                        } catch (restErr) {
+                            console.error('REST delete failed:', restErr);
+                        }
+                    }
+
+                    if (deletedSuccess) {
+                        showToast(`ลบรายการจอง ${bookingId} เรียบร้อยแล้ว`, 'success');
+                        setTimeout(() => recentlyDeletedBookingIds.delete(bookingId), 15000);
                     } else {
-                        adminState.bookings = adminState.bookings.filter(b => b.id !== bookingId);
-                        renderAdminBookingsList();
-                        renderAdminStatsAndCharts();
-                        showToast(`ลบรายการจอง ${bookingId} เรียบร้อยแล้ว`, 'info');
+                        recentlyDeletedBookingIds.delete(bookingId);
+                        showToast('เกิดข้อผิดพลาดในการลบข้อมูลจากฐานข้อมูล กรุณาลองใหม่อีกครั้ง', 'error');
                     }
                 }
             );
