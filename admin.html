@@ -4270,7 +4270,16 @@ if (!searchQuery && !startVal && !endVal) {
                 const coachFeeAmt = Number(b.coachFee || (hoursLen * COACH_PRICE_PER_HOUR));
                 const editLogs = Array.isArray(b.editLogs) ? b.editLogs : [];
 
-                let cardStyle = 'bg-emerald-50/40 border-emerald-200/80';
+                // ตรวจสอบว่าเป็นรายการจอง Buffet หรือไม่
+                const isBuffetBooking =
+                    cleanNote.toLowerCase().includes('buffet') ||
+                    String(b.customerName || '').toLowerCase().includes('buffet') ||
+                    slotText.toLowerCase().includes('buffet');
+
+                let cardStyle = isBuffetBooking
+                    ? 'bg-orange-100/75 border-amber-700/40 shadow-2xs'
+                    : 'bg-emerald-50/40 border-emerald-200/80';
+
                 let statusBadge = `
                     <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-100 text-emerald-800 border border-emerald-200">
                         <i class="fa-regular fa-clock"></i> รอใช้สนาม
@@ -4278,7 +4287,9 @@ if (!searchQuery && !startVal && !endVal) {
                 `;
 
                 if (status === 'in-progress') {
-                    cardStyle = 'bg-sky-50/70 border-sky-300 shadow-xs';
+                    cardStyle = isBuffetBooking
+                        ? 'bg-orange-100/90 border-amber-700/60 shadow-xs'
+                        : 'bg-sky-50/70 border-sky-300 shadow-xs';
                     statusBadge = `
                         <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-sky-100 text-sky-800 border border-sky-300">
                             <span class="w-2 h-2 rounded-full bg-sky-500 animate-ping"></span> กำลังใช้สนาม
