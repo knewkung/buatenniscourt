@@ -2902,10 +2902,30 @@ const totalJoinedPlayers = activeRegs.reduce((sum, r) => sum + (Number(r.playerC
             const slotsArr = isBuffet
                 ? [appState.lang === 'en' ? BUFFET_TIME_LABEL_EN : BUFFET_TIME_LABEL_TH]
                 : ((booking.slotLabels && booking.slotLabels.length > 0) ? booking.slotLabels : (booking.slots || []));
+
+            // ดึงรายชื่อผู้เล่นทั้งหมดกรณีจอง Buffet หลายคน
+            let buffetPlayersList = [];
+            if (isBuffet) {
+                if (Array.isArray(booking.playerNames) && booking.playerNames.length > 0) {
+                    buffetPlayersList = booking.playerNames.map(n => String(n || '').trim()).filter(Boolean);
+                } else {
+                    const rawName = String(booking.customerName || '').trim();
+                    const multiMatch = rawName.match(/^(.+?)\s*\(\+\d+\s*ท่าน:\s*(.+)\)$/);
+                    if (multiMatch) {
+                        buffetPlayersList = [
+                            multiMatch[1].trim(),
+                            ...multiMatch[2].split(',').map(n => n.trim()).filter(Boolean)
+                        ];
+                    } else if (rawName) {
+                        buffetPlayersList = [rawName];
+                    }
+                }
+            }
+
             const hasNote = Boolean(booking.note && String(booking.note).trim() !== '' && String(booking.note).trim() !== '-');
             const extraRowsCount = (booking.includeCoach ? 1 : 0) + (hasNote ? 1 : 0);
-            const h = 980 + Math.max(0, slotsArr.length - 1) * 38 + extraRowsCount * 48;
-
+            const extraPlayerLines = buffetPlayersList.length > 1 ? buffetPlayersList.length : 0;
+            const h = 980 + Math.max(0, slotsArr.length - 1) * 38 + extraRowsCount * 48 + extraPlayerLines * 36;
             canvas.width = w * scale;
             canvas.height = h * scale;
             const ctx = canvas.getContext('2d');
@@ -3001,7 +3021,26 @@ const totalJoinedPlayers = activeRegs.reduce((sum, r) => sum + (Number(r.playerC
                 y += rowGap;
             };
 
-            drawKeyValueRow('ชื่อผู้จอง (Customer):', booking.customerName || '-');
+            if (isBuffet && buffetPlayersList.length > 1) {
+                ctx.textAlign = 'left';
+                ctx.fillStyle = '#475569';
+                ctx.font = '19px Prompt, sans-serif';
+                ctx.fillText('ชื่อผู้จอง (Customer):', leftX, y);
+                y += 34;
+
+                ctx.fillStyle = '#0f172a';
+                ctx.font = 'bold 20px Prompt, sans-serif';
+                buffetPlayersList.forEach((pName, idx) => {
+                    ctx.fillText(`${idx + 1}. ${pName}`, leftX + 16, y);
+                    y += 34;
+                });
+                y += 16;
+            } else {
+                const singleDisplayName = (isBuffet && buffetPlayersList.length === 1)
+                    ? buffetPlayersList[0]
+                    : (booking.customerName || '-');
+                drawKeyValueRow('ชื่อผู้จอง (Customer):', singleDisplayName);
+            }
             drawKeyValueRow('เบอร์โทร (Phone):', booking.customerPhone || '-');
             drawKeyValueRow('สนาม (Court):', isBuffet ? `${booking.court || '-'} (Buffet)` : (booking.court || '-'), '#065f46');
             drawKeyValueRow(
