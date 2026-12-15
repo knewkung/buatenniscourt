@@ -1756,14 +1756,8 @@
                     }),
 fetchAllBookingsRestPages(baseUrl, keyParam)
     .then(docsArray => {
-        // ถ้า Firestore ส่ง snapshot มาแล้ว ให้ใช้ข้อมูลเรียลไทม์
-        if (hasRealtimeBookingsSnapshot) return;
-
-        // เก็บผล REST ไว้เป็นข้อมูลสำรอง
-        adminState.bookings = docsArray;
-
-        // แสดงผล REST เฉพาะเมื่อ Firestore listener ใช้งานไม่ได้
-        if (bookingsRealtimeFailed) {
+        if (Array.isArray(docsArray)) {
+            docsArray.forEach(d => notifState.knownBookingIds.add(d.id));
             applyBookingsSnapshotDocs(docsArray);
         }
     })
@@ -1871,6 +1865,35 @@ fetchAllBookingsRestPages(baseUrl, keyParam)
                             if (adminState.isLoggedIn) renderSystemUsersList();
                         }
                     }, (err) => console.warn('Users sync warning:', err));
+// ระบบซิงค์เร็วทุก 5 วินาที และทันทีที่เปิดหน้าจอ (แก้ปัญหา onSnapshot ดีเลย์เป็นนาที)
+                    let fastSyncTimer = null;
+                    const triggerFastBookingsRefresh = async () => {
+                        if (!adminState.isLoggedIn || document.hidden) return;
+                        try {
+                            const baseUrl = `https://firestore.googleapis.com/v1/projects/${firebaseConfig.projectId}/databases/(default)/documents/artifacts/${appId}/public/data`;
+                            const keyParam = `?key=${encodeURIComponent(firebaseConfig.apiKey)}`;
+                            const freshDocs = await fetchAllBookingsRestPages(baseUrl, keyParam);
+                            if (Array.isArray(freshDocs) && freshDocs.length > 0) {
+                                freshDocs.forEach(d => {
+                                    if (!notifState.knownBookingIds.has(d.id)) {
+                                        notifState.knownBookingIds.add(d.id);
+                                        if (!notifState.shownPopupIds.has(d.id) && !d.createdByAdmin) {
+                                            notifState.shownPopupIds.add(d.id);
+                                            triggerNewBookingNotification(d);
+                                        }
+                                    }
+                                });
+                                applyBookingsSnapshotDocs(freshDocs);
+                            }
+                        } catch (e) {}
+                    };
+
+                    if (!fastSyncTimer) {
+                        fastSyncTimer = setInterval(triggerFastBookingsRefresh, 5000);
+                    }
+                    document.addEventListener('visibilitychange', () => {
+                        if (!document.hidden) triggerFastBookingsRefresh();
+                    });
 
                     let isFirstBookingsSnapshot = true;
                     onSnapshot(bookingsCol, (snapshot) => {
@@ -4754,6 +4777,12 @@ fetchAllBookingsRestPages(baseUrl, keyParam)
                     notifState.readBookingIds.add(newBookingId);
                     saveOnlyReadIds();
 
+                    // อัปเดตหน้าจอทันที (Optimistic UI) ไม่ต้องรอฐานข้อมูลซิงค์กลับ
+                    adminState.bookings.unshift(newBookingDoc);
+                    saveBookingsLightCache(adminState.bookings);
+                    renderAdminBookingsList();
+                    renderAdminStatsAndCharts();
+
                     if (db && currentUser) {
                         try {
                             await setDoc(doc(db, 'artifacts', appId, 'public', 'data', 'bookings', newBookingId), newBookingDoc);
@@ -4764,9 +4793,6 @@ fetchAllBookingsRestPages(baseUrl, keyParam)
                             return;
                         }
                     } else {
-                        adminState.bookings.unshift(newBookingDoc);
-                        renderAdminBookingsList();
-                        renderAdminStatsAndCharts();
                         showToast(`เพิ่มผู้จอง "${customerName}" (จำลอง) เรียบร้อยแล้ว`, 'success');
                     }
 
