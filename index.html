@@ -2282,26 +2282,14 @@ const totalJoinedPlayers = activeRegs.reduce((sum, r) => sum + (Number(r.playerC
             if (!qrRaw || typeof qrRaw !== 'string') return null;
             const cleanQr = qrRaw.trim();
 
-            const miniSlipMatch = cleanQr.match(/0006(\d{3})01(\d{2})([A-Za-z0-9\-_]+)/);
-            if (miniSlipMatch) {
-                const bankCode = miniSlipMatch[1];
-                const refLen = parseInt(miniSlipMatch[2], 10);
-                const extractedRef = miniSlipMatch[3].slice(0, refLen);
-                const safeRefId = extractedRef.length >= 10 ? extractedRef : `QR-${hashQrString(cleanQr)}`;
-                return {
-                    bankCode,
-                    bankName: BANK_NAMES[bankCode] || `ธนาคารรหัส ${bankCode}`,
-                    refId: safeRefId
-                };
-            }
-
             const bankCodeRegex = /0006(\d{3})/;
-            if (cleanQr.startsWith('00') && cleanQr.length >= 25 && (cleanQr.includes('5102TH') || bankCodeRegex.test(cleanQr))) {
-                const bMatch = cleanQr.match(bankCodeRegex);
-                const bankCode = bMatch ? bMatch[1] : '';
+            const bMatch = cleanQr.match(bankCodeRegex);
+            const bankCode = bMatch ? bMatch[1] : '';
+
+            if (cleanQr.startsWith('00') && cleanQr.length >= 25 && (cleanQr.includes('5102TH') || Boolean(bMatch))) {
                 return {
                     bankCode,
-                    bankName: BANK_NAMES[bankCode] || 'ธนาคารพาณิชย์ไทย',
+                    bankName: BANK_NAMES[bankCode] || (bankCode ? `ธนาคารรหัส ${bankCode}` : 'ธนาคารพาณิชย์ไทย'),
                     refId: `QR-${hashQrString(cleanQr)}`
                 };
             }
