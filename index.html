@@ -479,6 +479,7 @@
                             <!-- กล่องสำหรับสร้างช่องกรอกชื่อผู้เล่นคนที่ 2 เป็นต้นไป -->
                             <div id="buffet-extra-names-container" class="hidden space-y-2.5 bg-amber-50/60 p-3.5 rounded-xl border border-amber-200/80"></div>
                         </div>
+                    </div>
 
                     <div class="bg-white p-5 sm:p-6 rounded-2xl shadow-md border border-emerald-200/80 space-y-5">
                         <div class="flex items-center gap-3 pb-3 border-b border-slate-100">
@@ -2415,6 +2416,7 @@ const totalJoinedPlayers = activeRegs.reduce((sum, r) => sum + (Number(r.playerC
                 appState.slipDataUrl = compressedSlip;
                 appState.slipQrRef = parsedSlip.refId;
                 appState.slipBankName = parsedSlip.bankName;
+                appState.slipOcrText = ocrText;
                 appState.slipReceiverMatched = receiverMatched;
                 appState.slipAmountMatched = amountMatched;
 
@@ -2485,7 +2487,7 @@ const totalJoinedPlayers = activeRegs.reduce((sum, r) => sum + (Number(r.playerC
             const hasValidName = nameVal.length >= 2;
             const hasValidPhone = phoneVal.length >= 9;
             const hasVerifiedSlip = Boolean(appState.slipDataUrl && appState.slipVerified);
-const reqCount = Number(appState.buffetPlayerCount) || 1;
+            const reqCount = Number(appState.buffetPlayerCount) || 1;
             const extraNames = getBuffetExtraPlayerNames();
             const hasValidBuffetNames = appState.activeBookingMode !== 'buffet' || (extraNames.length === reqCount - 1);
             const isReady = hasSelection && hasValidName && hasValidPhone && hasValidBuffetNames && hasVerifiedSlip;
@@ -2501,10 +2503,11 @@ const reqCount = Number(appState.buffetPlayerCount) || 1;
                 if (icon) icon.className = 'fa-solid fa-lock';
                 if (hint) {
                     hint.classList.remove('hidden');
+                    const currentTotalText = calculateTotalPrice().toLocaleString();
                     hint.textContent = appState.activeBookingMode === 'buffet'
                         ? (appState.lang === 'en'
-                            ? '* Please select an open Buffet date & court (B or C), enter your details, and upload a valid 120 THB slip to unlock confirmation.'
-                            : '* กรุณาเลือกวันที่เปิดรอบ Buffet และสนาม (B หรือ C) ที่ว่าง กรอกข้อมูลผู้จอง และแนบสลิปยอด 120 บาทที่ถูกต้องเพื่อปลดล็อกปุ่มยืนยัน')
+                            ? `* Please select an open Buffet date & court (B or C), enter all player details, and upload a valid ${currentTotalText} THB slip to unlock confirmation.`
+                            : `* กรุณาเลือกวันที่เปิดรอบ Buffet และสนาม (B หรือ C) ที่ว่าง กรอกข้อมูลผู้เข้าร่วมให้ครบ และแนบสลิปยอด ${currentTotalText} บาทที่ถูกต้องเพื่อปลดล็อกปุ่มยืนยัน`)
                         : (appState.lang === 'en'
                             ? '* Please select time slots, enter your details, and upload a valid transfer slip to unlock confirmation.'
                             : '* กรุณาเลือกรอบเวลา กรอกข้อมูลผู้จอง และแนบสลิปที่บัญชีผู้รับและยอดเงินถูกต้องเพื่อปลดล็อกปุ่มยืนยัน');
