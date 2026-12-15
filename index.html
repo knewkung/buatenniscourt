@@ -14,7 +14,7 @@
             };
             const baseUrl = `https://firestore.googleapis.com/v1/projects/${cfg.projectId}/databases/(default)/documents/artifacts/${appId}/public/data`;
             const keyParam = `?key=${encodeURIComponent(cfg.apiKey)}`;
-            const bookingFields = ['id', 'bookingType', 'date', 'court', 'slots', 'slotLabels', 'includeCoach', 'coachFee', 'customerName', 'customerPhone', 'note', 'totalPrice', 'slipQrRef', 'createdAt']
+            const bookingFields = ['id', 'bookingType', 'date', 'court', 'slots', 'slotLabels', 'includeCoach', 'coachFee', 'playerCount', 'playerNames', 'customerName', 'customerPhone', 'note', 'totalPrice', 'slipQrRef', 'createdAt']
                 .map(f => `mask.fieldPaths=${f}`).join('&');
             const safeFetch = (url) => fetch(url, { cache: 'no-store' }).then(r => r.ok ? r.json() : null).catch(() => null);
             return Promise.all([
@@ -1905,30 +1905,58 @@ const totalJoinedPlayers = activeRegs.reduce((sum, r) => sum + (Number(r.playerC
                         </div>
                     `;
                 } else {
-                    rosterList.innerHTML = activeRegs.map((reg, index) => {
-                        const maskedPhone = maskPhoneForPublicRoster(reg.customerPhone);
-                        const noteClean = String(reg.note || '').trim();
-                        return `
-                            <div class="flex items-center justify-between gap-3 p-3 rounded-xl bg-slate-50 border border-slate-200/80">
-                                <div class="flex items-center gap-3 min-w-0">
-                                    <span class="w-7 h-7 rounded-full bg-emerald-600 text-white font-bold text-xs flex items-center justify-center shrink-0">
-                                        ${index + 1}
-                                    </span>
-                                    <div class="min-w-0">
-                                        <p class="font-bold text-xs sm:text-sm text-slate-900 truncate">${escapeHtmlSafe(reg.customerName)}</p>
-                                        ${maskedPhone ? `<p class="text-[11px] font-mono text-slate-500">${maskedPhone}</p>` : ''}
-                                    </div>
-                                </div>
-                                <div class="flex items-center gap-2 shrink-0">
-                                    ${noteClean ? `<span class="hidden sm:inline-block max-w-[140px] truncate px-2 py-0.5 rounded-md bg-white border border-slate-200 text-[10px] text-slate-600">${escapeHtmlSafe(noteClean)}</span>` : ''}
-                                    <span class="px-2.5 py-1 rounded-lg bg-emerald-100 text-emerald-800 font-bold text-[11px]">
-                                        <i class="fa-solid fa-circle-check mr-1"></i>${appState.lang === 'en' ? 'Confirmed' : 'ลงทะเบียนแล้ว'}
-                                    </span>
-                                </div>
-                            </div>
-                        `;
-                    }).join('');
-                }
+               // แตกชื่อผู้เล่นทุกคนในแต่ละการจองออกมาเป็นรายคนตามลำดับ
+               const individualPlayers = [];
+               activeRegs.forEach(reg => {
+                   const noteClean = String(reg.note || '').trim();
+                   const maskedPhone = maskPhoneForPublicRoster(reg.customerPhone);
+                   let names = [];
+
+                   if (Array.isArray(reg.playerNames) && reg.playerNames.length > 0) {
+                       names = reg.playerNames.map(n => String(n || '').trim()).filter(Boolean);
+                   } else {
+                       // รองรับข้อมูลเก่าที่เก็บชื่อรวมไว้ในรูปแบบ "ชื่อหลัก (+X ท่าน: ชื่อ2, ชื่อ3)"
+                       const rawName = String(reg.customerName || '').trim();
+                       const multiMatch = rawName.match(/^(.+?)\s*\(\+\d+\s*ท่าน:\s*(.+)\)$/);
+                       if (multiMatch) {
+                           names = [
+                               multiMatch[1].trim(),
+                               ...multiMatch[2].split(',').map(n => n.trim()).filter(Boolean)
+                           ];
+                       } else if (rawName) {
+                           names = [rawName];
+                       }
+                   }
+
+                   names.forEach((playerName, pIdx) => {
+                       individualPlayers.push({
+                           name: playerName,
+                           phone: pIdx === 0 ? maskedPhone : '',
+                           note: pIdx === 0 ? noteClean : ''
+                       });
+                   });
+               });
+
+               rosterList.innerHTML = individualPlayers.map((player, index) => `
+                   <div class="flex items-center justify-between gap-3 p-3 rounded-xl bg-slate-50 border border-slate-200/80">
+                       <div class="flex items-center gap-3 min-w-0">
+                           <span class="w-7 h-7 rounded-full bg-emerald-600 text-white font-bold text-xs flex items-center justify-center shrink-0">
+                               ${index + 1}
+                           </span>
+                           <div class="min-w-0">
+                               <p class="font-bold text-xs sm:text-sm text-slate-900 truncate">${escapeHtmlSafe(player.name)}</p>
+                               ${player.phone ? `<p class="text-[11px] font-mono text-slate-500">${player.phone}</p>` : ''}
+                           </div>
+                       </div>
+                       <div class="flex items-center gap-2 shrink-0">
+                           ${player.note ? `<span class="hidden sm:inline-block max-w-[140px] truncate px-2 py-0.5 rounded-md bg-white border border-slate-200 text-[10px] text-slate-600">${escapeHtmlSafe(player.note)}</span>` : ''}
+                           <span class="px-2.5 py-1 rounded-lg bg-emerald-100 text-emerald-800 font-bold text-[11px]">
+                               <i class="fa-solid fa-circle-check mr-1"></i>${appState.lang === 'en' ? 'Confirmed' : 'ลงทะเบียนแล้ว'}
+                           </span>
+                       </div>
+                   </div>
+               `).join('');
+           }
             }
 	syncBuffetPlayerCountOptions();
         }
