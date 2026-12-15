@@ -2398,6 +2398,9 @@ fetchAllBookingsRestPages(baseUrl, keyParam)
             renderCourtsEditor();
             renderLockedSlotsManager();
             restoreAdminSession();
+            fastRestBootstrapFetch().then(() => {
+                if (adminState.isLoggedIn) preloadVisibleSlipsInBackground();
+            });
             startAdminCloudSync();
             document.addEventListener('click', function(e) {
                 const bStartWrapper = document.getElementById('bookings-start-picker-wrapper');
@@ -5563,36 +5566,11 @@ window.shareOrSaveAdminReceiptToPhotos = async function() {
             }
         }
 
-        // ฟังก์ชันกลางสำหรับดึงรูปสลิปจากฐานข้อมูล (แนบ Token ยืนยันตัวตน + ระบบสำรอง)
+        // ฟังก์ชันกลางสำหรับดึงรูปสลิปจากฐานข้อมูล (ดึงผ่าน REST API ทันทีไม่ต้องรอ Auth + ระบบสำรอง SDK)
         async function fetchBookingSlipSafe(bookingId) {
             if (!bookingId) return '';
 
-            // รอให้ระบบ Auth (signInAnonymously) เชื่อมต่อเสร็จก่อนสูงสุด 4 วินาที ป้องกันมือถือ/LINE ดึงก่อนล็อกอินเสร็จ
-            if (auth && !currentUser) {
-                for (let i = 0; i < 20; i++) {
-                    if (auth.currentUser) {
-                        currentUser = auth.currentUser;
-                        break;
-                    }
-                    await new Promise(r => setTimeout(r, 200));
-                }
-            }
-
-            // วิธีที่ 1: ดึงผ่าน Firestore SDK (มีสิทธิ์ Auth ครบถ้วน ใช้ได้แน่นอนแม้ตั้งค่า Security Rules เข้มงวด)
-            if (db) {
-                try {
-                    const snap = await getDoc(doc(db, 'artifacts', appId, 'public', 'data', 'bookings', bookingId));
-                    if (snap.exists()) {
-                        const data = snap.data();
-                        const slip = data.slipUrl || data.slipImage || data.slip || data.paymentSlip || '';
-                        if (slip && String(slip).trim().length > 10) return slip;
-                    }
-                } catch (err) {
-                    console.warn('SDK getDoc slip fallback to REST:', err.message);
-                }
-            }
-
-            // วิธีที่ 2: ดึงผ่าน REST API พร้อมแนบ Authorization Bearer Token ของผู้ใช้ปัจจุบัน
+            // วิธีที่ 1: ดึงผ่าน REST API ทันทีโดยไม่ต้องรอ Auth (เร็วที่สุด)
             if (firebaseConfig && firebaseConfig.projectId && firebaseConfig.apiKey) {
                 try {
                     const docUrl = `https://firestore.googleapis.com/v1/projects/${firebaseConfig.projectId}/databases/(default)/documents/artifacts/${appId}/public/data/bookings/${encodeURIComponent(bookingId)}?key=${encodeURIComponent(firebaseConfig.apiKey)}`;
@@ -5616,17 +5594,44 @@ window.shareOrSaveAdminReceiptToPhotos = async function() {
                 }
             }
 
+            // วิธีที่ 2: สำรองผ่าน Firestore SDK
+            if (db) {
+                try {
+                    const snap = await getDoc(doc(db, 'artifacts', appId, 'public', 'data', 'bookings', bookingId));
+                    if (snap.exists()) {
+                        const data = snap.data();
+                        const slip = data.slipUrl || data.slipImage || data.slip || data.paymentSlip || '';
+                        if (slip && String(slip).trim().length > 10) return slip;
+                    }
+                } catch (err) {
+                    console.warn('SDK getDoc slip error:', err.message);
+                }
+            }
+
             return '';
+        }
+
+        const inFlightSlipPromises = new Map();
+
+        function getOrFetchSlip(bookingId) {
+            if (inFlightSlipPromises.has(bookingId)) {
+                return inFlightSlipPromises.get(bookingId);
+            }
+            const p = fetchBookingSlipSafe(bookingId).finally(() => {
+                inFlightSlipPromises.delete(bookingId);
+            });
+            inFlightSlipPromises.set(bookingId, p);
+            return p;
         }
 
         window.openSlipModal = async function(bookingId) {
             let target = adminState.bookings.find(b => b.id === bookingId);
             let slipSrc = target ? (target.slipUrl || target.slipImage || target.slip || target.paymentSlip || '') : '';
 
-            // ถ้ารูปสลิปยังไม่โหลดมาในเครื่อง ให้ไปดึงเฉพาะใบนี้ทันที
+            // ถ้ารูปสลิปยังไม่โหลดมาในเครื่อง ให้ไปดึงเฉพาะใบนี้ทันที (ใช้ Promise ร่วมกับพื้นหลังไม่ยิงซ้ำ)
             if ((!slipSrc || String(slipSrc).trim().length <= 10) && bookingId) {
                 showToast('กำลังโหลดรูปสลิป...', 'info');
-                slipSrc = await fetchBookingSlipSafe(bookingId);
+                slipSrc = await getOrFetchSlip(bookingId);
                 if (target && slipSrc) {
                     target.slipUrl = slipSrc;
                 }
@@ -5699,11 +5704,16 @@ window.shareOrSaveAdminReceiptToPhotos = async function() {
                         return minA - minB;
                     });
 
-                for (const b of targets) {
-                    const fetchedSlip = await fetchBookingSlipSafe(b.id);
-                    if (fetchedSlip) {
-                        b.slipUrl = fetchedSlip;
-                    }
+                // โหลดพร้อมกันทีละ 4 ใบ เร็วกว่าเดิม 4 เท่า
+                const CONCURRENCY = 4;
+                for (let i = 0; i < targets.length; i += CONCURRENCY) {
+                    const batch = targets.slice(i, i + CONCURRENCY);
+                    await Promise.all(batch.map(async (b) => {
+                        const fetchedSlip = await getOrFetchSlip(b.id);
+                        if (fetchedSlip) {
+                            b.slipUrl = fetchedSlip;
+                        }
+                    }));
                 }
             } catch (e) {
                 console.warn('Background slip preload skipped:', e);
