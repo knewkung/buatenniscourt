@@ -896,6 +896,20 @@
                         </div>
                     </div>
 
+                    <!-- แท็บแยกประเภทการจอง: จองสนาม / จอง Buffet -->
+                    <div class="flex items-center gap-2 mb-4 pb-3 border-b border-slate-100">
+                        <button type="button" id="tab-booking-normal" onclick="switchAdminBookingTab('normal')" class="px-4 py-2 rounded-xl text-xs sm:text-sm font-bold bg-emerald-600 text-white shadow-sm transition flex items-center gap-2 cursor-pointer">
+                            <i class="fa-solid fa-table-tennis-paddle-ball"></i>
+                            <span>จองสนาม</span>
+                            <span id="badge-count-normal" class="px-2 py-0.5 rounded-full text-[11px] bg-white/20 text-white">0</span>
+                        </button>
+                        <button type="button" id="tab-booking-buffet" onclick="switchAdminBookingTab('buffet')" class="px-4 py-2 rounded-xl text-xs sm:text-sm font-bold bg-slate-100 hover:bg-orange-50 text-slate-600 hover:text-amber-800 transition flex items-center gap-2 cursor-pointer">
+                            <i class="fa-solid fa-fire-flame-curved text-amber-600"></i>
+                            <span>จอง Buffet</span>
+                            <span id="badge-count-buffet" class="px-2 py-0.5 rounded-full text-[11px] bg-slate-200 text-slate-700">0</span>
+                        </button>
+                    </div>
+
                     <div id="admin-bookings-list" class="space-y-3"></div>
                 </div>
 
@@ -4173,6 +4187,39 @@ fetchAllBookingsRestPages(baseUrl, keyParam)
             return { status: 'upcoming', minStart, maxEnd };
         }
 
+        let currentAdminBookingTab = 'normal'; // 'normal' = จองสนาม, 'buffet' = จอง Buffet
+
+        function checkIsBuffetBooking(b) {
+            if (!b) return false;
+            const slotStr = (b.slotLabels && b.slotLabels.length > 0) ? b.slotLabels.join(', ') : (b.slots || []).join(', ');
+            return (
+                String(b.note || '').toLowerCase().includes('buffet') ||
+                String(b.customerName || '').toLowerCase().includes('buffet') ||
+                slotStr.toLowerCase().includes('buffet')
+            );
+        }
+
+        window.switchAdminBookingTab = function(tabName) {
+            currentAdminBookingTab = tabName;
+            const normalBtn = document.getElementById('tab-booking-normal');
+            const buffetBtn = document.getElementById('tab-booking-buffet');
+            const normalBadge = document.getElementById('badge-count-normal');
+            const buffetBadge = document.getElementById('badge-count-buffet');
+
+            if (tabName === 'normal') {
+                if (normalBtn) normalBtn.className = 'px-4 py-2 rounded-xl text-xs sm:text-sm font-bold bg-emerald-600 text-white shadow-sm transition flex items-center gap-2 cursor-pointer';
+                if (normalBadge) normalBadge.className = 'px-2 py-0.5 rounded-full text-[11px] bg-white/20 text-white';
+                if (buffetBtn) buffetBtn.className = 'px-4 py-2 rounded-xl text-xs sm:text-sm font-bold bg-slate-100 hover:bg-orange-50 text-slate-600 hover:text-amber-800 transition flex items-center gap-2 cursor-pointer';
+                if (buffetBadge) buffetBadge.className = 'px-2 py-0.5 rounded-full text-[11px] bg-slate-200 text-slate-700';
+            } else {
+                if (buffetBtn) buffetBtn.className = 'px-4 py-2 rounded-xl text-xs sm:text-sm font-bold bg-amber-700 text-white shadow-sm transition flex items-center gap-2 cursor-pointer';
+                if (buffetBadge) buffetBadge.className = 'px-2 py-0.5 rounded-full text-[11px] bg-white/20 text-white';
+                if (normalBtn) normalBtn.className = 'px-4 py-2 rounded-xl text-xs sm:text-sm font-bold bg-slate-100 hover:bg-emerald-50 text-slate-600 hover:text-emerald-700 transition flex items-center gap-2 cursor-pointer';
+                if (normalBadge) normalBadge.className = 'px-2 py-0.5 rounded-full text-[11px] bg-slate-200 text-slate-700';
+            }
+            renderAdminBookingsList();
+        };
+
         function renderAdminBookingsList() {
             const container = document.getElementById('admin-bookings-list');
             if (!container) return;
@@ -4194,39 +4241,51 @@ fetchAllBookingsRestPages(baseUrl, keyParam)
             const endVal = document.getElementById('bookings-end-date')?.value || '';
             const canEdit = isCurrentUserAdmin();
 
-            // ค้นหาส่วนนี้ใน renderAdminBookingsList()
-let filtered = adminState.bookings.filter(b => {
-    const normalizedDate = normalizeBookingDateStr(b.date); // แปลงวันที่ให้เป็น YYYY-MM-DD ก่อนเทียบ
+            let filtered = adminState.bookings.filter(b => {
+                const normalizedDate = normalizeBookingDateStr(b.date);
 
-    if (searchQuery) {
-        const idMatch = String(b.id || '').toLowerCase().includes(searchQuery);
-        const nameMatch = String(b.customerName || '').toLowerCase().includes(searchQuery);
-        const phoneStr = String(b.customerPhone || '');
-        const phoneMatch = phoneStr.toLowerCase().includes(searchQuery) ||
-            (searchDigits.length > 0 && phoneStr.replace(/\D/g, '').includes(searchDigits));
-        const courtMatch = String(b.court || '').toLowerCase().includes(searchQuery);
-        const dateMatch = normalizedDate.includes(searchQuery) ||
-            formatThaiShortDate(normalizedDate).toLowerCase().includes(searchQuery);
-        const slotStr = ((b.slotLabels && b.slotLabels.length > 0) ? b.slotLabels.join(', ') : (b.slots || []).join(', ')).toLowerCase();
-        const slotMatch = slotStr.includes(searchQuery);
-        return idMatch || nameMatch || phoneMatch || courtMatch || dateMatch || slotMatch;
-    }
+                if (searchQuery) {
+                    const idMatch = String(b.id || '').toLowerCase().includes(searchQuery);
+                    const nameMatch = String(b.customerName || '').toLowerCase().includes(searchQuery);
+                    const phoneStr = String(b.customerPhone || '');
+                    const phoneMatch = phoneStr.toLowerCase().includes(searchQuery) ||
+                        (searchDigits.length > 0 && phoneStr.replace(/\D/g, '').includes(searchDigits));
+                    const courtMatch = String(b.court || '').toLowerCase().includes(searchQuery);
+                    const dateMatch = normalizedDate.includes(searchQuery) ||
+                        formatThaiShortDate(normalizedDate).toLowerCase().includes(searchQuery);
+                    const slotStr = ((b.slotLabels && b.slotLabels.length > 0) ? b.slotLabels.join(', ') : (b.slots || []).join(', ')).toLowerCase();
+                    const slotMatch = slotStr.includes(searchQuery);
+                    return idMatch || nameMatch || phoneMatch || courtMatch || dateMatch || slotMatch;
+                }
 
-    if (startVal && normalizedDate < startVal) return false;
-    if (endVal && normalizedDate > endVal) return false;
-    return true;
-});
+                if (startVal && normalizedDate < startVal) return false;
+                if (endVal && normalizedDate > endVal) return false;
+                return true;
+            });
 
-let annotated = filtered.map(b => {
-    const normalizedB = { ...b, date: normalizeBookingDateStr(b.date) };
-    const info = getBookingPlayStatus(normalizedB);
-    return { booking: normalizedB, ...info };
-});
+            let baseAnnotated = filtered.map(b => {
+                const normalizedB = { ...b, date: normalizeBookingDateStr(b.date) };
+                const info = getBookingPlayStatus(normalizedB);
+                const isBuffet = checkIsBuffetBooking(normalizedB);
+                return { booking: normalizedB, isBuffet, ...info };
+            });
 
-// แก้ไขเงื่อนไขบรรทัดนี้: ซ่อนรายการที่เสร็จสิ้นแล้วเฉพาะตอนกดปุ่ม "ดูทั้งหมด" (ที่ไม่ได้ระบุ startVal/endVal)
-if (!searchQuery && !startVal && !endVal) {
-    annotated = annotated.filter(item => item.status !== 'completed');
-}
+            if (!searchQuery && !startVal && !endVal) {
+                baseAnnotated = baseAnnotated.filter(item => item.status !== 'completed');
+            }
+
+            // อัปเดตตัวเลขจำนวนรายการบนแท็บทั้ง 2
+            const normalCount = baseAnnotated.filter(item => !item.isBuffet).length;
+            const buffetCount = baseAnnotated.filter(item => item.isBuffet).length;
+            const normalBadge = document.getElementById('badge-count-normal');
+            const buffetBadge = document.getElementById('badge-count-buffet');
+            if (normalBadge) normalBadge.textContent = normalCount;
+            if (buffetBadge) buffetBadge.textContent = buffetCount;
+
+            // กรองแสดงเฉพาะรายการของแท็บที่เลือกอยู่
+            const annotated = baseAnnotated.filter(item =>
+                currentAdminBookingTab === 'buffet' ? item.isBuffet : !item.isBuffet
+            );
 
             annotated.sort((a, b) => {
                 const aCompleted = a.status === 'completed';
@@ -4251,16 +4310,19 @@ if (!searchQuery && !startVal && !endVal) {
             });
 
             if (annotated.length === 0) {
+                const emptyLabel = currentAdminBookingTab === 'buffet'
+                    ? 'ไม่พบรายการจอง Buffet ในช่วงวันที่หรือคำค้นหาที่เลือก'
+                    : 'ไม่พบรายการจองสนามในช่วงวันที่หรือคำค้นหาที่เลือก';
                 container.innerHTML = `
                     <div class="text-center py-10 bg-slate-50 rounded-xl border border-dashed border-slate-200 text-slate-400 text-sm">
                         <i class="fa-regular fa-calendar-xmark text-2xl mb-2 block"></i>
-                        <span>ไม่พบรายการจองสนามในช่วงวันที่หรือคำค้นหาที่เลือก</span>
+                        <span>${emptyLabel}</span>
                     </div>
                 `;
                 return;
             }
 
-            container.innerHTML = annotated.map(({ booking: b, status }) => {
+            container.innerHTML = annotated.map(({ booking: b, status, isBuffet }) => {
                 const slotText = (b.slotLabels && b.slotLabels.length > 0) ? b.slotLabels.join(', ') : (b.slots || []).join(', ');
                 const slipSrc = b.slipUrl || b.slipImage || b.slip || b.paymentSlip || '';
                 const hasSlip = Boolean((slipSrc && String(slipSrc).trim().length > 10) || b.hasSlipFlag);
@@ -4270,13 +4332,7 @@ if (!searchQuery && !startVal && !endVal) {
                 const coachFeeAmt = Number(b.coachFee || (hoursLen * COACH_PRICE_PER_HOUR));
                 const editLogs = Array.isArray(b.editLogs) ? b.editLogs : [];
 
-                // ตรวจสอบว่าเป็นรายการจอง Buffet หรือไม่
-                const isBuffetBooking =
-                    cleanNote.toLowerCase().includes('buffet') ||
-                    String(b.customerName || '').toLowerCase().includes('buffet') ||
-                    slotText.toLowerCase().includes('buffet');
-
-                let cardStyle = isBuffetBooking
+                let cardStyle = isBuffet
                     ? 'bg-orange-100/75 border-amber-700/40 shadow-2xs'
                     : 'bg-emerald-50/40 border-emerald-200/80';
 
@@ -4287,7 +4343,7 @@ if (!searchQuery && !startVal && !endVal) {
                 `;
 
                 if (status === 'in-progress') {
-                    cardStyle = isBuffetBooking
+                    cardStyle = isBuffet
                         ? 'bg-orange-100/90 border-amber-700/60 shadow-xs'
                         : 'bg-sky-50/70 border-sky-300 shadow-xs';
                     statusBadge = `
