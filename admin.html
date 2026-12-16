@@ -1627,9 +1627,17 @@
             }
         }
 
-        function applyBookingsSnapshotDocs(docsArray) {
+        function applyBookingsSnapshotDocs(docsArray, options = {}) {
+            const { allowEmptyOverwrite = false } = options;
+
+            // ป้องกันการเอาอาร์เรย์ว่างเปล่า (จากเน็ตมือถือช้า/หลุดชั่วคราว) มาล้างข้อมูลที่มีอยู่เดิม
+            if ((!Array.isArray(docsArray) || docsArray.length === 0) && adminState.bookings.length > 0 && !allowEmptyOverwrite) {
+                console.warn('Ignored empty snapshot to preserve existing bookings on mobile.');
+                return;
+            }
+
             // กรองรายการที่แอดมินเพิ่งกดลบออกไป เพื่อไม่ให้เด้งกลับมาซ้ำ
-            const cleanDocs = docsArray.filter(d => !recentlyDeletedBookingIds.has(d.id));
+            const cleanDocs = (docsArray || []).filter(d => !recentlyDeletedBookingIds.has(d.id));
 
             // เก็บสลิปที่โหลดมาไว้ในหน่วยความจำแล้ว ไม่ให้หายตอนข้อมูลอัปเดต
             const existingSlipMap = new Map();
@@ -1649,7 +1657,9 @@
             });
 
             adminState.isInitialBookingsLoaded = true;
-            saveBookingsLightCache(adminState.bookings);
+            if (adminState.bookings.length > 0) {
+                saveBookingsLightCache(adminState.bookings);
+            }
 
             if (adminState.isLoggedIn) {
                 renderAdminBookingsList();
@@ -1897,15 +1907,30 @@ fetchAllBookingsRestPages(baseUrl, keyParam)
                     document.addEventListener('visibilitychange', () => {
                         if (!document.hidden) triggerFastBookingsRefresh();
                     });
+                    window.addEventListener('pageshow', () => {
+                        triggerFastBookingsRefresh();
+                    });
+                    window.addEventListener('focus', () => {
+                        triggerFastBookingsRefresh();
+                    });
 
                     let isFirstBookingsSnapshot = true;
-                    onSnapshot(bookingsCol, (snapshot) => {
-                        if (snapshot.metadata && snapshot.metadata.fromCache && snapshot.empty) return;
+                    onSnapshot(bookingsCol, { includeMetadataChanges: true }, (snapshot) => {
+                        // ถ้าเป็นข้อมูลจากแคชหรือยังซิงค์ไม่เสร็จแล้วส่งค่าว่างมา ให้ข้ามไปก่อน
+                        if (snapshot.empty && (snapshot.metadata.fromCache || snapshot.metadata.hasPendingWrites)) {
+                            return;
+                        }
 
                         const docsArray = [];
                         snapshot.forEach((docSnap) => {
                             docsArray.push({ id: docSnap.id, ...docSnap.data() });
                         });
+
+                        // ถ้ารอบแรกได้ค่าว่าง ให้ยิง REST API ตรวจสอบซ้ำอีกครั้งก่อนเชื่อว่าไม่มีข้อมูลจริง
+                        if (docsArray.length === 0) {
+                            triggerFastBookingsRefresh();
+                            return;
+                        }
 
                         if (isFirstBookingsSnapshot) {
                             docsArray.forEach(d => notifState.knownBookingIds.add(d.id));
